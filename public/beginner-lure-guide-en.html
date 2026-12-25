@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beginner Lure Fishing Action Guide</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #0F172A;
+      --surface: #1E293B;
+      --surface-warm: rgba(245, 158, 11, 0.12);
+      --surface-rose: rgba(244, 63, 94, 0.12);
+      --ink: #F8FAFC;
+      --ink2: #CBD5E1;
+      --mute: #94A3B8;
+      --hair: #334155;
+      --hair-strong: #475569;
+      --accent: #38BDF8;
+      --accent-text: #7DD3FC;
+      --teal: #34D399;
+      --teal-text: #6EE7B7;
+      --amber: #F59E0B;
+      --amber-text: #FCD34D;
+      --risk: #FB7185;
+      --risk-text: #FDA4AF;
+      --ff-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --ff-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: var(--paper); color: var(--ink); font-family: var(--ff-sans); font-size: 16px; line-height: 1.72; -webkit-font-smoothing: antialiased; }
+    body { margin: 0; padding: 40px 16px 72px; background: var(--paper); }
+    main { max-width: 1080px; margin: 0 auto; }
+    h1 { margin: 0 0 14px; font-size: clamp(26px, 4vw, 42px); font-weight: 700; line-height: 1.24; letter-spacing: -0.02em; color: var(--ink); }
+    .deck { margin: 0 0 22px; max-width: 66ch; font-size: 16.5px; color: var(--ink2); }
+    .toc { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 16px 0 18px; border-bottom: 1px solid var(--hair); margin-bottom: 40px; }
+    .toc a { color: var(--accent-text); text-decoration: none; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+    .toc a:hover { text-decoration: underline; }
+    section { padding: 42px 0 0; margin-top: 42px; border-top: 1px solid var(--hair); }
+    section:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+    h2 { margin: 0 0 12px; font-size: clamp(21px, 2.5vw, 28px); font-weight: 700; line-height: 1.32; color: var(--ink); }
+    h3 { margin: 26px 0 10px; font-size: 17px; font-weight: 700; color: var(--ink); }
+    p { margin: 0 0 14px; max-width: 68ch; color: var(--ink2); }
+    strong { color: var(--ink); font-weight: 600; }
+    .tip-strip { margin: 18px 0 24px; padding: 14px 18px; border-left: 3.5px solid var(--accent); background: var(--surface); max-width: 72ch; }
+    .tip-strip strong { color: var(--accent-text); }
+    .mistake-strip { margin: 18px 0 24px; padding: 14px 18px; border-left: 3.5px solid var(--risk); background: var(--surface-rose); max-width: 72ch; }
+    .mistake-strip strong { color: var(--risk-text); }
+    .formula-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0 26px; }
+    .formula-block { padding: 16px 18px; background: var(--surface); border-top: 2.5px solid var(--accent); }
+    .formula-title { font-size: 13px; font-weight: 700; color: var(--accent-text); margin-bottom: 6px; }
+    .formula-eq { font-family: var(--ff-mono); font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 8px; line-height: 1.5; overflow-x: auto; }
+    .formula-note { font-size: 13.5px; color: var(--ink2); line-height: 1.6; margin: 0; }
+    figure { margin: 24px 0 28px; padding: 0; }
+    .fig-title { font-size: 15.5px; font-weight: 700; color: var(--ink); margin: 0 0 10px; }
+    figure svg { display: block; width: 100%; height: auto; background: var(--surface); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+    figcaption { margin-top: 8px; font-size: 13px; color: var(--mute); line-height: 1.55; }
+    .table-wrap { width: 100%; overflow-x: auto; margin: 14px 0 24px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+    thead th { font-size: 13px; font-weight: 600; color: var(--mute); background: var(--surface); padding: 10px 12px; border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--hair-strong); white-space: nowrap; }
+    tbody th { padding: 10px 12px; border-bottom: 1px solid var(--hair); color: var(--ink); font-weight: 600; white-space: nowrap; vertical-align: top; }
+    tbody td { padding: 10px 12px; border-bottom: 1px solid var(--hair); color: var(--ink2); vertical-align: top; }
+    .num { font-family: var(--ff-mono); font-size: 13px; white-space: nowrap; color: var(--ink); }
+    .c-blue { color: var(--accent-text); font-weight: 600; }
+    .c-teal { color: var(--teal-text); font-weight: 600; }
+    .c-warn { color: var(--amber-text); font-weight: 600; }
+    .c-risk { color: var(--risk-text); font-weight: 600; }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
+    .quad-grid { display: grid; grid-template-columns: 96px repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--hair); border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); margin: 18px 0 24px; }
+    .quad-head { background: var(--surface); padding: 12px 14px; font-size: 13.5px; font-weight: 700; color: var(--ink); display: flex; align-items: center; justify-content: center; text-align: center; }
+    .quad-cell { background: var(--paper); padding: 16px 18px; }
+    .quad-cell-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .quad-cell p { font-size: 13.5px; margin: 0; }
+    footer { margin-top: 52px; padding-top: 20px; border-top: 2px solid var(--ink); font-size: 13px; color: var(--mute); }
+    footer p { max-width: 100%; font-size: 13px; color: var(--mute); margin-bottom: 8px; }
+    @media (max-width: 760px) { .two-col { grid-template-columns: 1fr; gap: 16px; } .quad-grid { grid-template-columns: 74px repeat(2, minmax(0, 1fr)); } .quad-cell { padding: 12px; } }
+    @media (max-width: 680px) {
+      body { padding: 18px 14px 40px; font-size: 14.5px; }
+      .table-wrap { overflow-x: visible; }
+      table, tbody { display: block; width: 100%; }
+      thead { display: none; }
+      tbody tr { display: block; border: 1px solid var(--hair); border-radius: 12px; background: var(--surface); padding: 10px 12px; margin-bottom: 10px; }
+      tbody th, tbody td { display: block; width: 100% !important; padding: 5px 0 !important; border: none !important; border-bottom: 1px dashed rgba(148, 163, 184, 0.2) !important; text-align: left !important; white-space: normal !important; }
+      tbody tr > :last-child { border-bottom: none !important; padding-bottom: 0 !important; }
+      tbody th::before, tbody td::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 700; color: var(--accent-text); margin-bottom: 2px; }
+      tbody tr > :first-child { font-size: 15px; color: var(--ink); padding-top: 0 !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Beginner Lure Fishing Action Guide</h1>
+      <p class="deck">
+        A practical field workbook designed for first-time anglers. Instead of memorizing jargon, you will learn <strong>“why each movement triggers strikes”</strong> through clear diagrams, plain rules, and simple formulas.
+      </p>
+      <nav class="toc" aria-label="Guide contents">
+        <a href="#ch0">0. 1-Min Glossary &amp; Rig</a>
+        <a href="#ch1">1. Rod Angle</a>
+        <a href="#ch2">2. Casting &amp; Current</a>
+        <a href="#ch3">3. Choosing Weight</a>
+        <a href="#ch4">4. Core Actions</a>
+        <a href="#ch5">5. Depth Countdown</a>
+        <a href="#ch6">6. 4-Quadrant Matrix</a>
+        <a href="#ch7">7. Breaklines &amp; Hooksets</a>
+        <a href="#ch8">8. Snag Escape</a>
+        <a href="#ch9">9. 7-Step Field Routine</a>
+      </nav>
+    </header>
+
+    <section id="ch0">
+      <h2>0. 1-Minute Prep — Essential Terms &amp; Line Connection Order</h2>
+      <p>
+        Lure fishing replaces live bait with an <strong>artificial lure</strong> imparted with lifelike movement (<strong>action</strong>) to trigger predator strikes. Master these 7 terms and everything else falls into place.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Term</th><th>Plain Meaning</th><th>On-Water Takeaway</th></tr></thead>
+          <tbody>
+            <tr><th data-label="Term">Rod / Tip</th><td data-label="Plain Meaning">Fishing rod / its thinnest front section</td><td data-label="On-Water Takeaway">Your antenna for detecting bites and seabed contact</td></tr>
+            <tr><th data-label="Term">Mainline (PE Braid)</th><td data-label="Plain Meaning">Thin, strong braided line spooled on the reel</td><td data-label="On-Water Takeaway">Near-zero stretch for sensitivity, but vulnerable to rock abrasion</td></tr>
+            <tr><th data-label="Term">Shock Leader</th><td data-label="Plain Meaning">Clear fluorocarbon line tied to the end of PE braid</td><td data-label="On-Water Takeaway">Abrasion shield protecting your line against rocks and teeth</td></tr>
+            <tr><th data-label="Term">Splashdown</th><td data-label="Plain Meaning">Exact moment the lure hits the surface and starts sinking</td><td data-label="On-Water Takeaway">Your exact zero-second trigger to start depth counting</td></tr>
+            <tr><th data-label="Term">Bottom Contact</th><td data-label="Plain Meaning">Exact moment the lure touches the seabed</td><td data-label="On-Water Takeaway">Starting cue for bottom predators (flounder, rockfish, squid)</td></tr>
+            <tr><th data-label="Term">Slack Line</th><td data-label="Plain Meaning">Loose, un-tensioned line bowed on the surface</td><td data-label="On-Water Takeaway">Too much slack hides bites and delays your hookset</td></tr>
+            <tr><th data-label="Term">Breakline</th><td data-label="Plain Meaning">Drop-off where sloped rocks meet flat sand or mud</td><td data-label="On-Water Takeaway">Prime ambush zone where cover and baitfish overlap</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <div class="fig-title">Line Connection Key: Deliberately keep the snap knot weakest to minimize tackle loss</div>
+        <svg viewBox="0 0 720 170" width="100%" role="img" aria-label="Mainline, FG knot, shock leader, and snap break-off order">
+          <rect x="20" y="34" width="128" height="58" rx="10" fill="#0C4A6E" stroke="#38BDF8" stroke-width="1.5"/>
+          <text x="84" y="57" text-anchor="middle" font-size="13" fill="#7DD3FC" font-weight="700">1. PE Mainline</text>
+          <text x="84" y="77" text-anchor="middle" font-size="11.5" fill="#CBD5E1">Thin &amp; strong (#0.6–0.8)</text>
+          <line x1="148" y1="63" x2="184" y2="63" stroke="#F1F5F9" stroke-width="2"/>
+          <rect x="184" y="34" width="136" height="58" rx="10" fill="#134E4A" stroke="#34D399" stroke-width="1.5"/>
+          <text x="252" y="57" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">2. FG Knot</text>
+          <text x="252" y="77" text-anchor="middle" font-size="11.5" fill="#5EEAD4">Strongest connection</text>
+          <line x1="320" y1="63" x2="356" y2="63" stroke="#F1F5F9" stroke-width="2"/>
+          <rect x="356" y="34" width="154" height="58" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.5"/>
+          <text x="433" y="57" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700">3. Shock Leader</text>
+          <text x="433" y="77" text-anchor="middle" font-size="11.5" fill="#94A3B8">Fluoro 10–16 lb · 1–2.5 m</text>
+          <line x1="510" y1="63" x2="546" y2="63" stroke="#FB7185" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <rect x="546" y="34" width="154" height="58" rx="10" fill="#4C0519" stroke="#FB7185" stroke-width="1.8"/>
+          <text x="623" y="57" text-anchor="middle" font-size="13" fill="#FDA4AF" font-weight="700">4. Snap &amp; Lure</text>
+          <text x="623" y="77" text-anchor="middle" font-size="11.5" fill="#FDA4AF">Intentionally weakest!</text>
+          <line x1="84" y1="120" x2="623" y2="120" stroke="#94A3B8" stroke-width="1.5"/>
+          <path d="M 614 114 L 626 120 L 614 126" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+          <text x="354" y="144" text-anchor="middle" font-size="12.5" fill="#F1F5F9" font-weight="600">When forced to break off a snag → Only the snap breaks; your leader survives for instant re-tying</text>
+        </svg>
+        <figcaption>Leader Length Rule: Standard is 1.0–1.5 m over sand and 1.5–2.5 m over rocks/riprap. However, if the leader exceeds half your rod length, the knot passes through the guides during casting and slows line release—use a shorter leader (30–80 cm) so the knot stays outside the tip guide when casting distance is your priority.</figcaption>
+      </figure>
+
+      <div class="tip-strip">
+        <strong>Shock Leader Strength Rule (Always 1 Grade Below PE Mainline!):</strong><br>
+        Always choose a fluorocarbon leader rated <strong>one step lower in lb-test than your PE mainline</strong> (e.g., PE #0.8 ≈ 14–16 lb → 10–12 lb fluorocarbon). If you must break off a snag, a weaker leader snaps cleanly near the lure instead of snapping expensive braided mainline mid-spool and leaving long line in the ocean.
+      </div>
+    </section>
+
+    <section id="ch1">
+      <h2>1. Rod Angle — Tip Up Raises the Lure, Tip Down Hugs the Bottom</h2>
+      <p>The #1 beginner question is <strong>“Should I hold my rod high or low while reeling?”</strong> The answer is simple: match your rod angle to the <strong>depth of your target fish</strong>.</p>
+      <figure>
+        <div class="fig-title">Pointing skyward lifts the lure; pointing toward the water keeps it hugging the seabed</div>
+        <svg viewBox="0 0 720 264" width="100%" role="img" aria-label="Rod angle vs lure swimming depth">
+          <line x1="24" y1="78" x2="696" y2="78" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="34" y="68" font-size="13" fill="#7DD3FC" font-weight="700">Surface</text>
+          <rect x="24" y="222" width="672" height="26" fill="#334155"/>
+          <line x1="24" y1="222" x2="696" y2="222" stroke="#94A3B8" stroke-width="2"/>
+          <text x="34" y="240" font-size="12.5" fill="#CBD5E1">Seabed (Rock · Sand · Mud)</text>
+          <rect x="24" y="134" width="82" height="88" fill="#334155"/>
+          <text x="65" y="182" text-anchor="middle" font-size="12.5" fill="#F1F5F9" font-weight="700">Angler</text>
+          <line x1="106" y1="140" x2="206" y2="34" stroke="#38BDF8" stroke-width="3.8" stroke-linecap="round"/>
+          <line x1="206" y1="34" x2="340" y2="152" stroke="#38BDF8" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <circle cx="340" cy="152" r="7.5" fill="#38BDF8"/>
+          <line x1="340" y1="136" x2="340" y2="108" stroke="#38BDF8" stroke-width="2.2"/>
+          <path d="M 334 115 L 340 104 L 346 115" fill="none" stroke="#38BDF8" stroke-width="2.2"/>
+          <text x="216" y="34" font-size="13" fill="#7DD3FC" font-weight="700">High Tip (60°+)</text>
+          <text x="358" y="134" font-size="13" fill="#7DD3FC" font-weight="700">Lure rises upward</text>
+          <text x="358" y="154" font-size="12" fill="#94A3B8">→ Top / mid-water (mackerel, sea bass)</text>
+          <line x1="106" y1="148" x2="254" y2="118" stroke="#34D399" stroke-width="3.8" stroke-linecap="round"/>
+          <line x1="254" y1="118" x2="554" y2="213" stroke="#34D399" stroke-width="1.8"/>
+          <circle cx="554" cy="213" r="7.5" fill="#34D399"/>
+          <line x1="444" y1="220" x2="554" y2="220" stroke="#FB7185" stroke-width="4.5"/>
+          <text x="260" y="110" font-size="13" fill="#5EEAD4" font-weight="700">Low Tip (15–30°)</text>
+          <text x="554" y="194" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">Hugs the seabed</text>
+          <text x="500" y="240" text-anchor="middle" font-size="12" fill="#FDA4AF" font-weight="700">Rock abrasion → Leader required</text>
+        </svg>
+        <figcaption>In strong wind or cross-current, keep the rod tip close to the surface so wind cannot bow your line.</figcaption>
+      </figure>
+
+      <h3>3 Clear Signals That Your Lure Has Touched Bottom</h3>
+      <p>To catch bottom dwellers (flounder, rockfish, squid/octopus), watch and feel for these three cues:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Check</th><th>What Happens on Bottom Contact</th><th>Beginner Tip</th></tr></thead>
+          <tbody>
+            <tr><th data-label="Check">1. Watch the Line</th><td data-label="What Happens">Taut sinking line suddenly <strong>goes slack and stops moving</strong></td><td data-label="Tip">Most reliable cue—watch the line before relying on hand feel</td></tr>
+            <tr><th data-label="Check">2. Watch the Rod Tip</th><td data-label="What Happens">Slightly loaded tip <strong>springs straight back</strong></td><td data-label="Tip">Keep your eyes steady on the top guide</td></tr>
+            <tr><th data-label="Check">3. Feel in Your Hand</th><td data-label="What Happens">Rock gives a <strong>crisp “tick”</strong> / mud feels like <strong>weight disappearing</strong></td><td data-label="Tip">Lets you tell rock from sand/mud immediately</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="formula-grid">
+        <div class="formula-block">
+          <div class="formula-title">Line Retrieved Per Reel Handle Turn (2500–3000 Reel)</div>
+          <div class="formula-eq">Retrieve / Turn = &pi; &times; Spool Diameter &times; Gear Ratio &approx; 75 – 90 cm</div>
+          <p class="formula-note">One turn recovers roughly <strong>one adult stride (75–90 cm)</strong>. Low-gear (PG ~75 cm) excels at slow bottom work; high-gear (HG/XG ~90 cm) quickly picks up slack in fast currents.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="ch2">
+      <h2>2. Casting &amp; Handling Cross-Currents</h2>
+      <p>Beginners often try to muscle casts with stiff arms. Casting is a <strong>timing motion like flicking a flexible ruler</strong>—let the lure’s weight load the blank behind you, then snap forward cleanly.</p>
+      <figure>
+        <div class="fig-title">Choose among 3 cast styles to match space and wind</div>
+        <svg viewBox="0 0 720 236" width="100%" role="img" aria-label="Overhead, side, and underhand cast trajectories">
+          <line x1="28" y1="194" x2="692" y2="194" stroke="#94A3B8" stroke-width="1.5"/>
+          <text x="688" y="214" text-anchor="end" font-size="12.5" fill="#94A3B8">Offshore →</text>
+          <path d="M 52 166 Q 335 8 652 192" fill="none" stroke="#38BDF8" stroke-width="2.6"/>
+          <circle cx="652" cy="192" r="5.5" fill="#38BDF8"/>
+          <text x="340" y="64" text-anchor="middle" font-size="13" fill="#7DD3FC" font-weight="700">① Overhead (40–45° · Max distance, core cast)</text>
+          <path d="M 52 174 Q 290 106 534 192" fill="none" stroke="#34D399" stroke-width="2.6"/>
+          <circle cx="534" cy="192" r="5.5" fill="#34D399"/>
+          <text x="330" y="130" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">② Sidearm (15–25° · Low under headwinds)</text>
+          <path d="M 52 184 Q 162 154 274 192" fill="none" stroke="#F59E0B" stroke-width="2.6"/>
+          <circle cx="274" cy="192" r="5.5" fill="#F59E0B"/>
+          <text x="176" y="162" text-anchor="middle" font-size="12.5" fill="#FCD34D" font-weight="700">③ Underhand (Tight back-space)</text>
+          <circle cx="52" cy="174" r="6.5" fill="#F1F5F9"/>
+          <text x="52" y="214" text-anchor="middle" font-size="12" fill="#F1F5F9" font-weight="700">Release</text>
+        </svg>
+        <figcaption>By ballistics <strong>R = (v&sup2;/g)&middot;sin(2&theta;)</strong>, releasing at <strong>40–45°</strong> maximizes distance (40° vs. 45° differs by only 1.5%).</figcaption>
+      </figure>
+
+      <div class="mistake-strip">
+        <strong>Classic Beginner Mistake — Casting Down-Current:</strong> When current flows left-to-right and you cast right, current plus your retrieve slam the lure into shoreline rocks in <strong>1–2 seconds</strong>. Always cast <strong>up-current at 45° (10–11 or 1–2 o’clock)</strong>.
+      </div>
+
+      <figure>
+        <div class="fig-title">Cast up-current so your lure drifts naturally through the strike zone</div>
+        <svg viewBox="0 0 720 276" width="100%" role="img" aria-label="Up-current 45-degree cast vs down-current snag failure">
+          <line x1="360" y1="24" x2="360" y2="238" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="4 4"/>
+          <text x="360" y="16" text-anchor="middle" font-size="12.5" fill="#94A3B8" font-weight="600">Straight 12 o'clock</text>
+          <line x1="48" y1="150" x2="672" y2="150" stroke="#34D399" stroke-width="2.5" stroke-dasharray="8 4"/>
+          <text x="668" y="140" text-anchor="end" font-size="12.5" fill="#5EEAD4" font-weight="700">Strike Zone (Breakline)</text>
+          <line x1="70" y1="62" x2="210" y2="62" stroke="#F59E0B" stroke-width="2.4"/>
+          <path d="M 202 56 L 214 62 L 202 68" fill="none" stroke="#F59E0B" stroke-width="2.4"/>
+          <text x="140" y="50" text-anchor="middle" font-size="13" fill="#FCD34D" font-weight="700">Current (Left → Right)</text>
+          <line x1="360" y1="238" x2="168" y2="96" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 3"/>
+          <circle cx="168" cy="96" r="6.5" fill="#38BDF8"/>
+          <text x="158" y="88" text-anchor="end" font-size="13" fill="#7DD3FC" font-weight="700">O Correct: Cast up-current 10–11h</text>
+          <path d="M 168 96 L 456 156" fill="none" stroke="#38BDF8" stroke-width="3.2"/>
+          <path d="M 446 148 L 458 156 L 444 162" fill="none" stroke="#38BDF8" stroke-width="2.6"/>
+          <text x="305" y="114" text-anchor="middle" font-size="12.5" fill="#7DD3FC" font-weight="700">Drifts slowly across breakline</text>
+          <line x1="360" y1="238" x2="480" y2="128" stroke="#FB7185" stroke-width="2" stroke-dasharray="4 4"/>
+          <circle cx="456" cy="156" r="6" fill="#FB7185"/>
+          <text x="472" y="176" font-size="12.5" fill="#FDA4AF" font-weight="700">Retrieve once past 45° down-current</text>
+          <text x="472" y="195" font-size="12" fill="#94A3B8">X Casting down-current snags fast</text>
+          <circle cx="360" cy="238" r="7" fill="#F1F5F9"/>
+          <text x="360" y="260" text-anchor="middle" font-size="12.5" fill="#F1F5F9" font-weight="700">Your Position</text>
+        </svg>
+        <figcaption>Principle: <strong>Lure Path = Current + Retrieve</strong>. Casting diagonally up-current balances both vectors so the lure lingers in front of fish. In strong winds, dip the rod tip 10–20 cm into the water to kill wind bow.</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Current Direction (Watch Floating Debris)</th><th>Where to Cast</th><th>Line Management</th></tr></thead>
+          <tbody>
+            <tr><th data-label="Current">Sea → Shore (Incoming)</th><td class="num" data-label="Cast">12 o'clock</td><td data-label="Line">Slack builds fast—reel <strong>1.5–2× faster</strong> to stay tight</td></tr>
+            <tr><th data-label="Current">Shore → Sea (Outgoing)</th><td class="num" data-label="Cast">12 o'clock</td><td data-label="Line">Step up 1 weight grade and feed slight slack to drift</td></tr>
+            <tr><th data-label="Current">Left ↔ Right (Cross-current)</th><td class="num c-blue" data-label="Cast">45° Up-current</td><td data-label="Line">Keep tip low, drift through zone, retrieve at 45° down-current</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="ch3">
+      <h2>3. Choosing Weight — “The Lightest Weight That Feels Bottom”</h2>
+      <p>Too light and you drift off bottom; too heavy and you snag rocks or spook fish. Remember one golden rule:</p>
+      <div class="tip-strip">
+        <strong>Golden Weight Rule:</strong> Use the <strong>lightest weight</strong> that lets you feel <strong>2–3 consecutive bottom taps</strong> while keeping your line entry angle <strong>within 45°</strong>.
+      </div>
+      <div class="two-col">
+        <div>
+          <h3>Flounder &amp; Rockfish (Jighead / Free-Rig, PE #0.6–0.8)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Depth</th><th>Weak Flow (Neap)</th><th>Moderate</th><th>Fast Flow (Spring)</th></tr></thead>
+              <tbody>
+                <tr><th data-label="Depth">≤ 3 m</th><td class="num" data-label="Weak">1.5–3.5 g</td><td class="num" data-label="Moderate">3.5–5 g</td><td class="num c-warn" data-label="Fast">7–10 g</td></tr>
+                <tr><th data-label="Depth">3–7 m</th><td class="num" data-label="Weak">3.5–5 g</td><td class="num" data-label="Moderate">7–10 g</td><td class="num c-warn" data-label="Fast">14–18 g</td></tr>
+                <tr><th data-label="Depth">7–12 m</th><td class="num" data-label="Weak">7–10 g</td><td class="num" data-label="Moderate">14–21 g</td><td class="num c-warn" data-label="Fast">21–28 g</td></tr>
+                <tr><th data-label="Depth">12 m+</th><td class="num" data-label="Weak">10–14 g</td><td class="num" data-label="Moderate">21–28 g</td><td class="num c-warn" data-label="Fast">28–40 g</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>Cuttlefish &amp; Webfoot Octopus (Egi + Sinker)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Depth</th><th>Weak Flow (Neap)</th><th>Moderate</th><th>Fast Flow (Spring)</th></tr></thead>
+              <tbody>
+                <tr><th data-label="Depth">≤ 5 m</th><td class="num" data-label="Weak">#3–5 (11–19 g)</td><td class="num" data-label="Moderate">#6–8 (22–30 g)</td><td class="num c-warn" data-label="Fast">#10–12 (37–45 g)</td></tr>
+                <tr><th data-label="Depth">5–10 m</th><td class="num" data-label="Weak">#6–8</td><td class="num" data-label="Moderate">#10–14 (37–52 g)</td><td class="num c-warn" data-label="Fast">#16–20 (60–75 g)</td></tr>
+                <tr><th data-label="Depth">10–20 m</th><td class="num" data-label="Weak">#10–14</td><td class="num" data-label="Moderate">#16–20</td><td class="num c-warn" data-label="Fast">#25–30 (94–112 g)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <h3>4 Immediate Signs Your Weight Is Wrong</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Symptom</th><th>Cause</th><th>Immediate Fix</th></tr></thead>
+          <tbody>
+            <tr><th data-label="Symptom">No bottom contact after 15+ seconds</th><td data-label="Cause">Too light—drifting in current</td><td class="c-blue" data-label="Fix">Step up weight (target 5–10 s)</td></tr>
+            <tr><th data-label="Symptom">Lose bottom feel after the 2nd lift</th><td data-label="Cause">Current lifting the lure upward</td><td class="c-blue" data-label="Fix">Step up 1–2 grades (e.g. 7g → 10g)</td></tr>
+            <tr><th data-label="Symptom">Line angle lays flat below 30°</th><td data-label="Cause">Lure floating off seabed</td><td class="c-blue" data-label="Fix">Increase weight</td></tr>
+            <tr><th data-label="Symptom">Thuds hard and snags immediately</th><td data-label="Cause">Overweight</td><td class="c-risk" data-label="Fix">Drop 1 weight grade</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Bonus Tip:</strong> Thicker braid (#0.6→#1.0) or bulky 3"+ paddletail worms add water drag—compensate with <strong>+2–3 g</strong>. Slim stick sinkers snag far less in rock crevices than round weights.</p>
+    </section>
+
+    <section id="ch4">
+      <h2>4. Core Lure Actions — Master Just 3 First</h2>
+      <p>There are over a dozen lure actions, but mastering the <strong>3 starred basics below (Steady Retrieve · Hopping · Lift &amp; Fall)</strong> will catch most saltwater species.</p>
+      <figure>
+        <div class="fig-title">Calm/finicky fish → lower-left; aggressive feeders → upper-right</div>
+        <svg viewBox="0 0 720 344" width="100%" role="img" aria-label="Lure action spectrum highlighting the 3 core beginner actions">
+          <line x1="80" y1="278" x2="680" y2="278" stroke="#CBD5E1" stroke-width="1.5"/>
+          <line x1="80" y1="30" x2="80" y2="278" stroke="#CBD5E1" stroke-width="1.5"/>
+          <line x1="80" y1="196" x2="680" y2="196" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+          <line x1="80" y1="114" x2="680" y2="114" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+          <line x1="280" y1="30" x2="280" y2="278" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+          <line x1="480" y1="30" x2="480" y2="278" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+          <text x="68" y="274" text-anchor="end" font-size="12.5" fill="#94A3B8">Subtle</text>
+          <text x="68" y="160" text-anchor="end" font-size="12.5" fill="#94A3B8">Medium</text>
+          <text x="68" y="46" text-anchor="end" font-size="12.5" fill="#94A3B8">Strong</text>
+          <text x="24" y="154" text-anchor="middle" font-size="12.5" fill="#F1F5F9" font-weight="700" transform="rotate(-90 24 154)">Stimulus Intensity ↑</text>
+          <text x="150" y="300" text-anchor="middle" font-size="12.5" fill="#94A3B8">In-Place</text>
+          <text x="380" y="300" text-anchor="middle" font-size="12.5" fill="#94A3B8">Short Travel</text>
+          <text x="600" y="300" text-anchor="middle" font-size="12.5" fill="#94A3B8">Wide Travel</text>
+          <text x="380" y="324" text-anchor="middle" font-size="12.5" fill="#F1F5F9" font-weight="700">Lure Travel Distance →</text>
+          <text x="96" y="264" font-size="12" fill="#94A3B8">Finicky / Cold water</text>
+          <text x="668" y="46" text-anchor="end" font-size="12" fill="#94A3B8">Active feeding</text>
+          <circle cx="420" cy="184" r="14" fill="#0C4A6E" stroke="#38BDF8" stroke-width="2"/>
+          <circle cx="316" cy="152" r="14" fill="#134E4A" stroke="#34D399" stroke-width="2"/>
+          <circle cx="546" cy="156" r="14" fill="#134E4A" stroke="#34D399" stroke-width="2"/>
+          <circle cx="136" cy="238" r="5.5" fill="#94A3B8"/><text x="136" y="224" text-anchor="middle" font-size="12" fill="#CBD5E1">Shaking</text>
+          <circle cx="220" cy="250" r="5.5" fill="#94A3B8"/><text x="220" y="236" text-anchor="middle" font-size="12" fill="#CBD5E1">Dead Slow</text>
+          <circle cx="264" cy="206" r="5.5" fill="#94A3B8"/><text x="264" y="192" text-anchor="middle" font-size="12" fill="#CBD5E1">Lift &amp; Stay</text>
+          <circle cx="420" cy="184" r="6.5" fill="#38BDF8"/><text x="420" y="164" text-anchor="middle" font-size="13" fill="#7DD3FC" font-weight="700">★ Steady Retrieve</text>
+          <circle cx="390" cy="132" r="5.5" fill="#38BDF8"/><text x="390" y="118" text-anchor="middle" font-size="12" fill="#7DD3FC">Stop &amp; Go</text>
+          <circle cx="364" cy="236" r="5.5" fill="#34D399"/><text x="364" y="222" text-anchor="middle" font-size="12" fill="#5EEAD4">Dragging</text>
+          <circle cx="316" cy="152" r="6.5" fill="#34D399"/><text x="316" y="132" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">★ Hopping</text>
+          <circle cx="476" cy="116" r="5.5" fill="#34D399"/><text x="476" y="102" text-anchor="middle" font-size="12" fill="#5EEAD4">Bumping</text>
+          <circle cx="546" cy="156" r="6.5" fill="#34D399"/><text x="546" y="136" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">★ Lift &amp; Fall</text>
+          <circle cx="430" cy="78" r="5.5" fill="#F59E0B"/><text x="430" y="64" text-anchor="middle" font-size="12" fill="#FCD34D">Twitching</text>
+          <circle cx="534" cy="62" r="5.5" fill="#F59E0B"/><text x="534" y="48" text-anchor="middle" font-size="12" fill="#FCD34D">Jerking</text>
+          <circle cx="622" cy="76" r="5.5" fill="#F59E0B"/><text x="622" y="62" text-anchor="middle" font-size="12" fill="#FCD34D">Egi Darting</text>
+        </svg>
+        <figcaption>The 3 starred actions (Steady Retrieve, Hopping, Lift &amp; Fall) are your Day-1 foundation.</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tier</th><th>Action</th><th>How to Do It</th><th>Best Species</th></tr></thead>
+          <tbody>
+            <tr><th class="c-blue" data-label="Tier">Core #1</th><th data-label="Action">Steady Retrieve</th><td data-label="How">Reel continuously at a constant speed (easiest)</td><td data-label="Species">Sea bass, mackerel, flounder</td></tr>
+            <tr><th class="c-teal" data-label="Tier">Core #1</th><th data-label="Action">Hopping</th><td data-label="How">Short crisp tip hops along the bottom</td><td data-label="Species">Rockfish, sculpin, octopus</td></tr>
+            <tr><th class="c-teal" data-label="Tier">Core #1</th><th data-label="Action">Lift &amp; Fall</th><td data-label="How">Lift rod high, then let the lure sink back down</td><td data-label="Species">Flounder, rockfish, grouper</td></tr>
+            <tr><th class="c-blue" data-label="Tier">Horizontal</th><th data-label="Action">Stop &amp; Go</th><td data-label="How">Reel, pause 1–3 s, repeat (strikes hit on pause!)</td><td data-label="Species">Sea bass, bass</td></tr>
+            <tr><th class="c-teal" data-label="Tier">Bottom</th><th data-label="Action">Dragging / Bumping</th><td data-label="How">Slowly drag bottom or tap off rocks</td><td data-label="Species">Cuttlefish, octopus, flounder</td></tr>
+            <tr><th class="c-warn" data-label="Tier">Aggressive</th><th data-label="Action">Twitch / Jerk / Dart</th><td data-label="How">Sharp wrist snaps—short (twitch), wide (jerk), upward (egi)</td><td data-label="Species">Sea bass, Spanish mackerel, squid</td></tr>
+            <tr><th data-label="Tier">Finesse</th><th data-label="Action">Stay / Shake / Dead Slow</th><td data-label="How">Hover still / micro-tremble in place / ultra-slow reel</td><td data-label="Species">Cold-water or pressured night fish</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="ch5">
+      <h2>5. Depth Countdown — Know Your Depth Blindfolded</h2>
+      <p>Even without seeing underwater, <strong>counting seconds from splashdown</strong> tells you your exact lure depth.</p>
+      <div class="formula-grid">
+        <div class="formula-block">
+          <div class="formula-title">3-Layer Countdown Formula</div>
+          <div class="formula-eq">Target Layer = Bottom Count &times; Ratio (Top 1–2s / Mid 50% / Bottom 100%)</div>
+          <p class="formula-note">① On cast #1, count <strong>“1, 2, 3…”</strong> from splashdown until bottom contact (e.g. 10 s). ② On cast #2, reel at <strong>5 s</strong> to swim right through mid-water.</p>
+        </div>
+        <div class="formula-block">
+          <div class="formula-title">Jighead Sink Rate Reference (Moderate Current)</div>
+          <div class="formula-eq">1.5–2 g &rarr; ~3 s/m &nbsp;|&nbsp; 3–3.5 g &rarr; ~2.3 s/m</div>
+          <p class="formula-note">Increasing weight 1.75× (2g&rarr;3.5g) speeds sinking by &radic;1.75 &approx; <strong>1.32×</strong>. A 3.5 g jighead hits <strong>3 m in 6–7 s and 5 m in 10–12 s</strong>.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Layer</th><th>Start Reeling At</th><th>Reel Speed</th><th>Rod Angle</th><th>Target Fish</th></tr></thead>
+          <tbody>
+            <tr><th class="c-blue" data-label="Layer">Top (0–1 m)</th><td data-label="Start">1–2 s after splashdown</td><td class="num" data-label="Speed">Fast (1–1.5 turns/s)</td><td class="num" data-label="Angle">60°+ (High)</td><td data-label="Fish">Mackerel, yellowtail, pelagics</td></tr>
+            <tr><th class="c-teal" data-label="Layer">Mid (50% depth)</th><td data-label="Start">Half of bottom count</td><td class="num" data-label="Speed">Medium (0.7–1 turn/s)</td><td class="num" data-label="Angle">30–45° (Mid)</td><td data-label="Fish">Sea bass, horse mackerel, rockfish</td></tr>
+            <tr><th class="c-warn" data-label="Layer">Bottom</th><td data-label="Start">After full bottom contact</td><td class="num" data-label="Speed">Slow (0.3–0.5 turns/s)</td><td class="num" data-label="Angle">15–30° (Low)</td><td data-label="Fish">Flounder, rockfish, squid/octopus</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="ch6">
+      <h2>6. Adapting to Current &amp; Depth (4-Quadrant Prescription)</h2>
+      <p>Underwater line drag absorbs rod motion—<strong>lifting your rod tip 100 cm moves the lure only 30–40 cm</strong>. Conversely, fast current animates the lure for you so smaller rod moves work better.</p>
+      <div class="quad-grid" role="grid" aria-label="Action prescription by depth and current">
+        <div class="quad-head">Depth \ Flow</div>
+        <div class="quad-head c-warn">Fast Current (Spring)</div>
+        <div class="quad-head c-blue">Slow Current (Neap)</div>
+        <div class="quad-head">Deep Water</div>
+        <div class="quad-cell"><div class="quad-cell-title c-warn">Minimize Motion, Drift Bottom</div><p>Use heavier weight with <strong>Lift &amp; Stay</strong>; avoid big lifts and reel slack immediately.</p></div>
+        <div class="quad-cell"><div class="quad-cell-title c-blue">Amplify Your Movements</div><p>Overcome deep line drag with <strong>wide Lift &amp; Fall or crisp darting</strong>, then pick up slack fast.</p></div>
+        <div class="quad-head">Shallow Water</div>
+        <div class="quad-cell"><div class="quad-cell-title c-teal">Short Low Lateral Pulls</div><p>High lifts breach the surface—use <strong>short drags and light twitches</strong> to hold depth.</p></div>
+        <div class="quad-cell"><div class="quad-cell-title">Maximize Hang Time</div><p>Work <strong>Hopping, Shaking, and Stop &amp; Go</strong> slowly right in front of fish.</p></div>
+      </div>
+    </section>
+
+    <section id="ch7">
+      <h2>7. Breaklines &amp; Species-Specific Hookset Timing</h2>
+      <p>Roughly <strong>10–25 m out</strong> from breakwaters or riprap, sloped rocks transition into flat sand/mud (the <strong>breakline</strong>). Use your first 2–3 casts purely to drag bottom and note <strong>how many reel turns out the rough rock turns into smooth sand</strong>.</p>
+      <figure>
+        <div class="fig-title">Cast 3–5 m beyond the breakline to sweep every predator’s holding spot</div>
+        <svg viewBox="0 0 720 276" width="100%" role="img" aria-label="Breakline cross-section and holding zones by species">
+          <line x1="24" y1="42" x2="696" y2="42" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="34" y="34" font-size="13" fill="#7DD3FC" font-weight="700">Surface</text>
+          <polygon points="24,84 120,84 276,226 696,226 696,256 24,256" fill="#334155"/>
+          <polyline points="24,84 120,84 276,226 696,226" fill="none" stroke="#CBD5E1" stroke-width="2.5"/>
+          <text x="148" y="176" font-size="12.5" fill="#CBD5E1" font-weight="700">Rock Slope</text>
+          <text x="586" y="246" font-size="12.5" fill="#CBD5E1" font-weight="700">Flat Sand / Mud</text>
+          <line x1="276" y1="42" x2="276" y2="256" stroke="#F59E0B" stroke-width="2.2" stroke-dasharray="5 4"/>
+          <text x="284" y="64" font-size="13" fill="#FCD34D" font-weight="700">Breakline (Hotspot!)</text>
+          <path d="M 560 44 Q 445 74 398 220" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <circle cx="560" cy="44" r="5.5" fill="#38BDF8"/>
+          <text x="560" y="32" text-anchor="middle" font-size="12.5" fill="#7DD3FC" font-weight="700">Land 3–5 m beyond breakline</text>
+          <circle cx="242" cy="196" r="7" fill="#FB7185"/><text x="228" y="192" text-anchor="end" font-size="13" fill="#FDA4AF" font-weight="700">Rockfish</text><text x="228" y="209" text-anchor="end" font-size="11.5" fill="#94A3B8">30 cm above rocks</text>
+          <circle cx="314" cy="180" r="7" fill="#38BDF8"/><text x="326" y="182" font-size="13" fill="#7DD3FC" font-weight="700">Cuttlefish (10–30 cm off bottom)</text>
+          <circle cx="302" cy="218" r="7" fill="#34D399"/><text x="316" y="218" font-size="13" fill="#5EEAD4" font-weight="700">Octopus (Gravel &amp; crevices)</text>
+          <circle cx="468" cy="218" r="7" fill="#F59E0B"/><text x="468" y="202" text-anchor="middle" font-size="13" fill="#FCD34D" font-weight="700">Flounder (1–3 m out on sand)</text>
+          <line x1="24" y1="266" x2="274" y2="266" stroke="#94A3B8" stroke-width="1.2"/>
+          <text x="150" y="262" text-anchor="middle" font-size="12" fill="#CBD5E1">10–25 m from shore</text>
+        </svg>
+        <figcaption>If nothing bites within 3–4 m past the breakline, reel in quickly before entering the snag-prone rock slope.</figcaption>
+      </figure>
+
+      <h3>Hookset Timing Differs Completely by Species</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Species</th><th>Bite Feel</th><th>Hookset Timing (Key!)</th><th>Go-To Action &amp; Rig</th></tr></thead>
+          <tbody>
+            <tr><th data-label="Species">Flounder</th><td data-label="Bite">Heavy downward press</td><td data-label="Hookset"><strong class="c-blue">Wait 1 s, then set hard!</strong> (Let it inhale)</td><td data-label="Rig">Wide Lift &amp; Fall + 2 s pause · Free-rig (10–14 g)</td></tr>
+            <tr><th data-label="Species">Rockfish</th><td data-label="Bite">Sharp “thump” &amp; pull</td><td data-label="Hookset"><strong class="c-risk">Lift immediately!</strong> (Before it dives into rocks)</td><td data-label="Rig">Hover 30 cm over rock 3–5 s · Jighead (5–10 g)</td></tr>
+            <tr><th data-label="Species">Octopus</th><td data-label="Bite">Heavy like a wet bag</td><td data-label="Hookset"><strong class="c-teal">Smooth steady lift</strong> (Jerking tears out)</td><td data-label="Rig">Short 5–10 cm hops + 3–4 s pause · Egi</td></tr>
+            <tr><th data-label="Species">Cuttlefish</th><td data-label="Bite">Tip straightens or feels heavy</td><td data-label="Hookset"><strong class="c-warn">Firm, decisive hookset</strong></td><td data-label="Rig">Slow drag + pause · Dropshot + Egi</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="ch8">
+      <h2>8. Snag Prevention &amp; 4-Step Escape</h2>
+      <p>Snags are the #1 frustration for beginners. When snagged, <strong>never yank harder in the same direction</strong>—that wedges the hook deeper. The secret is <strong>changing the pull angle</strong>.</p>
+      <div class="two-col">
+        <div>
+          <h3>5 Snag-Prevention Habits</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Habit</th><th>How To</th></tr></thead>
+              <tbody>
+                <tr><th data-label="Habit">1. Don’t drag blind</th><td data-label="How To">Lift 30–50 cm right after bottom contact</td></tr>
+                <tr><th data-label="Habit">2. Lift before rocks</th><td data-label="How To">Raise tip 2–3 m before the rock slope</td></tr>
+                <tr><th data-label="Habit">3. Weedless hook</th><td data-label="How To">Texpose offset hook point inside soft plastic</td></tr>
+                <tr><th data-label="Habit">4. Slim sinkers</th><td data-label="How To">Use stick weights instead of round sinkers</td></tr>
+                <tr><th data-label="Habit">5. Avoid overweight</th><td data-label="How To">Stick to the lightest bottom-feeling weight</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>4-Step Snag Escape</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Step</th><th>Action</th><th>Why It Works</th></tr></thead>
+              <tbody>
+                <tr><th class="num" data-label="Step">①</th><td data-label="Action"><strong>Give slack</strong> (open bail)</td><td data-label="Why">Current pushes the lure back out</td></tr>
+                <tr><th class="num" data-label="Step">②</th><td data-label="Action"><strong>Flick the rod tip sharply</strong></td><td data-label="Why">Sends a slack-line shockwave to pop it loose</td></tr>
+                <tr><th class="num" data-label="Step">③</th><td data-label="Action"><strong>Walk 5–10 m sideways &amp; pull</strong></td><td data-label="Why">Pulls opposite the wedging angle</td></tr>
+                <tr><th class="num" data-label="Step">④</th><td data-label="Action"><strong>Point rod flat, wrap line on towel &amp; pull</strong></td><td data-label="Why">Protects rod blank; snaps only the snap knot</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ch9">
+      <h2>9. 7-Step On-Water Checklist</h2>
+      <p>Unsure where to start at the water? Follow steps 1 to 7 in order. If bites are slow, vary only Step 6 (Action) and Step 5 (Depth) one at a time.</p>
+      <figure>
+        <div class="fig-title">Beginner Field Routine: 7 Steps from Reading Current to Re-Casting</div>
+        <svg viewBox="0 0 720 202" width="100%" role="img" aria-label="7-step beginner fishing workflow">
+          <rect x="16" y="18" width="152" height="66" rx="10" fill="#0C4A6E" stroke="#38BDF8" stroke-width="1.6"/>
+          <text x="92" y="44" text-anchor="middle" font-size="13" fill="#7DD3FC" font-weight="700">1. Read Current</text>
+          <text x="92" y="66" text-anchor="middle" font-size="11.5" fill="#CBD5E1">Watch floating debris</text>
+          <line x1="168" y1="51" x2="194" y2="51" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 188 46 L 196 51 L 188 56" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+          <rect x="196" y="18" width="152" height="66" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+          <text x="272" y="44" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700">2. Tie Leader</text>
+          <text x="272" y="66" text-anchor="middle" font-size="11.5" fill="#CBD5E1">1–2.5 m fluorocarbon</text>
+          <line x1="348" y1="51" x2="374" y2="51" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 368 46 L 376 51 L 368 56" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+          <rect x="376" y="18" width="152" height="66" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+          <text x="452" y="44" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700">3. Dial Weight</text>
+          <text x="452" y="66" text-anchor="middle" font-size="11.5" fill="#CBD5E1">Bottom in 5–10 s</text>
+          <line x1="528" y1="51" x2="554" y2="51" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 548 46 L 556 51 L 548 56" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+          <rect x="556" y="18" width="148" height="66" rx="10" fill="#134E4A" stroke="#34D399" stroke-width="1.6"/>
+          <text x="630" y="44" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">4. Find Breakline</text>
+          <text x="630" y="66" text-anchor="middle" font-size="11.5" fill="#CBD5E1">Map rock→sand edge</text>
+          <path d="M 630 84 L 630 102 L 180 102 L 180 118" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+          <path d="M 175 112 L 180 120 L 185 112" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+          <rect x="100" y="120" width="160" height="66" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+          <text x="180" y="146" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700">5. Set Depth</text>
+          <text x="180" y="168" text-anchor="middle" font-size="11.5" fill="#CBD5E1">Countdown + Rod Angle</text>
+          <line x1="260" y1="153" x2="288" y2="153" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 282 148 L 290 153 L 282 158" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+          <rect x="290" y="120" width="160" height="66" rx="10" fill="#451A03" stroke="#F59E0B" stroke-width="1.6"/>
+          <text x="370" y="146" text-anchor="middle" font-size="13" fill="#FCD34D" font-weight="700">6. Work Action</text>
+          <text x="370" y="168" text-anchor="middle" font-size="11.5" fill="#CBD5E1">Retrieve · Hop · Lift</text>
+          <line x1="450" y1="153" x2="478" y2="153" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 472 148 L 480 153 L 472 158" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+          <rect x="480" y="120" width="160" height="66" rx="10" fill="#4C0519" stroke="#FB7185" stroke-width="1.6"/>
+          <text x="560" y="146" text-anchor="middle" font-size="13" fill="#FDA4AF" font-weight="700">7. Quick Retrieve</text>
+          <text x="560" y="168" text-anchor="middle" font-size="11.5" fill="#CBD5E1">Re-cast past hotspot</text>
+        </svg>
+        <figcaption>Safety First: Tetrapods are slick and hazardous. Beginners should start on flat piers or breakwaters and always wear a PFD and non-slip footwear.</figcaption>
+      </figure>
+    </section>
+
+    <footer>
+      <p><strong>Field Tip:</strong> All weights and countdown numbers use <strong>splashdown (the moment your lure touches the surface and begins sinking)</strong> as zero. Adjust 1–2 steps for the day’s wind and current and log your own notes to improve fastest.</p>
+    </footer>
+  </main>
+</body>
+</html>

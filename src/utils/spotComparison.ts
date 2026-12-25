@@ -12,7 +12,7 @@ import {
   calculateSinkingPhysics,
   type TackleRigConfig,
 } from './tackleCalibration';
-import { calculateSwellRisk } from './weatherApi';
+import { calculateSwellRisk, getWeatherText } from './weatherApi';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
 import type { UiLocale } from '../core/config/countryManifest';
 
@@ -141,16 +141,27 @@ export function computeSpotComparisonMetric(params: {
   const { spot, weather, marine, offsetHours, rig, depthMeters, biteScore = 50, now = new Date() } = params;
   const clampedOffset = Math.max(0, Math.min(72, Math.floor(offsetHours)));
   const targetDate = new Date(now.getTime() + clampedOffset * 60 * 60 * 1000);
-  const currentHour = now.getHours();
-  const idx = Math.max(0, Math.min((weather.hourly?.time?.length || 1) - 1, currentHour + clampedOffset));
+  // Open-Meteo hourly.time은 포인트 현지 시간대(timezone=auto) 00:00부터 시작하므로 utcOffsetSeconds가 있으면 현지 시각 기준으로 인덱싱
+  const spotLocalNowHour =
+    typeof weather.utcOffsetSeconds === 'number'
+      ? new Date(now.getTime() + (weather.utcOffsetSeconds + now.getTimezoneOffset() * 60) * 1000).getHours()
+      : now.getHours();
+  const idx = Math.max(0, Math.min((weather.hourly?.time?.length || 1) - 1, spotLocalNowHour + clampedOffset));
 
   const windSpeedMs = weather.hourly?.windSpeed?.[idx] ?? weather.windSpeed ?? 0;
   const windDirectionDeg = weather.hourly?.windDirection?.[idx] ?? weather.windDirection ?? 0;
   const airTempC = weather.hourly?.temp?.[idx] ?? weather.temp ?? 15;
   const weatherCode = weather.hourly?.weatherCode?.[idx] ?? weather.weatherCode ?? 0;
-  const weatherText = weather.weatherText || describeWeatherCode(weatherCode);
+  const weatherText =
+    weather.hourly?.weatherCode?.[idx] != null
+      ? getWeatherText(weatherCode)
+      : (weather.weatherText || getWeatherText(weatherCode));
 
-  const mIdx = Math.max(0, Math.min((marine.hourly?.time?.length || 1) - 1, currentHour + clampedOffset));
+  const marineLocalNowHour =
+    typeof marine.utcOffsetSeconds === 'number'
+      ? new Date(now.getTime() + (marine.utcOffsetSeconds + now.getTimezoneOffset() * 60) * 1000).getHours()
+      : spotLocalNowHour;
+  const mIdx = Math.max(0, Math.min((marine.hourly?.time?.length || 1) - 1, marineLocalNowHour + clampedOffset));
   const waveHeightM = marine.hourly?.waveHeight?.[mIdx] ?? marine.waveHeight ?? 0.5;
   const wavePeriodS = marine.hourly?.wavePeriod?.[mIdx] ?? marine.wavePeriod ?? 5.0;
   const waterTempC = marine.hourly?.seaSurfaceTemp?.[mIdx] ?? marine.seaSurfaceTemp ?? 16.0;

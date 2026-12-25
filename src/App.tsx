@@ -790,10 +790,12 @@ export function App() {
         (s) => nowMs - (summaryFetchedAtRef.current[s.id] || 0) >= SUMMARY_TTL_MS
       );
       const favStale = staleSpots.filter((s) => favoriteSpotIds.includes(s.id));
-      const nearbyStale = staleSpots
-        .filter((s) => !favoriteSpotIds.includes(s.id))
-        .filter((s) => !userLocation || getDistanceKm(userLocation.lat, userLocation.lng, s.lat, s.lng) <= 50)
-        .slice(0, 15);
+      const nonFavStale = staleSpots.filter((s) => !favoriteSpotIds.includes(s.id));
+      const within50 = nonFavStale.filter(
+        (s) => !userLocation || getDistanceKm(userLocation.lat, userLocation.lng, s.lat, s.lng) <= 50
+      );
+      // 해외 권역 선택 등 사용자 위치에서 50km 이내 포인트가 없으면 현재 권역 전체에서 상위 20개 로드
+      const nearbyStale = (within50.length > 0 ? within50 : nonFavStale).slice(0, 20);
       const targetSpots = [...favStale, ...nearbyStale];
 
       if (targetSpots.length === 0) return;
@@ -870,7 +872,7 @@ export function App() {
     return () => {
       isMounted = false;
     };
-  }, [isSpotListModalOpen, spots, userLocation, activeFavoriteSpecies]);
+  }, [isSpotListModalOpen, activeRegionSpots, appConfig.homeRegion, userLocation, activeFavoriteSpecies]);
 
   // 탭/앱 복귀 시 15분 쿨다운 기반 조건부 동기화 (postgres_changes WAL 폴링 제거)
   React.useEffect(() => {
@@ -1709,10 +1711,10 @@ export function App() {
             selectedSpot={selectedSpot}
             onSelectSpot={(spot) => handleSelectSpot(spot, true, false)}
             onMapClickForNewSpot={handleMapClickForNewSpot}
-            shops={shops}
-            selectedShop={selectedShop}
+            shops={appConfig.homeRegion === 'KR' ? shops : []}
+            selectedShop={appConfig.homeRegion === 'KR' ? selectedShop : null}
             onSelectShop={(shop) => handleSelectShop(shop, true)}
-            onMapClickForNewShop={handleMapClickForNewShop}
+            onMapClickForNewShop={appConfig.homeRegion === 'KR' ? handleMapClickForNewShop : undefined}
             weather={weather}
             marine={marine}
             tide={tide}
@@ -1742,6 +1744,7 @@ export function App() {
             userCoords={userLocation}
             uiMode={appConfig.uiMode}
             uiLocale={appConfig.uiLocale}
+            homeRegion={appConfig.homeRegion}
             onUpdateSpotCalibration={(spotId, calib) => {
               setSpots((prev) =>
                 prev.map((s) => (s.id === spotId ? { ...s, depth_calibration: calib } : s))

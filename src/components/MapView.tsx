@@ -33,7 +33,7 @@ import {
 } from '../utils/tacklePresets';
 import { resolveRigPhysicsParams } from '../utils/physicsEngine';
 import { DepthCalibratorModal } from './DepthCalibratorModal';
-import type { UiLocale, UiMode } from '../core/config/countryManifest';
+import type { RegionCode, UiLocale, UiMode } from '../core/config/countryManifest';
 import {
   formatDepthSi,
   formatDistanceSi,
@@ -181,6 +181,7 @@ interface MapViewProps {
   userCoords?: { lat: number; lng: number } | null;
   uiMode?: UiMode;
   uiLocale?: UiLocale;
+  homeRegion?: RegionCode;
   onUpdateSpotCalibration?: (spotId: string, calib: DepthCalibrationRecord | undefined) => void;
 }
 
@@ -222,6 +223,7 @@ export const MapView: React.FC<MapViewProps> = ({
   userCoords = null,
   uiMode = 'basic',
   uiLocale = 'ko',
+  homeRegion = 'KR',
   onUpdateSpotCalibration,
 }) => {
   const [presetStore, setPresetStore] = React.useState<TacklePresetStore>(() => loadTacklePresetStore());
@@ -259,8 +261,9 @@ export const MapView: React.FC<MapViewProps> = ({
     [onChangeMapMode]
   );
 
+  // 한국 선택 시에만 낚시금지구역 폴리곤 로드 (해외 선택 시 즉시 초기화)
   React.useEffect(() => {
-    if (level > 6 || isOverseasCoordinate(center.lat, center.lng)) {
+    if (homeRegion !== 'KR' || level > 6 || isOverseasCoordinate(center.lat, center.lng)) {
       setProhibitedZones([]);
       return;
     }
@@ -270,7 +273,7 @@ export const MapView: React.FC<MapViewProps> = ({
       setProhibitedZones(list);
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [level, center.lat, center.lng, zoneReloadTick]);
+  }, [homeRegion, level, center.lat, center.lng, zoneReloadTick]);
 
   const startZoneDigitizing = React.useCallback(() => {
     if (!currentUser) {
@@ -1321,19 +1324,21 @@ export const MapView: React.FC<MapViewProps> = ({
               <Ruler size={15} />
             </button>
 
-            {/* 연안 낚시금지구역 작도 */}
-            <button
-              onClick={() => (isDigitizingZones ? exitZoneDigitizing() : startZoneDigitizing())}
-              className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
-                isDigitizingZones
-                  ? 'bg-orange-600 text-white shadow-md shadow-orange-500/30'
-                  : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
-              }`}
-              title={uiLocale === 'ja' ? '釣り禁止区域を作図' : uiLocale === 'en' ? 'Draw No-Fishing Zone' : '낚시금지구역 직접 작도하기'}
-              aria-label={uiLocale === 'ja' ? '釣り禁止区域' : uiLocale === 'en' ? 'No-Fishing Zone' : '낚시금지구역'}
-            >
-              <PenTool size={15} />
-            </button>
+            {/* 연안 낚시금지구역 작도 (한국 전용) */}
+            {homeRegion === 'KR' && (
+              <button
+                onClick={() => (isDigitizingZones ? exitZoneDigitizing() : startZoneDigitizing())}
+                className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
+                  isDigitizingZones
+                    ? 'bg-orange-600 text-white shadow-md shadow-orange-500/30'
+                    : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+                title={uiLocale === 'ja' ? '釣り禁止区域を作図' : uiLocale === 'en' ? 'Draw No-Fishing Zone' : '낚시금지구역 직접 작도하기'}
+                aria-label={uiLocale === 'ja' ? '釣り禁止区域' : uiLocale === 'en' ? 'No-Fishing Zone' : '낚시금지구역'}
+              >
+                <PenTool size={15} />
+              </button>
+            )}
 
             {/* paedros@gmail.com 개인 실험용 해로드 ENC 오버레이 토글 */}
             {isStrictAdmin && (

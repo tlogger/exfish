@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Plus, Trash2, Clock, Wind, Waves, Fish, Scale } from 'lucide-react';
 import type { CompareSortPreset, FishingSpot, MarineData, WeatherData } from '../types';
 import { fetchMarineData, fetchWeatherData, formatCurrentVelocity, formatWindSpeed, getWindDirectionKor } from '../utils/weatherApi';
@@ -46,6 +46,13 @@ export const MultiSpotCompareModal: React.FC<MultiSpotCompareModalProps> = ({
   const [envMap, setEnvMap] = useState<Record<string, { weather?: WeatherData; marine?: MarineData; error?: string }>>({});
   const [loading, setLoading] = useState(false);
   const [spotSearch, setSpotSearch] = useState('');
+  const attemptedSessionRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!isOpen) {
+      attemptedSessionRef.current.clear();
+    }
+  }, [isOpen]);
 
   const candidateSpots = useMemo(
     () => selectedSpotIds.map((id) => allSpots.find((s) => s.id === id)).filter((s): s is FishingSpot => Boolean(s)),
@@ -66,18 +73,27 @@ export const MultiSpotCompareModal: React.FC<MultiSpotCompareModalProps> = ({
   }, [allSpots, favoriteSpotIds, selectedSpotIds, spotSearch]);
 
   // 후보 포인트 진입 시 1회 병렬 로드 (Promise.allSettled — 이후 시점 변경은 0-API)
+  // 단, 이전 요청이 24h 폴백(hourly < 48)이었으면 모달을 다시 열 때 1회 재요청하여 +6h~+48h 시점 변화 보장
   useEffect(() => {
     if (!isOpen || candidateSpots.length === 0) return;
-    const missing = candidateSpots.filter((s) => !envMap[s.id]?.weather || !envMap[s.id]?.marine);
+    const missing = candidateSpots.filter((s) => {
+      if (attemptedSessionRef.current.has(s.id)) return false;
+      const entry = envMap[s.id];
+      if (!entry?.weather || !entry?.marine) return true;
+      const wLen = entry.weather.hourly?.time?.length ?? 0;
+      const mLen = entry.marine.hourly?.time?.length ?? 0;
+      return wLen < 48 || mLen < 48;
+    });
     if (missing.length === 0) return;
+    missing.forEach((s) => attemptedSessionRef.current.add(s.id));
 
     let cancelled = false;
     setLoading(true);
     Promise.allSettled(
       missing.map(async (spot) => {
         const [weather, marine] = await Promise.all([
-          fetchWeatherData(spot.lat, spot.lng),
-          fetchMarineData(spot.lat, spot.lng),
+          fetchWeatherData(spot.lat, spot.lng, { forecastDays: 4 }),
+          fetchMarineData(spot.lat, spot.lng, { forecastDays: 4 }),
         ]);
         return { id: spot.id, weather, marine };
       })

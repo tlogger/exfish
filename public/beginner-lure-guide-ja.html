@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>初心者ルアー釣りアクション入門ガイド</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #0F172A;
+      --surface: #1E293B;
+      --surface-warm: rgba(245, 158, 11, 0.12);
+      --surface-rose: rgba(244, 63, 94, 0.12);
+      --ink: #F8FAFC;
+      --ink2: #CBD5E1;
+      --mute: #94A3B8;
+      --hair: #334155;
+      --hair-strong: #475569;
+      --accent: #38BDF8;
+      --accent-text: #7DD3FC;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --teal: #34D399;
+      --teal-text: #6EE7B7;
+      --teal-soft: rgba(52, 211, 153, 0.16);
+      --amber: #F59E0B;
+      --amber-text: #FCD34D;
+      --amber-soft: rgba(245, 158, 11, 0.18);
+      --risk: #FB7185;
+      --risk-text: #FDA4AF;
+      --risk-soft: rgba(244, 63, 94, 0.18);
+      --ff-sans: 'Noto Sans JP', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --ff-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: var(--paper); color: var(--ink); font-family: var(--ff-sans); font-size: 16px; line-height: 1.75; -webkit-font-smoothing: antialiased; }
+    body { margin: 0; padding: 40px 16px 72px; background: var(--paper); }
+    main { max-width: 1080px; margin: 0 auto; }
+    h1 { margin: 0 0 14px; font-size: clamp(26px, 4vw, 42px); font-weight: 700; line-height: 1.28; letter-spacing: -0.02em; color: var(--ink); }
+    .deck { margin: 0 0 22px; max-width: 66ch; font-size: 16.5px; color: var(--ink2); }
+    .toc { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 16px 0 18px; border-bottom: 1px solid var(--hair); margin-bottom: 40px; }
+    .toc a { color: var(--accent-text); text-decoration: none; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+    .toc a:hover { text-decoration: underline; }
+    section { padding: 42px 0 0; margin-top: 42px; border-top: 1px solid var(--hair); }
+    section:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+    h2 { margin: 0 0 12px; font-size: clamp(21px, 2.5vw, 28px); font-weight: 700; line-height: 1.35; color: var(--ink); }
+    h3 { margin: 26px 0 10px; font-size: 17px; font-weight: 700; color: var(--ink); }
+    p { margin: 0 0 14px; max-width: 68ch; color: var(--ink2); }
+    strong { color: var(--ink); font-weight: 600; }
+    .tip-strip { margin: 18px 0 24px; padding: 14px 18px; border-left: 3.5px solid var(--accent); background: var(--surface); max-width: 72ch; }
+    .tip-strip strong { color: var(--accent-text); }
+    .mistake-strip { margin: 18px 0 24px; padding: 14px 18px; border-left: 3.5px solid var(--risk); background: var(--surface-rose); max-width: 72ch; }
+    .mistake-strip strong { color: var(--risk-text); }
+    .formula-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0 26px; }
+    .formula-block { padding: 16px 18px; background: var(--surface); border-top: 2.5px solid var(--accent); }
+    .formula-title { font-size: 13px; font-weight: 700; color: var(--accent-text); margin-bottom: 6px; }
+    .formula-eq { font-family: var(--ff-mono); font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 8px; line-height: 1.5; overflow-x: auto; }
+    .formula-note { font-size: 13.5px; color: var(--ink2); line-height: 1.65; margin: 0; }
+    figure { margin: 24px 0 28px; padding: 0; }
+    .fig-title { font-size: 15.5px; font-weight: 700; color: var(--ink); margin: 0 0 10px; }
+    figure svg { display: block; width: 100%; height: auto; background: var(--surface); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+    figcaption { margin-top: 8px; font-size: 13px; color: var(--mute); line-height: 1.6; }
+    .table-wrap { width: 100%; overflow-x: auto; margin: 14px 0 24px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+    thead th { font-size: 13px; font-weight: 600; color: var(--mute); background: var(--surface); padding: 10px 12px; border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--hair-strong); white-space: nowrap; }
+    tbody th { padding: 10px 12px; border-bottom: 1px solid var(--hair); color: var(--ink); font-weight: 600; white-space: nowrap; vertical-align: top; }
+    tbody td { padding: 10px 12px; border-bottom: 1px solid var(--hair); color: var(--ink2); vertical-align: top; }
+    .num { font-family: var(--ff-mono); font-size: 13px; white-space: nowrap; color: var(--ink); }
+    .c-blue { color: var(--accent-text); font-weight: 600; }
+    .c-teal { color: var(--teal-text); font-weight: 600; }
+    .c-warn { color: var(--amber-text); font-weight: 600; }
+    .c-risk { color: var(--risk-text); font-weight: 600; }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
+    .quad-grid { display: grid; grid-template-columns: 96px repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--hair); border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); margin: 18px 0 24px; }
+    .quad-head { background: var(--surface); padding: 12px 14px; font-size: 13.5px; font-weight: 700; color: var(--ink); display: flex; align-items: center; justify-content: center; text-align: center; }
+    .quad-cell { background: var(--paper); padding: 16px 18px; }
+    .quad-cell-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .quad-cell p { font-size: 13.5px; margin: 0; }
+    footer { margin-top: 52px; padding-top: 20px; border-top: 2px solid var(--ink); font-size: 13px; color: var(--mute); }
+    footer p { max-width: 100%; font-size: 13px; color: var(--mute); margin-bottom: 8px; }
+    @media (max-width: 760px) { .two-col { grid-template-columns: 1fr; gap: 16px; } .quad-grid { grid-template-columns: 74px repeat(2, minmax(0, 1fr)); } .quad-cell { padding: 12px; } }
+    @media (max-width: 680px) {
+      body { padding: 18px 14px 40px; font-size: 14.5px; }
+      .table-wrap { overflow-x: visible; }
+      table, tbody { display: block; width: 100%; }
+      thead { display: none; }
+      tbody tr { display: block; border: 1px solid var(--hair); border-radius: 12px; background: var(--surface); padding: 10px 12px; margin-bottom: 10px; }
+      tbody th, tbody td { display: block; width: 100% !important; padding: 5px 0 !important; border: none !important; border-bottom: 1px dashed rgba(148, 163, 184, 0.2) !important; text-align: left !important; white-space: normal !important; }
+      tbody tr > :last-child { border-bottom: none !important; padding-bottom: 0 !important; }
+      tbody th::before, tbody td::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 700; color: var(--accent-text); margin-bottom: 2px; }
+      tbody tr > :first-child { font-size: 15px; color: var(--ink); padding-top: 0 !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>初心者ルアー釣りアクション入門ガイド</h1>
+      <p class="deck">
+        初めてロッドを握る方でも現場ですぐ実践できる実戦ワークブックです。難しい専門用語を丸暗記するのではなく、<strong>「なぜこう動かすと魚が口を使うのか」</strong>を直感的なイラストと簡単な計算式で解説します。
+      </p>
+      <nav class="toc" aria-label="入門ガイド目次">
+        <a href="#ch0">0. 1分用語・仕掛け</a>
+        <a href="#ch1">1. ロッド角度の原理</a>
+        <a href="#ch2">2. キャスト・潮流対応</a>
+        <a href="#ch3">3. 重さの選び方</a>
+        <a href="#ch4">4. 必須アクション</a>
+        <a href="#ch5">5. 水深カウント</a>
+        <a href="#ch6">6. 状況別4象限</a>
+        <a href="#ch7">7. 魚の着き場</a>
+        <a href="#ch8">8. 根掛かり回避</a>
+        <a href="#ch9">9. 現場7ステップ</a>
+      </nav>
+    </header>
+
+    <section id="ch0">
+      <h2>0. 出発前の1分準備 — 必ず覚える用語とライン接続順</h2>
+      <p>
+        ルアー釣りは生きエサの代わりに<strong>疑似餌(ルアー)</strong>を魚がエサと錯覚するように動かして(<strong>アクション</strong>)釣る方法です。以下の7語だけ押さえれば残りの内容がスッと頭に入ります。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>用語</th><th>やさしい意味</th><th>現場で覚えるポイント</th></tr>
+          </thead>
+          <tbody>
+            <tr><th data-label="用語">ロッド / ティップ</th><td data-label="やさしい意味">釣り竿 / 竿の一番細い先端部分</td><td data-label="現場で覚えるポイント">アタリや着底の感触を伝えるアンテナ</td></tr>
+            <tr><th data-label="用語">メインライン (PE)</th><td data-label="やさしい意味">リールに巻く細くて強い本線</td><td data-label="現場で覚えるポイント">伸びが少なく高感度だが、岩に擦れると切れやすい</td></tr>
+            <tr><th data-label="用語">ショックリーダー</th><td data-label="やさしい意味">PEの先端に結ぶ透明な太めの糸(フロロカーボン)</td><td data-label="現場で覚えるポイント">岩や敷石による根ズレ切れを防ぐプロテクター</td></tr>
+            <tr><th data-label="用語">着水 (スプラッシュ)</th><td data-label="やさしい意味">投げたルアーが海面に落ちて沈み始める瞬間</td><td data-label="現場で覚えるポイント">水深カウント(秒数計測)を始める正確な起点</td></tr>
+            <tr><th data-label="用語">着底 (ボトムタッチ)</th><td data-label="やさしい意味">ルアーが海底に到達した瞬間</td><td data-label="現場で覚えるポイント">底物(ヒラメ・ソイ・カサゴ・タコ)攻略の合図</td></tr>
+            <tr><th data-label="用語">スラックライン</th><td data-label="やさしい意味">張っておらず緩んでたるんだ状態の糸</td><td data-label="現場で覚えるポイント">糸がたるみすぎると魚が喰っても手元に伝わらない</td></tr>
+            <tr><th data-label="用語">ブレイクライン</th><td data-label="やさしい意味">敷石・掛け上がりが終わり砂地・泥底に変わる境界</td><td data-label="現場で覚えるポイント">エサと隠れ家が重なる最も魚が溜まりやすい一級ポイント</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <div class="fig-title">ライン結束の極意：スナップ側をあえて最も弱く結び、仕掛けロストを最小化します</div>
+        <svg viewBox="0 0 720 170" width="100%" role="img" aria-label="PE本線・FGノット・ショックリーダー・スナップの結束順と破断優先順位">
+          <rect x="20" y="34" width="128" height="58" rx="10" fill="#0C4A6E" stroke="#38BDF8" stroke-width="1.5"/>
+          <text x="84" y="57" text-anchor="middle" font-size="13" fill="#7DD3FC" font-weight="700">1. 本線 (PE)</text>
+          <text x="84" y="77" text-anchor="middle" font-size="11.5" fill="#CBD5E1">細くて強い (0.6~0.8号)</text>
+          <line x1="148" y1="63" x2="184" y2="63" stroke="#F1F5F9" stroke-width="2"/>
+          <rect x="184" y="34" width="136" height="58" rx="10" fill="#134E4A" stroke="#34D399" stroke-width="1.5"/>
+          <text x="252" y="57" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">2. FGノット</text>
+          <text x="252" y="77" text-anchor="middle" font-size="11.5" fill="#5EEAD4">最も強固に結束</text>
+          <line x1="320" y1="63" x2="356" y2="63" stroke="#F1F5F9" stroke-width="2"/>
+          <rect x="356" y="34" width="154" height="58" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.5"/>
+          <text x="433" y="57" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700">3. ショックリーダー</text>
+          <text x="433" y="77" text-anchor="middle" font-size="11.5" fill="#94A3B8">フロロ 2.5~4号 · 1~2.5m</text>
+          <line x1="510" y1="63" x2="546" y2="63" stroke="#FB7185" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <rect x="546" y="34" width="154" height="58" rx="10" fill="#4C0519" stroke="#FB7185" stroke-width="1.8"/>
+          <text x="623" y="57" text-anchor="middle" font-size="13" fill="#FDA4AF" font-weight="700">4. スナップ・ルアー</text>
+          <text x="623" y="77" text-anchor="middle" font-size="11.5" fill="#FDA4AF">あえて最も弱く!</text>
+          <line x1="84" y1="120" x2="623" y2="120" stroke="#94A3B8" stroke-width="1.5"/>
+          <path d="M 614 114 L 626 120 L 614 126" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+          <text x="354" y="144" text-anchor="middle" font-size="12.5" fill="#F1F5F9" font-weight="600">根掛かりでやむなく切る時 → スナップ側だけ切れ、リーダーが残るので即リスタート可能</text>
+        </svg>
+        <figcaption>ショックリーダー長さの目安：砂底は1.0〜1.5 m、岩場・敷石は1.5〜2.5 mが基本です。ただしロッド全長の半分以上に長くするとキャスト時にノットがガイドリングに干渉して飛距離が落ちるため、飛距離優先やガイド干渉を避けたい場合は根ズレを割り切ってノットがガイド外に出る短め(30〜80 cm)にします。</figcaption>
+      </figure>
+
+      <div class="tip-strip">
+        <strong>ショックリーダー強度の鉄則（必ずPE本線より1段階低く!）：</strong><br>
+        リーダーのポンド(LB)強度は必ず<strong>PE本線より1段階低い値</strong>に揃えます(例：PE 0.8号 約14〜16LB → フロロ2.5〜3号 約10〜12LB)。根掛かり時にPE本線の途中から高切れすると数十mものラインを失い海洋ゴミも増えますが、リーダー側を弱くしておけば<strong>リーダーやスナップ付近だけが切れ、PE本線を完全に守れます。</strong>
+      </div>
+    </section>
+
+    <section id="ch1">
+      <h2>1. ロッド角度の原理 — 立てれば浮き、下げれば底を這う</h2>
+      <p>
+        初心者が最も迷うのが<strong>「ロッドは立てて巻くのか、下げて巻くのか？」</strong>という疑問です。答えはシンプルで、<strong>狙う魚の泳層(レンジ)</strong>に合わせます。
+      </p>
+      <figure>
+        <div class="fig-title">空へ向けて立てるとルアーは浮き上がり、水面へ向けて下げると底をトレースします</div>
+        <svg viewBox="0 0 720 264" width="100%" role="img" aria-label="ロッド角度とルアーレンジの比較図">
+          <line x1="24" y1="78" x2="696" y2="78" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="34" y="68" font-size="13" fill="#7DD3FC" font-weight="700">水面</text>
+          <rect x="24" y="222" width="672" height="26" fill="#334155"/>
+          <line x1="24" y1="222" x2="696" y2="222" stroke="#94A3B8" stroke-width="2"/>
+          <text x="34" y="240" font-size="12.5" fill="#CBD5E1">海底 (岩 · 砂 · 泥)</text>
+          <rect x="24" y="134" width="82" height="88" fill="#334155"/>
+          <text x="65" y="182" text-anchor="middle" font-size="12.5" fill="#F1F5F9" font-weight="700">自分 (堤防)</text>
+          <line x1="106" y1="140" x2="206" y2="34" stroke="#38BDF8" stroke-width="3.8" stroke-linecap="round"/>
+          <line x1="206" y1="34" x2="340" y2="152" stroke="#38BDF8" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <circle cx="340" cy="152" r="7.5" fill="#38BDF8"/>
+          <line x1="340" y1="136" x2="340" y2="108" stroke="#38BDF8" stroke-width="2.2"/>
+          <path d="M 334 115 L 340 104 L 346 115" fill="none" stroke="#38BDF8" stroke-width="2.2"/>
+          <text x="216" y="34" font-size="13" fill="#7DD3FC" font-weight="700">立てる (60°以上)</text>
+          <text x="358" y="134" font-size="13" fill="#7DD3FC" font-weight="700">ルアーが上へ浮く</text>
+          <text x="358" y="154" font-size="12" fill="#94A3B8">→ 表層・中層魚 (サワラ・シーバス)向け</text>
+          <line x1="106" y1="148" x2="254" y2="118" stroke="#34D399" stroke-width="3.8" stroke-linecap="round"/>
+          <line x1="254" y1="118" x2="554" y2="213" stroke="#34D399" stroke-width="1.8"/>
+          <circle cx="554" cy="213" r="7.5" fill="#34D399"/>
+          <line x1="444" y1="220" x2="554" y2="220" stroke="#FB7185" stroke-width="4.5"/>
+          <text x="260" y="110" font-size="13" fill="#5EEAD4" font-weight="700">下げる (15~30°)</text>
+          <text x="554" y="194" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">底にピタッと付く</text>
+          <text x="500" y="240" text-anchor="middle" font-size="12" fill="#FDA4AF" font-weight="700">根ズレ注意 → リーダー必須</text>
+        </svg>
+        <figcaption>風や横流れが強い時もティップを水面近くへ下げるとラインが風に煽られにくくなります。</figcaption>
+      </figure>
+
+      <h3>着底(ボトムタッチ)を見分ける3つのサイン</h3>
+      <p>底に棲むヒラメ・ソイ・カサゴ・タコを釣るには、着底の瞬間を感じ取る必要があります。目と手で次の3点を確認しましょう。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>確認方法</th><th>着底した時の変化</th><th>初心者練習のコツ</th></tr>
+          </thead>
+          <tbody>
+            <tr><th data-label="確認方法">1. 目でラインを見る</th><td data-label="着底した時の変化">張って出ていた糸が水面へ<strong>フッと落ちて止まる</strong></td><td data-label="初心者練習のコツ">最も確実なサイン! 最初は手より目で糸を見る</td></tr>
+            <tr><th data-label="確認方法">2. ティップ(竿先)を見る</th><td data-label="着底した時の変化">重みで少し曲がっていた竿先が<strong>「ポン」と戻る</strong></td><td data-label="初心者練習のコツ">竿先をじっと見ているとすぐ気づける</td></tr>
+            <tr><th data-label="確認方法">3. 手元の感触</th><td data-label="着底した時の変化">岩底は<strong>「コツッ」と硬い振動</strong> / 泥底は<strong>重みがスッと抜ける</strong></td><td data-label="初心者練習のコツ">この差で底質(岩か砂か)が判別できる</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="formula-grid">
+        <div class="formula-block">
+          <div class="formula-title">初心者のためのリール1回転感覚 (2500〜3000番)</div>
+          <div class="formula-eq">1回転巻取り長 = &pi; &times; スプール径 &times; ギア比 &approx; 75 ~ 90 cm</div>
+          <p class="formula-note">
+            ハンドル1回転で糸が<strong>大人の1歩分(約75〜90 cm)</strong>巻かれます。パワーギア(PG, 約75 cm)は底をゆっくり引くのに向き、ハイギア(HG/XG, 約90 cm)は速い流れで糸フケを素早く取るのに向きます。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="ch2">
+      <h2>2. キャスト(投げ方)と横流れへの対処法</h2>
+      <p>
+        初心者に多い失敗は腕に力を入れて力任せに振ることです。キャストは<strong>定規をしならせて弾くように</strong>、後ろに回したルアーの重みでロッドが曲がった瞬間に前へ弾き出すタイミング運動です。
+      </p>
+      <figure>
+        <div class="fig-title">場所と風に合わせて3種類の投げ方を使い分けます</div>
+        <svg viewBox="0 0 720 236" width="100%" role="img" aria-label="オーバーヘッド・サイド・アンダーハンド3種類のキャスト軌道">
+          <line x1="28" y1="194" x2="692" y2="194" stroke="#94A3B8" stroke-width="1.5"/>
+          <text x="688" y="214" text-anchor="end" font-size="12.5" fill="#94A3B8">沖方向 →</text>
+          <path d="M 52 166 Q 335 8 652 192" fill="none" stroke="#38BDF8" stroke-width="2.6"/>
+          <circle cx="652" cy="192" r="5.5" fill="#38BDF8"/>
+          <text x="340" y="64" text-anchor="middle" font-size="13" fill="#7DD3FC" font-weight="700">① オーバーヘッド (40~45° · 最長飛距離・基本)</text>
+          <path d="M 52 174 Q 290 106 534 192" fill="none" stroke="#34D399" stroke-width="2.6"/>
+          <circle cx="534" cy="192" r="5.5" fill="#34D399"/>
+          <text x="330" y="130" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">② サイド (15~25° · 向かい風で低く)</text>
+          <path d="M 52 184 Q 162 154 274 192" fill="none" stroke="#F59E0B" stroke-width="2.6"/>
+          <circle cx="274" cy="192" r="5.5" fill="#F59E0B"/>
+          <text x="176" y="162" text-anchor="middle" font-size="12.5" fill="#FCD34D" font-weight="700">③ アンダーハンド (後方が狭い時)</text>
+          <circle cx="52" cy="174" r="6.5" fill="#F1F5F9"/>
+          <text x="52" y="214" text-anchor="middle" font-size="12" fill="#F1F5F9" font-weight="700">リリース点</text>
+        </svg>
+        <figcaption>物理公式 <strong>飛距離 R = (v&sup2;/g)&middot;sin(2&theta;)</strong> により前方 <strong>40〜45°</strong> で離すと最も遠くへ飛びます。(40°と45°の差はわずか1.5%です。)</figcaption>
+      </figure>
+
+      <div class="mistake-strip">
+        <strong>初心者の定番ミス — 横流れの時に下流へ投げる：</strong> 潮流が左から右へ流れているのに右へ投げると、潮流と巻取りが合わさって<strong>1〜2秒で足元の岩隙に突っ込みます。</strong>必ず<strong>潮上(上流の10〜11時または1〜2時)</strong>へ斜めに投げましょう。
+      </div>
+
+      <figure>
+        <div class="fig-title">横流れでは潮上(上流)へ投げることで魚の着き場を長く通せます</div>
+        <svg viewBox="0 0 720 276" width="100%" role="img" aria-label="横流れで潮上45度へ投げるドリフト軌道と下流投げの失敗比較">
+          <line x1="360" y1="24" x2="360" y2="238" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="4 4"/>
+          <text x="360" y="16" text-anchor="middle" font-size="12.5" fill="#94A3B8" font-weight="600">正面12時 (沖)</text>
+          <line x1="48" y1="150" x2="672" y2="150" stroke="#34D399" stroke-width="2.5" stroke-dasharray="8 4"/>
+          <text x="668" y="140" text-anchor="end" font-size="12.5" fill="#5EEAD4" font-weight="700">魚の着き場 (ブレイクライン)</text>
+          <line x1="70" y1="62" x2="210" y2="62" stroke="#F59E0B" stroke-width="2.4"/>
+          <path d="M 202 56 L 214 62 L 202 68" fill="none" stroke="#F59E0B" stroke-width="2.4"/>
+          <text x="140" y="50" text-anchor="middle" font-size="13" fill="#FCD34D" font-weight="700">潮流方向 (左 → 右)</text>
+          <line x1="360" y1="238" x2="168" y2="96" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 3"/>
+          <circle cx="168" cy="96" r="6.5" fill="#38BDF8"/>
+          <text x="158" y="88" text-anchor="end" font-size="13" fill="#7DD3FC" font-weight="700">O 正解: 潮上10~11時へ投入</text>
+          <path d="M 168 96 L 456 156" fill="none" stroke="#38BDF8" stroke-width="3.2"/>
+          <path d="M 446 148 L 458 156 L 444 162" fill="none" stroke="#38BDF8" stroke-width="2.6"/>
+          <text x="305" y="114" text-anchor="middle" font-size="12.5" fill="#7DD3FC" font-weight="700">流れに乗せて境界をゆっくり通過</text>
+          <line x1="360" y1="238" x2="480" y2="128" stroke="#FB7185" stroke-width="2" stroke-dasharray="4 4"/>
+          <circle cx="456" cy="156" r="6" fill="#FB7185"/>
+          <text x="472" y="176" font-size="12.5" fill="#FDA4AF" font-weight="700">下流45°まで来たら即回収</text>
+          <text x="472" y="195" font-size="12" fill="#94A3B8">X 下流へ投げるとすぐ根掛かり</text>
+          <circle cx="360" cy="238" r="7" fill="#F1F5F9"/>
+          <text x="360" y="260" text-anchor="middle" font-size="12.5" fill="#F1F5F9" font-weight="700">自分の位置</text>
+        </svg>
+        <figcaption>原理式：<strong>ルアー移動 = 潮流 + リーリング</strong>。潮上へ斜めに投げると2つの力が釣り合い、ルアーが魚の目の前に長く留まります。強風時は竿先を水面下10〜20 cmに浸けると風の影響を遮断できます。</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>潮流の向き (浮遊物で確認)</th><th>投げる方向</th><th>ライン操作</th></tr>
+          </thead>
+          <tbody>
+            <tr><th data-label="潮流の向き">沖 → 自分 (当て潮)</th><td class="num" data-label="投げる方向">正面 12時</td><td data-label="ライン操作">糸がすぐたるむため<strong>1.5〜2倍速く</strong>糸フケを回収</td></tr>
+            <tr><th data-label="潮流の向き">自分 → 沖 (払い出し)</th><td class="num" data-label="投げる方向">正面 12時</td><td data-label="ライン操作">1段階重いオモリを使い、糸を少し送りながら流す</td></tr>
+            <tr><th data-label="潮流の向き">左 ↔ 右 (横流れ)</th><td class="num c-blue" data-label="投げる方向">潮上 45°</td><td data-label="ライン操作">竿を下げて流し、下流45°へ来たら迷わず回収</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="ch3">
+      <h2>3. 重さの選び方 —「底が感じられる一番軽い重さ」</h2>
+      <p>
+        軽すぎると流されて底が分からず、重すぎると岩隙に即根掛かりしたり魚が吸い込みにくくなります。以下の黄金ルールだけ覚えれば重さ選びは完結します。
+      </p>
+      <div class="tip-strip">
+        <strong>重さ選びの黄金公式：</strong> 着底後に<strong>2〜3回連続で「コツコツ」と底を感じられ</strong>、水中へ入るライン角度が<strong>45°以内</strong>に保たれる<strong>最も軽い重さ</strong>を選びます。
+      </div>
+
+      <div class="two-col">
+        <div>
+          <h3>ヒラメ・ロックフィッシュ用 (ジグヘッド・フリーリグ、PE 0.6~0.8号)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>水深</th><th>流れ弱 (小潮)</th><th>普通</th><th>流れ速 (大潮)</th></tr></thead>
+              <tbody>
+                <tr><th data-label="水深">3 m 以下</th><td class="num" data-label="流れ弱">1.5~3.5 g</td><td class="num" data-label="普通">3.5~5 g</td><td class="num c-warn" data-label="流れ速">7~10 g</td></tr>
+                <tr><th data-label="水深">3~7 m</th><td class="num" data-label="流れ弱">3.5~5 g</td><td class="num" data-label="普通">7~10 g</td><td class="num c-warn" data-label="流れ速">14~18 g</td></tr>
+                <tr><th data-label="水深">7~12 m</th><td class="num" data-label="流れ弱">7~10 g</td><td class="num" data-label="普通">14~21 g</td><td class="num c-warn" data-label="流れ速">21~28 g</td></tr>
+                <tr><th data-label="水深">12 m 以上</th><td class="num" data-label="流れ弱">10~14 g</td><td class="num" data-label="普通">21~28 g</td><td class="num c-warn" data-label="流れ速">28~40 g</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>イイダコ・コウイカ用 (エギ + オモリ)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>水深</th><th>流れ弱 (小潮)</th><th>普通</th><th>流れ速 (大潮)</th></tr></thead>
+              <tbody>
+                <tr><th data-label="水深">5 m 以下</th><td class="num" data-label="流れ弱">3~5号 (11~19 g)</td><td class="num" data-label="普通">6~8号 (22~30 g)</td><td class="num c-warn" data-label="流れ速">10~12号 (37~45 g)</td></tr>
+                <tr><th data-label="水深">5~10 m</th><td class="num" data-label="流れ弱">6~8号</td><td class="num" data-label="普通">10~14号 (37~52 g)</td><td class="num c-warn" data-label="流れ速">16~20号 (60~75 g)</td></tr>
+                <tr><th data-label="水深">10~20 m</th><td class="num" data-label="流れ弱">10~14号</td><td class="num" data-label="普通">16~20号</td><td class="num c-warn" data-label="流れ速">25~30号 (94~112 g)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <h3>現場で重さが合っていないとすぐ分かる4つのサイン</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>起きている現象</th><th>原因</th><th>すぐ取る対策</th></tr></thead>
+          <tbody>
+            <tr><th data-label="現象">投げて15秒以上たっても着底しない</th><td data-label="原因">軽すぎて潮流に流されている</td><td class="c-blue" data-label="対策">重くする (目安: 5〜10秒で着底)</td></tr>
+            <tr><th data-label="現象">2回目に持ち上げた後、底を感じなくなる</th><td data-label="原因">潮流がルアーを浮き上げている</td><td class="c-blue" data-label="対策">1〜2段階重くする (例: 7g → 10g)</td></tr>
+            <tr><th data-label="現象">ライン角度が水面に対して30°以下で寝すぎる</th><td data-label="原因">底に付かず浮いて引かれている</td><td class="c-blue" data-label="対策">重くする</td></tr>
+            <tr><th data-label="現象">投げた直後にドンと刺さり即根掛かり</th><td data-label="原因">重すぎる (過重量)</td><td class="c-risk" data-label="対策">1段階軽くする</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>補足ヒント：</strong> PEが太い(0.6号→1.0号)場合や3インチ以上の大きなワームを使う場合は水抵抗が増えるため<strong>+2〜3 g</strong>重くします。オモリは丸型より<strong>細長いスティック型</strong>の方が岩隙に挟まりにくいです。
+      </p>
+    </section>
+
+    <section id="ch4">
+      <h2>4. アクション入門 — 最初は3つだけマスターすればOK</h2>
+      <p>
+        ルアーアクションは12種類以上ありますが、初日から全部覚える必要はありません。下図で<strong>★が付いた3つ(ただ巻き・ホッピング・リフト＆フォール)</strong>だけで大半の海の魚が釣れます。
+      </p>
+      <figure>
+        <div class="fig-title">魚の活性が低ければ左下、高ければ右上のアクションを選びます</div>
+        <svg viewBox="0 0 720 344" width="100%" role="img" aria-label="初心者必須3大アクションを強調したルアーアクションマップ">
+          <line x1="80" y1="278" x2="680" y2="278" stroke="#CBD5E1" stroke-width="1.5"/>
+          <line x1="80" y1="30" x2="80" y2="278" stroke="#CBD5E1" stroke-width="1.5"/>
+          <line x1="80" y1="196" x2="680" y2="196" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+          <line x1="80" y1="114" x2="680" y2="114" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+          <line x1="280" y1="30" x2="280" y2="278" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+          <line x1="480" y1="30" x2="480" y2="278" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+          <text x="68" y="274" text-anchor="end" font-size="12.5" fill="#94A3B8">弱</text>
+          <text x="68" y="160" text-anchor="end" font-size="12.5" fill="#94A3B8">中</text>
+          <text x="68" y="46" text-anchor="end" font-size="12.5" fill="#94A3B8">強</text>
+          <text x="24" y="154" text-anchor="middle" font-size="12.5" fill="#F1F5F9" font-weight="700" transform="rotate(-90 24 154)">アピール強さ ↑</text>
+          <text x="150" y="300" text-anchor="middle" font-size="12.5" fill="#94A3B8">一点</text>
+          <text x="380" y="300" text-anchor="middle" font-size="12.5" fill="#94A3B8">少しずつ移動</text>
+          <text x="600" y="300" text-anchor="middle" font-size="12.5" fill="#94A3B8">大きく移動</text>
+          <text x="380" y="324" text-anchor="middle" font-size="12.5" fill="#F1F5F9" font-weight="700">ルアー移動距離 →</text>
+          <text x="96" y="264" font-size="12" fill="#94A3B8">渋い・低水温時</text>
+          <text x="668" y="46" text-anchor="end" font-size="12" fill="#94A3B8">高活性・捕食時</text>
+          <circle cx="420" cy="184" r="14" fill="#0C4A6E" stroke="#38BDF8" stroke-width="2"/>
+          <circle cx="316" cy="152" r="14" fill="#134E4A" stroke="#34D399" stroke-width="2"/>
+          <circle cx="546" cy="156" r="14" fill="#134E4A" stroke="#34D399" stroke-width="2"/>
+          <circle cx="136" cy="238" r="5.5" fill="#94A3B8"/><text x="136" y="224" text-anchor="middle" font-size="12" fill="#CBD5E1">シェイキング</text>
+          <circle cx="220" cy="250" r="5.5" fill="#94A3B8"/><text x="220" y="236" text-anchor="middle" font-size="12" fill="#CBD5E1">デッドスロー</text>
+          <circle cx="264" cy="206" r="5.5" fill="#94A3B8"/><text x="264" y="192" text-anchor="middle" font-size="12" fill="#CBD5E1">リフト＆ステイ</text>
+          <circle cx="420" cy="184" r="6.5" fill="#38BDF8"/><text x="420" y="164" text-anchor="middle" font-size="13" fill="#7DD3FC" font-weight="700">★ ただ巻き (基本)</text>
+          <circle cx="390" cy="132" r="5.5" fill="#38BDF8"/><text x="390" y="118" text-anchor="middle" font-size="12" fill="#7DD3FC">ストップ＆ゴー</text>
+          <circle cx="364" cy="236" r="5.5" fill="#34D399"/><text x="364" y="222" text-anchor="middle" font-size="12" fill="#5EEAD4">ズル引き</text>
+          <circle cx="316" cy="152" r="6.5" fill="#34D399"/><text x="316" y="132" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">★ ホッピング (底基本)</text>
+          <circle cx="476" cy="116" r="5.5" fill="#34D399"/><text x="476" y="102" text-anchor="middle" font-size="12" fill="#5EEAD4">ボトムバンプ</text>
+          <circle cx="546" cy="156" r="6.5" fill="#34D399"/><text x="546" y="136" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">★ リフト＆フォール</text>
+          <circle cx="430" cy="78" r="5.5" fill="#F59E0B"/><text x="430" y="64" text-anchor="middle" font-size="12" fill="#FCD34D">トゥイッチ</text>
+          <circle cx="534" cy="62" r="5.5" fill="#F59E0B"/><text x="534" y="48" text-anchor="middle" font-size="12" fill="#FCD34D">ジャーク</text>
+          <circle cx="622" cy="76" r="5.5" fill="#F59E0B"/><text x="622" y="62" text-anchor="middle" font-size="12" fill="#FCD34D">シャクリ (イカ)</text>
+        </svg>
+        <figcaption>★の3動作(ただ巻き・ホッピング・リフト＆フォール)が入門初日に最優先で身につける基本です。</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>区分</th><th>アクション名</th><th>初心者向け動作説明</th><th>主な対象魚</th></tr></thead>
+          <tbody>
+            <tr><th class="c-blue" data-label="区分">入門1位</th><th data-label="アクション名">ただ巻き (リトリーブ)</th><td data-label="動作説明">一定速度でリールを巻き続ける (最も簡単)</td><td data-label="対象魚">シーバス・サワラ・ヒラメ・青物</td></tr>
+            <tr><th class="c-teal" data-label="区分">入門1位</th><th data-label="アクション名">ホッピング</th><td data-label="動作説明">底で竿先をチョンチョンと短く跳ねさせて移動</td><td data-label="対象魚">ソイ・メバル・カサゴ・イイダコ</td></tr>
+            <tr><th class="c-teal" data-label="区分">入門1位</th><th data-label="アクション名">リフト＆フォール</th><td data-label="動作説明">竿を大きく持ち上げ、ルアーが沈むのを待つ</td><td data-label="対象魚">ヒラメ・ソイ・ハタ類</td></tr>
+            <tr><th class="c-blue" data-label="区分">水平応用</th><th data-label="アクション名">ストップ＆ゴー</th><td data-label="動作説明">巻いて1〜3秒止めるのを繰り返す (止め時に喰う!)</td><td data-label="対象魚">シーバス・バス</td></tr>
+            <tr><th class="c-teal" data-label="区分">ボトム応用</th><th data-label="アクション名">ズル引き / バンプ</th><td data-label="動作説明">底をゆっくり這わせる / 岩に軽く当てて誘う</td><td data-label="対象魚">コウイカ・イイダコ・ヒラメ</td></tr>
+            <tr><th class="c-warn" data-label="区分">強アピール</th><th data-label="アクション名">トゥイッチ / ジャーク / シャクリ</th><td data-label="動作説明">手首で短く(トゥイッチ)、大きく(ジャーク)、上へ連打(シャクリ)</td><td data-label="対象魚">シーバス・サワラ・アオリイカ</td></tr>
+            <tr><th data-label="区分">低活性時</th><th data-label="アクション名">ステイ / シェイク / デッドスロー</th><td data-label="動作説明">浮かせて止める / 一点で微振動 / 極低速巻き</td><td data-label="対象魚">低水温期・夜間のスレた魚</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="ch5">
+      <h2>5. 水深カウントダウン — 目を閉じてもレンジを把握する</h2>
+      <p>海中が見えなくても<strong>秒数を数える(カウントダウン)</strong>ことで、ルアーが今何mの層にあるかを正確に把握できます。</p>
+      <div class="formula-grid">
+        <div class="formula-block">
+          <div class="formula-title">3段階カウント公式</div>
+          <div class="formula-eq">狙うレンジ = 着底カウント &times; 比率 (表層 1~2秒 / 中層 50% / 底 100%)</div>
+          <p class="formula-note">① 1投目で着水直後から<strong>「1, 2, 3...」</strong>と数え着底秒数(例: 10秒)を覚えます。② 次投から<strong>5秒で巻き始めれば正確に中層</strong>を通せます。</p>
+        </div>
+        <div class="formula-block">
+          <div class="formula-title">ジグヘッド沈下速度の目安 (普通潮)</div>
+          <div class="formula-eq">1.5~2 g &rarr; 約3秒/m &nbsp;|&nbsp; 3~3.5 g &rarr; 約2.3秒/m</div>
+          <p class="formula-note">重さが1.75倍(2g&rarr;3.5g)になると沈下速度は&radic;1.75 &approx; <strong>1.32倍</strong>速くなります。3.5g基準で<strong>3mは6〜7秒、5mは10〜12秒</strong>で着底します。</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>狙う層</th><th>巻き始めの目安</th><th>巻取り速度</th><th>ロッド角度</th><th>主な対象魚</th></tr></thead>
+          <tbody>
+            <tr><th class="c-blue" data-label="狙う層">表層 (水面~1m)</th><td data-label="巻き始め">着水後 1~2秒</td><td class="num" data-label="巻取り速度">速め (1秒に1~1.5回転)</td><td class="num" data-label="ロッド角度">60°以上 (立てる)</td><td data-label="対象魚">サワラ・サバ・青物</td></tr>
+            <tr><th class="c-teal" data-label="狙う層">中層 (水深の半分)</th><td data-label="巻き始め">着底カウントの半分</td><td class="num" data-label="巻取り速度">普通 (1秒に0.7~1回転)</td><td class="num" data-label="ロッド角度">30~45° (中間)</td><td data-label="対象魚">シーバス・アジ・メバル</td></tr>
+            <tr><th class="c-warn" data-label="狙う層">底層 (ボトム)</th><td data-label="巻き始め">完全に着底してから</td><td class="num" data-label="巻取り速度">遅め (1秒に0.3~0.5回転)</td><td class="num" data-label="ロッド角度">15~30° (下げる)</td><td data-label="対象魚">ヒラメ・ソイ・カサゴ・タコ</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="ch6">
+      <h2>6. 潮流と水深による動きの切り替え (4象限処方箋)</h2>
+      <p>水中ではラインが水抵抗を受けるため、<strong>竿を100 cm煽っても実際のルアーは30〜40 cmしか動きません</strong>(伝達率30〜40%)。逆に潮流が速い時は水流自体がルアーを動かしてくれるため、大げさに動かす必要はありません。</p>
+      <div class="quad-grid" role="grid" aria-label="潮流と水深別のアクション処方箋">
+        <div class="quad-head">水深 \ 潮流</div>
+        <div class="quad-head c-warn">流れ速い (大潮・急流)</div>
+        <div class="quad-head c-blue">流れ遅い (小潮・穏やか)</div>
+        <div class="quad-head">水深が深い</div>
+        <div class="quad-cell"><div class="quad-cell-title c-warn">動きを抑えて底を取り流す</div><p>重めの仕掛けで底を取り<strong>リフト＆ステイ</strong>。大きく煽らず糸フケだけ即回収。</p></div>
+        <div class="quad-cell"><div class="quad-cell-title c-blue">動きを大きくつける</div><p>深い水抵抗に勝つため<strong>大きなリフト＆フォール・強いシャクリ</strong>でメリハリをつける。</p></div>
+        <div class="quad-head">水深が浅い</div>
+        <div class="quad-cell"><div class="quad-cell-title c-teal">低く横へ短く引く</div><p>上へ煽ると水面から飛び出すため、<strong>短いズル引き・軽いトゥイッチ</strong>でレンジ維持。</p></div>
+        <div class="quad-cell"><div class="quad-cell-title">水中に長く留める</div><p><strong>ホッピング・シェイク・ストップ＆ゴー</strong>で魚の目の前にじっくり見せる。</p></div>
+      </div>
+    </section>
+
+    <section id="ch7">
+      <h2>7. 魚の着き場(ブレイクライン)と魚種別アワセのタイミング</h2>
+      <p>堤防や敷石の<strong>足元10〜25 m先</strong>には、斜めの敷石が終わり平坦な砂・泥底へ変わる境界(<strong>ブレイクライン</strong>)があります。最初の2〜3投は釣ろうとせず底をズル引きして<strong>「ゴツゴツした岩から滑らかな砂へ変わる位置(リール何回転目か)」</strong>を把握しておきましょう。</p>
+      <figure>
+        <div class="fig-title">境界の3〜5 m奥へ投げ、魚種ごとの着き場を通してきます</div>
+        <svg viewBox="0 0 720 276" width="100%" role="img" aria-label="ブレイクライン断面図と魚種別の着き場">
+          <line x1="24" y1="42" x2="696" y2="42" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="34" y="34" font-size="13" fill="#7DD3FC" font-weight="700">水面</text>
+          <polygon points="24,84 120,84 276,226 696,226 696,256 24,256" fill="#334155"/>
+          <polyline points="24,84 120,84 276,226 696,226" fill="none" stroke="#CBD5E1" stroke-width="2.5"/>
+          <text x="148" y="176" font-size="12.5" fill="#CBD5E1" font-weight="700">敷石・掛け上がり</text>
+          <text x="586" y="246" font-size="12.5" fill="#CBD5E1" font-weight="700">平坦な砂・泥底</text>
+          <line x1="276" y1="42" x2="276" y2="256" stroke="#F59E0B" stroke-width="2.2" stroke-dasharray="5 4"/>
+          <text x="284" y="64" font-size="13" fill="#FCD34D" font-weight="700">ブレイクライン (一級ポイント!)</text>
+          <path d="M 560 44 Q 445 74 398 220" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <circle cx="560" cy="44" r="5.5" fill="#38BDF8"/>
+          <text x="560" y="32" text-anchor="middle" font-size="12.5" fill="#7DD3FC" font-weight="700">境界の3〜5m奥に着水</text>
+          <circle cx="242" cy="196" r="7" fill="#FB7185"/><text x="228" y="192" text-anchor="end" font-size="13" fill="#FDA4AF" font-weight="700">ソイ・カサゴ</text><text x="228" y="209" text-anchor="end" font-size="11.5" fill="#94A3B8">岩の上30cm</text>
+          <circle cx="314" cy="180" r="7" fill="#38BDF8"/><text x="326" y="182" font-size="13" fill="#7DD3FC" font-weight="700">コウイカ (底上10~30cm)</text>
+          <circle cx="302" cy="218" r="7" fill="#34D399"/><text x="316" y="218" font-size="13" fill="#5EEAD4" font-weight="700">タコ・イイダコ (砂利・岩隙)</text>
+          <circle cx="468" cy="218" r="7" fill="#F59E0B"/><text x="468" y="202" text-anchor="middle" font-size="13" fill="#FCD34D" font-weight="700">ヒラメ (境界先1~3mの砂地)</text>
+          <line x1="24" y1="266" x2="274" y2="266" stroke="#94A3B8" stroke-width="1.2"/>
+          <text x="150" y="262" text-anchor="middle" font-size="12" fill="#CBD5E1">足元から10〜25m</text>
+        </svg>
+        <figcaption>境界を越えて手前3〜4 mまで反応がなければ、敷石に根掛かりする前に回収して再キャストしましょう。</figcaption>
+      </figure>
+
+      <h3>アタリが来た時！魚種によってアワセのタイミングが真逆です</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>対象魚</th><th>アタリの感触</th><th>アワセのタイミング (重要!)</th><th>効果的なアクション・仕掛け</th></tr></thead>
+          <tbody>
+            <tr><th data-label="対象魚">ヒラメ</th><td data-label="アタリ">重くグッと押さえ込む</td><td data-label="アワセ"><strong class="c-blue">1秒待ってから強く!</strong> (食い込む間を与える)</td><td data-label="アクション">大きなリフト＆フォール+2秒ステイ · フリーリグ(10~14g)</td></tr>
+            <tr><th data-label="対象魚">ソイ・カサゴ</th><td data-label="アタリ">「コンッ」と叩いて引く</td><td data-label="アワセ"><strong class="c-risk">即座に上へ引き剥がす!</strong> (岩隙へ潜られる前に)</td><td data-label="アクション">岩上30cmを浮かせて3〜5秒ステイ · ジグヘッド(5~10g)</td></tr>
+            <tr><th data-label="対象魚">イイダコ</th><td data-label="アタリ">ビニール袋が掛かった重み</td><td data-label="アワセ"><strong class="c-teal">優しく聞き上げる</strong> (強打すると身切れ)</td><td data-label="アクション">小刻みなホッピング(5~10cm)+3〜4秒ステイ · スッテ/エギ</td></tr>
+            <tr><th data-label="対象魚">コウイカ</th><td data-label="アタリ">竿先が戻る、またはズッシリ重い</td><td data-label="アワセ"><strong class="c-warn">確実にしっかりアワセる</strong></td><td data-label="アクション">スローズル引き後のステイ · ダウンショット+エギ</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="ch8">
+      <h2>8. 根掛かり予防法と脱出4ステップ</h2>
+      <p>初心者が挫折する最大の原因が根掛かりです。掛かった時に<strong>絶対に同じ方向へ力任せに引っ張らないでください。</strong>岩隙にさらに食い込むだけです。極意は<strong>引っ張る角度を変えること</strong>です。</p>
+      <div class="two-col">
+        <div>
+          <h3>根掛かりを防ぐ5つの習慣</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>習慣</th><th>実践方法</th></tr></thead>
+              <tbody>
+                <tr><th data-label="習慣">1. 引きずり禁止</th><td data-label="実践方法">着底したらすぐ30〜50cm浮かせて障害物を越す</td></tr>
+                <tr><th data-label="習慣">2. 掛け上がり手前で浮かす</th><td data-label="実践方法">敷石の2〜3m手前で竿を立てて上を通す</td></tr>
+                <tr><th data-label="習慣">3. 針先を隠す</th><td data-label="実践方法">オフセットフックを使い針先をワームにわずかに隠す</td></tr>
+                <tr><th data-label="習慣">4. スリムシンカー</th><td data-label="実践方法">丸型ではなく細長いスティック型オモリを使う</td></tr>
+                <tr><th data-label="習慣">5. 過重量を避ける</th><td data-label="実践方法">底が取れる最も軽い重さを維持する</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>掛かってしまった時の脱出4ステップ</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>手順</th><th>行動</th><th>理由</th></tr></thead>
+              <tbody>
+                <tr><th class="num" data-label="手順">①</th><td data-label="行動"><strong>糸を緩める</strong> (ベールを開く)</td><td data-label="理由">潮流が反対側へ押し外してくれる</td></tr>
+                <tr><th class="num" data-label="手順">②</th><td data-label="行動"><strong>竿先を軽く弾いて揺らす</strong></td><td data-label="理由">緩んだ糸に振動を送り弾き出す</td></tr>
+                <tr><th class="num" data-label="手順">③</th><td data-label="行動"><strong>横へ5〜10 m移動して引く</strong></td><td data-label="理由">挟まったのと逆角度から抜く</td></tr>
+                <tr><th class="num" data-label="手順">④</th><td data-label="行動"><strong>竿を水平にしタオルに糸を巻いて引く</strong></td><td data-label="理由">竿折れを防ぎスナップ側だけ切る</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ch9">
+      <h2>9. 海に着いたらそのまま実行する7ステップ・チェックリスト</h2>
+      <p>現場で何から始めればいいか迷ったら、1番から7番の順に進めてください。反応がなければ6番(アクション)と5番(レンジ)を1つずつ変えて探ります。</p>
+      <figure>
+        <div class="fig-title">初心者現場ルーティン：潮流確認から回収までの7ステップ</div>
+        <svg viewBox="0 0 720 202" width="100%" role="img" aria-label="海到着後の7ステップフロー">
+          <rect x="16" y="18" width="152" height="66" rx="10" fill="#0C4A6E" stroke="#38BDF8" stroke-width="1.6"/>
+          <text x="92" y="44" text-anchor="middle" font-size="13" fill="#7DD3FC" font-weight="700">1. 潮流を見る</text>
+          <text x="92" y="66" text-anchor="middle" font-size="11.5" fill="#CBD5E1">浮遊物で向きを確認</text>
+          <line x1="168" y1="51" x2="194" y2="51" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 188 46 L 196 51 L 188 56" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+          <rect x="196" y="18" width="152" height="66" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+          <text x="272" y="44" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700">2. リーダー結束</text>
+          <text x="272" y="66" text-anchor="middle" font-size="11.5" fill="#CBD5E1">リーダー 1~2.5 m</text>
+          <line x1="348" y1="51" x2="374" y2="51" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 368 46 L 376 51 L 368 56" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+          <rect x="376" y="18" width="152" height="66" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+          <text x="452" y="44" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700">3. 重さ調整</text>
+          <text x="452" y="66" text-anchor="middle" font-size="11.5" fill="#CBD5E1">5~10秒で着底する重さ</text>
+          <line x1="528" y1="51" x2="554" y2="51" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 548 46 L 556 51 L 548 56" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+          <rect x="556" y="18" width="148" height="66" rx="10" fill="#134E4A" stroke="#34D399" stroke-width="1.6"/>
+          <text x="630" y="44" text-anchor="middle" font-size="13" fill="#5EEAD4" font-weight="700">4. 境界を探す</text>
+          <text x="630" y="66" text-anchor="middle" font-size="11.5" fill="#CBD5E1">2~3投で地形を把握</text>
+          <path d="M 630 84 L 630 102 L 180 102 L 180 118" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+          <path d="M 175 112 L 180 120 L 185 112" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+          <rect x="100" y="120" width="160" height="66" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+          <text x="180" y="146" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700">5. レンジ設定</text>
+          <text x="180" y="168" text-anchor="middle" font-size="11.5" fill="#CBD5E1">カウント + ロッド角度</text>
+          <line x1="260" y1="153" x2="288" y2="153" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 282 148 L 290 153 L 282 158" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+          <rect x="290" y="120" width="160" height="66" rx="10" fill="#451A03" stroke="#F59E0B" stroke-width="1.6"/>
+          <text x="370" y="146" text-anchor="middle" font-size="13" fill="#FCD34D" font-weight="700">6. アクション実行</text>
+          <text x="370" y="168" text-anchor="middle" font-size="11.5" fill="#CBD5E1">ただ巻き・ホップ・リフト</text>
+          <line x1="450" y1="153" x2="478" y2="153" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 472 148 L 480 153 L 472 158" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+          <rect x="480" y="120" width="160" height="66" rx="10" fill="#4C0519" stroke="#FB7185" stroke-width="1.6"/>
+          <text x="560" y="146" text-anchor="middle" font-size="13" fill="#FDA4AF" font-weight="700">7. テンポよく回収</text>
+          <text x="560" y="168" text-anchor="middle" font-size="11.5" fill="#CBD5E1">境界を過ぎたら再投入</text>
+        </svg>
+        <figcaption>安全ルール：テトラポッドの上は滑りやすく大変危険です。初心者は平坦な堤防・漁港から始め、ライフジャケットと滑り止め靴を必ず着用してください。</figcaption>
+      </figure>
+    </section>
+
+    <footer>
+      <p><strong>現場メモ：</strong> すべての重さとカウント秒数は<strong>着水時点(ルアーが水面に落ちて沈み始める瞬間)</strong>を起点とした基本値です。当日の潮流と風に合わせて1〜2段階調整しながら記録を残すと最も早く上達します。</p>
+    </footer>
+  </main>
+</body>
+</html>
