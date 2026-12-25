@@ -1,6 +1,8 @@
 import React from 'react';
 import { X, ShieldAlert, Award, Compass, Utensils, Waves, Moon, Sun, Sunrise } from 'lucide-react';
 import { SPECIES_ENCYCLOPEDIA, SpeciesEcology } from '../utils/speciesDatabase';
+import { JP_SPECIES_DATABASE } from '../data/jpSpeciesDatabase';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 interface SpeciesQuickModalProps {
   speciesName: string | null;
@@ -14,12 +16,47 @@ function getCurrentMonth(): number {
 export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesName, onClose }) => {
   if (!speciesName) return null;
 
-  // 매칭 검색 (정확한 매칭 or 부분 포함)
-  const ecology: SpeciesEcology | undefined =
+  const locale = getCachedAppConfig().uiLocale ?? 'ko';
+  const lower = speciesName.trim().toLowerCase();
+
+  // 1. 일본 어종 팩 매칭 우선 확인 (일본어/영문/별칭/학명 지원)
+  const jpMatch = JP_SPECIES_DATABASE.find(
+    (sp) =>
+      sp.canonicalId === lower ||
+      sp.names.ja === speciesName ||
+      sp.names.en.toLowerCase() === lower ||
+      sp.aliases.some((a) => a.toLowerCase() === lower) ||
+      sp.names.ja.includes(speciesName)
+  );
+
+  // 2. 한국 어종 백과 매칭
+  const krMatch: SpeciesEcology | undefined =
     SPECIES_ENCYCLOPEDIA[speciesName] ||
     Object.values(SPECIES_ENCYCLOPEDIA).find(
       (sp) => sp.name.includes(speciesName) || speciesName.includes(sp.name)
     );
+
+  const ecology: SpeciesEcology | undefined =
+    (locale !== 'ko' && jpMatch) || (!krMatch && jpMatch)
+      ? {
+          name: jpMatch!.names[locale] || jpMatch!.names.ja,
+          scientificName: jpMatch!.scientificName,
+          category: jpMatch!.category,
+          categoryName: jpMatch!.category,
+          bottomType: jpMatch!.bottomType,
+          bottomName: jpMatch!.bottomType,
+          activityPeriod: jpMatch!.activityPeriod,
+          activityName: jpMatch!.activityPeriod,
+          waterLayer: jpMatch!.waterLayer,
+          waterLayerName: jpMatch!.waterLayer,
+          tempRange: jpMatch!.tempRange,
+          peakMonths: jpMatch!.peakMonths,
+          currentPref: jpMatch!.currentPref,
+          currentPrefName: jpMatch!.currentPref,
+          description: jpMatch!.recommendedRig,
+          recommendedBait: jpMatch!.recommendedRig,
+        }
+      : krMatch;
 
   if (!ecology) return null;
 

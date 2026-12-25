@@ -1,7 +1,9 @@
 import React from 'react';
-import { Map } from 'react-kakao-maps-sdk';
+import { Map, useKakaoLoader } from 'react-kakao-maps-sdk';
 import { HaeRoadEncOverlay } from './HaeRoadEncOverlay';
 import { calculateDestinationPoint, type BaseMapProps } from './mapCanvasTypes';
+
+const KAKAO_APP_KEY = import.meta.env.VITE_KAKAO_MAP_API_KEY || '61ebf0b7a0daf24cba357d92677c8d8a';
 
 /**
  * 카카오맵 베이스 맵 어댑터 (순수 타일·패닝·줌·ENC만 담당)
@@ -18,12 +20,18 @@ export const KakaoBaseMap: React.FC<BaseMapProps> = ({
   onCenterChange,
   onLevelChange,
   onMapClick,
+  onMapDoubleClick,
   bridgeRef,
   mapContainerRef,
   isMarkerClickRef,
   lastClientPosRef,
   dragTrackerRef,
 }) => {
+  const [kakaoLoading, kakaoError] = useKakaoLoader({
+    appkey: KAKAO_APP_KEY,
+    libraries: ['services', 'clusterer'],
+  });
+
   const mapRef = React.useRef<any>(null);
   const wrapperRef = React.useRef<HTMLDivElement | null>(null);
   const viewportListenersRef = React.useRef<Set<() => void>>(new Set());
@@ -186,6 +194,35 @@ export const KakaoBaseMap: React.FC<BaseMapProps> = ({
     [notifyViewport]
   );
 
+  if (kakaoLoading) {
+    return (
+      <div className="w-full h-full bg-slate-950 flex flex-col items-center justify-center text-slate-300 gap-3">
+        <div className="w-8 h-8 border-3 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+        <p className="text-sm font-semibold">카카오 맵 고해상도 해양 지도를 불러오는 중...</p>
+      </div>
+    );
+  }
+
+  if (kakaoError) {
+    return (
+      <div className="w-full h-full bg-slate-950 flex flex-col items-center justify-center p-6 text-center text-rose-300 gap-3">
+        <div className="w-12 h-12 rounded-full bg-red-600 border-2 border-white shadow-xl shadow-red-600/50 flex items-center justify-center text-white font-black text-2xl animate-pulse">
+          !
+        </div>
+        <h3 className="text-base font-bold text-white">카카오 맵 API 활성화 안내</h3>
+        <p className="text-xs text-slate-300 max-w-md">
+          카카오 맵 SDK를 불러오지 못했습니다. 네트워크 상태를 확인하거나 지도 설정에서 OSM/Google 지도로 전환해 주세요.
+        </p>
+        <button
+          onClick={() => window.location.reload()}
+          className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition shadow mt-1"
+        >
+          다시 시도
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div ref={wrapperRef} className="relative w-full h-full">
       <div className="w-full h-full kakao-dark-target">
@@ -193,6 +230,7 @@ export const KakaoBaseMap: React.FC<BaseMapProps> = ({
           onCreate={handleMapCreate}
           draggable={digitalZoom === 1.0}
           zoomable={digitalZoom === 1.0}
+          disableDoubleClickZoom={true}
           center={center}
           level={level}
           mapTypeId={kakaoMapTypeId}
@@ -224,6 +262,29 @@ export const KakaoBaseMap: React.FC<BaseMapProps> = ({
             }
             onMapClick(clickedLat, clickedLng);
           }}
+          onDoubleClick={(_target, mouseEvent) => {
+            if (isMarkerClickRef.current) {
+              isMarkerClickRef.current = false;
+              return;
+            }
+            const latLng = mouseEvent.latLng;
+            let clickedLat = latLng.getLat();
+            let clickedLng = latLng.getLng();
+
+            if (digitalZoom > 1.0) {
+              const domEv = (mouseEvent as any).domEvent;
+              const clickX = domEv?.clientX ?? lastClientPosRef.current.x;
+              const clickY = domEv?.clientY ?? lastClientPosRef.current.y;
+              if (clickX > 0) {
+                const corrected = getCorrectLatLngFromClient(clickX, clickY);
+                if (corrected) {
+                  clickedLat = corrected.lat;
+                  clickedLng = corrected.lng;
+                }
+              }
+            }
+            onMapDoubleClick?.(clickedLat, clickedLng);
+          }}
           onZoomChanged={(target) => {
             notifyViewport();
             onLevelChange(target.getLevel());
@@ -239,3 +300,5 @@ export const KakaoBaseMap: React.FC<BaseMapProps> = ({
     </div>
   );
 };
+
+export default KakaoBaseMap;

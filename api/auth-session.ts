@@ -5,7 +5,7 @@ type OAuthProvider = 'google' | 'kakao' | 'naver';
 async function verifyOAuthProviderToken(
   provider: OAuthProvider,
   accessToken: string
-): Promise<{ ok: boolean; userId?: string; error?: string }> {
+): Promise<{ ok: boolean; userId?: string; email?: string; error?: string }> {
   try {
     if (provider === 'google') {
       const resp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
@@ -13,9 +13,13 @@ async function verifyOAuthProviderToken(
         signal: AbortSignal.timeout(5000),
       });
       if (!resp.ok) return { ok: false, error: `Google OAuth verification failed (${resp.status})` };
-      const profile = (await resp.json()) as { sub?: string };
+      const profile = (await resp.json()) as { sub?: string; email?: string; email_verified?: boolean };
       if (!profile.sub) return { ok: false, error: 'Missing Google sub' };
-      return { ok: true, userId: `google_${profile.sub}` };
+      const verifiedEmail =
+        profile.email && profile.email_verified !== false
+          ? profile.email.toLowerCase().trim()
+          : undefined;
+      return { ok: true, userId: `google_${profile.sub}`, email: verifiedEmail };
     }
 
     if (provider === 'kakao') {
@@ -69,7 +73,7 @@ export default async function handler(req: any, res: any) {
     return res.status(401).json({ error: verified.error || 'OAuth verification failed' });
   }
 
-  const token = signUserSessionToken(verified.userId, provider);
+  const token = signUserSessionToken(verified.userId, provider, undefined, verified.email);
   if (!token) {
     return res.status(500).json({ error: 'Session signing not configured on server' });
   }

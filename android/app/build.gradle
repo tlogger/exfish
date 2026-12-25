@@ -1,5 +1,15 @@
 apply plugin: 'com.android.application'
 
+def localProps = new Properties()
+def localPropsFile = rootProject.file('local.properties')
+if (localPropsFile.exists()) {
+    localPropsFile.withInputStream { localProps.load(it) }
+}
+
+def resolveSigningProp = { String envKey, String propKey ->
+    System.getenv(envKey) ?: localProps.getProperty(propKey) ?: ''
+}
+
 android {
     namespace = "com.tlogger.exfish"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +17,8 @@ android {
         applicationId "com.tlogger.exfish"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 22
-        versionName "1.06.00-20261128"
+        versionCode 25
+        versionName "1.09.02-20261210"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -19,9 +29,9 @@ android {
     signingConfigs {
         release {
             storeFile file('exfish-release-key.jks')
-            storePassword 'exfish2026!'
-            keyAlias 'exfish-key'
-            keyPassword 'exfish2026!'
+            storePassword resolveSigningProp('ANDROID_KEYSTORE_PASSWORD', 'exfish.keystore.password')
+            keyAlias resolveSigningProp('ANDROID_KEY_ALIAS', 'exfish.key.alias')
+            keyPassword resolveSigningProp('ANDROID_KEY_PASSWORD', 'exfish.key.password')
         }
     }
     buildTypes {

@@ -12,7 +12,11 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: true,
     captureInput: false,
-    webContentsDebuggingEnabled: true,
+    webContentsDebuggingEnabled: false,
+  },
+  ios: {
+    contentInset: 'automatic',
+    allowsLinkPreview: false,
   },
 };
 

@@ -4,6 +4,9 @@ import {
   buildOsmRasterFallbackStyle,
   CARTO_DARK_TILES,
   ESRI_WORLD_IMAGERY_TILES,
+  GSI_ATTRIBUTION,
+  GSI_SEAMLESSPHOTO_TILES,
+  GSI_STD_TILES,
   patchStyleForBilingual,
 } from './osmBilingualStyle';
 
@@ -91,5 +94,24 @@ describe('osmBilingualStyle', () => {
     const hybrid = buildOsmRasterFallbackStyle('HYBRID');
     expect(hybrid.sources['osm-raster-fallback'].tiles[0]).toBe(ESRI_WORLD_IMAGERY_TILES);
     expect(hybrid.sources['osm-raster-fallback'].maxzoom).toBe(17);
+  });
+
+  it('supports ja bilingual text-field and Japan GSI seamlessphoto / std tiles with attribution', () => {
+    const jaExpr = JSON.stringify(buildBilingualTextField('ja'));
+    expect(jaExpr).toContain('name:ja');
+    expect(jaExpr).toContain('name:en');
+
+    const jpSat = patchStyleForBilingual(
+      { version: 8, sources: { openmaptiles: { type: 'vector' } }, layers: [] },
+      'ja',
+      { transparentBaseForSatellite: true, region: 'JP' }
+    );
+    expect(jpSat.sources['gsi-satellite'].tiles[0]).toBe(GSI_SEAMLESSPHOTO_TILES);
+    expect(jpSat.sources['gsi-satellite'].maxzoom).toBe(18);
+    expect(jpSat.sources['gsi-satellite'].attribution).toBe(GSI_ATTRIBUTION);
+
+    const jpDayFallback = buildOsmRasterFallbackStyle('ROADMAP', 'JP');
+    expect(jpDayFallback.sources['osm-raster-fallback'].tiles[0]).toBe(GSI_STD_TILES);
+    expect(jpDayFallback.sources['osm-raster-fallback'].attribution).toBe(GSI_ATTRIBUTION);
   });
 });

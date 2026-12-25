@@ -467,4 +467,66 @@ describe('tackleConfig state management & UI requirements', () => {
     const leadOpposed = solveLeadCastAimPoint(0, 45, 7, 90, 0.6, 90, 10, config);
     expect(leadOpposed.expectedTotalDriftM).toBeLessThan(leadReinforced.expectedTotalDriftM);
   });
+
+  it('verifies 3D RK4 benchmark alignment: lead metal, egi, jighead slack freefall, and ISO float headwind drag', () => {
+    // 1. 30g 납 메탈 (PE 1.0, MH 2.9m)
+    const metal30 = getBaitSpecs('METAL', 2, 'GRUB', 6, 1, 1, 30);
+    const metalDist = calculateCalibratedDistance(30, 1.0, 'MH', 2.9, metal30).distanceMeters;
+    expect(metalDist).toBeGreaterThanOrEqual(70);
+    expect(metalDist).toBeLessThanOrEqual(85);
+    const metalDrift = calculateAerodynamicCastingDrift(0, metalDist, 5, 270, 30, 1.0, 2, metal30);
+    expect(metalDrift.driftDistanceM).toBeGreaterThanOrEqual(10); // Hoerner 합사 횡풍 표류 반영
+    const metalSink = calculateSinkingPhysics(30, 10, 0.4, metal30, { peLineSize: 1.0 });
+    expect(metalSink.fallTimeSec).toBeGreaterThanOrEqual(6.0);
+    expect(metalSink.fallTimeSec).toBeLessThanOrEqual(9.5);
+
+    // 2. 에기 3.5호 (22g, PE 0.6, M 2.59m): 에기 공중 항력 + 수중 양력 감속 반영
+    const egi35 = getBaitSpecs('LURE', 2, 'GRUB', 6, 1, 1, 20, 'JUKKUMI', 'REAL_BALL', undefined, 22, 0);
+    const egi35Dist = calculateCalibratedDistance(22, 0.6, 'M', 2.59, egi35).distanceMeters;
+    expect(egi35Dist).toBeGreaterThanOrEqual(45);
+    expect(egi35Dist).toBeLessThanOrEqual(56);
+    const egi35Sink = calculateSinkingPhysics(22, 10, 0.4, egi35, { peLineSize: 0.6 });
+    expect(egi35Sink.fallTimeSec).toBeGreaterThanOrEqual(22);
+    expect(egi35Sink.canReachBottom).toBe(true);
+
+    // 3. 지그헤드 2g + 2" 그럽웜(2.5g) -> 합산 4.5g (PE 0.8, UL 2.29m): 슬랙 프리폴(α=0.15)로 10m 착저 가능
+    const jh2 = getBaitSpecs('LURE', 2, 'GRUB');
+    const jh2Res = calculateCalibratedDistance(2.0, 0.8, 'UL', 2.29, jh2);
+    expect(jh2Res.totalWeightGrams).toBeCloseTo(4.5, 1);
+    const jh2Dist = jh2Res.distanceMeters;
+    expect(egi35Dist).toBeGreaterThan(jh2Dist);
+    expect(jh2Dist).toBeGreaterThanOrEqual(18);
+    expect(jh2Dist).toBeLessThanOrEqual(30);
+    const jh2Sink = calculateSinkingPhysics(2.0, 10, 0.4, jh2, { peLineSize: 0.8 });
+    expect(jh2Sink.canReachBottom).toBe(true);
+    expect(jh2Sink.fallTimeSec).toBeLessThanOrEqual(35);
+
+    // 3-1. 5g 지그헤드 + 2인치 스트레이트 웜(1.8g) -> 합산 6.8g (ML 2.6m, PE 0.8, 등바람 6m/s, 수심 8.6m, 유속 0.2m/s)
+    const jh5Straight = getBaitSpecs('LURE', 2, 'STRAIGHT');
+    const jh5Calm = calculateCalibratedDistance(5.0, 0.8, 'ML', 2.6, jh5Straight);
+    expect(jh5Calm.totalWeightGrams).toBeCloseTo(6.8, 1);
+    expect(jh5Calm.distanceMeters).toBeGreaterThanOrEqual(31);
+    const jh5Tail = calculateAerodynamicCastingDrift(0, jh5Calm.distanceMeters, 6, 180, 5.0, 0.8, 2, jh5Straight);
+    expect(jh5Tail.targetDistanceM).toBeGreaterThan(jh5Calm.distanceMeters);
+    const jh5Sink = calculateSinkingPhysics(5.0, 8.6, 0.2, jh5Straight, { peLineSize: 0.8 });
+    expect(jh5Sink.fallTimeSec).toBeLessThanOrEqual(15.0);
+
+    // 4. 구멍찌 0.5호 (15g + 1.2g, PE 0.8, 5.3m 릴찌대): 과대 비거리(72m) 보정 및 맞바람 과대 항력 방지
+    const isoFloat = getBaitSpecs('CASTING_BALL', 2, 'GRUB', 6, 0.5, 1.2, 15, 'OZ', 'VARIANT_FLOAT', 15);
+    const isoDist = calculateCalibratedDistance(16.2, 0.8, 'M', 5.3, isoFloat).distanceMeters;
+    expect(isoDist).toBeGreaterThanOrEqual(44);
+    expect(isoDist).toBeLessThanOrEqual(56);
+    const isoHeadwind = calculateAerodynamicCastingDrift(0, isoDist, 5, 0, 16.2, 0.8, 2, isoFloat);
+    expect(isoHeadwind.targetDistanceM).toBeGreaterThanOrEqual(isoDist - 8); // 맞바람 5m/s에서도 과도한 손실 없음
+
+    // 5. 던질찌 F(플로팅) / SS(슬로우싱킹) / S(싱킹) 타입별 착저 시간 계층 검증 (F > SS > S)
+    const rbF = getBaitSpecs('CASTING_BALL', 2, 'GRUB', 6, 1.0, 1.0, 15, 'OZ', 'REAL_BALL', 15, 15, 0, 'F');
+    const rbSS = getBaitSpecs('CASTING_BALL', 2, 'GRUB', 6, 1.0, 1.0, 15, 'OZ', 'REAL_BALL', 15, 15, 0, 'SS');
+    const rbS = getBaitSpecs('CASTING_BALL', 2, 'GRUB', 6, 1.0, 1.0, 15, 'OZ', 'REAL_BALL', 15, 15, 0, 'S');
+    const sinkF = calculateSinkingPhysics(16, 10, 0.3, rbF, { peLineSize: 0.8 });
+    const sinkSS = calculateSinkingPhysics(16, 10, 0.3, rbSS, { peLineSize: 0.8 });
+    const sinkS = calculateSinkingPhysics(16, 10, 0.3, rbS, { peLineSize: 0.8 });
+    expect(sinkF.fallTimeSec).toBeGreaterThan(sinkSS.fallTimeSec);
+    expect(sinkSS.fallTimeSec).toBeGreaterThan(sinkS.fallTimeSec);
+  });
 });

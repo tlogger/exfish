@@ -684,10 +684,21 @@ export function calculateTideDay(
     .filter((p) => p.hour >= 0 && p.hour <= 24)
     .map((p) => ({ ...p }));
 
-  // (2) 72시간 전체 곡선: 00:00 ~ 72시간 (총 73개)
+  // (2) 72시간 전체 곡선: 00:00 ~ 72시간 (총 73개, 피딩 타임 플래그 동기화)
   const hourly72Curve: TideCurvePoint[] = masterSeries
     .filter((p) => p.hour >= 0 && p.hour <= 72)
-    .map((p) => ({ ...p }));
+    .map((p) => {
+      const pointTimestamp = startOfDay.getTime() + p.hour * 3600 * 1000;
+      const matchedFeeding = allFeedingTimes.find(
+        (f) => pointTimestamp >= f.startTimestamp && pointTimestamp <= f.endTimestamp
+      );
+      return {
+        ...p,
+        isFeedingTime: Boolean(matchedFeeding),
+        feedingReason: matchedFeeding?.reason,
+        feedingLabel: matchedFeeding?.label,
+      };
+    });
 
   // (3) 현재 시각 기준 -6h ~ +36h 실시간 예측 곡선 (AreaChart 바인딩용, 총 43개)
   const curve36: TideCurvePoint[] = masterSeries
@@ -742,5 +753,56 @@ export function calculateTideDay(
     dawn: formatTime(todayTimes.dawn),
     dusk: formatTime(todayTimes.dusk),
     feedingTimes,
+  };
+}
+
+/**
+ * 일본 기상청(JMA) 표준 5단계 조명(潮名) 포맷터 (음력 1~30일 기준)
+ */
+export function formatJapanTideName(lunarDay: number): '大潮' | '中潮' | '小潮' | '長潮' | '若潮' {
+  const d = ((Math.round(lunarDay) - 1) % 30 + 30) % 30 + 1;
+  if (d === 10 || d === 25) return '長潮';
+  if (d === 11 || d === 26) return '若潮';
+  if ((d >= 7 && d <= 9) || (d >= 22 && d <= 24)) return '小潮';
+  if (d === 1 || d === 2 || (d >= 14 && d <= 17) || d >= 29) return '大潮';
+  return '中潮';
+}
+
+/**
+ * 10초/분 단위 타이머에서 캐시된 조석 곡선(해외 Open-Meteo 포함)을 KOREA_HARBORS로 덮어쓰지 않고
+ * 현재 시각 커서(isCurrent)만 안전하게 이동시키며, 현지 날짜 변경 여부를 반환합니다.
+ */
+export function updateTideCursor(
+  cachedTideDay: TideDayInfo,
+  nowMs: number,
+  spotUtcOffsetSec = 9 * 3600
+): { tideDayInfo: TideDayInfo; needsDateRefresh: boolean } {
+  const local = new Date(nowMs + spotUtcOffsetSec * 1000);
+  const localMonth = String(local.getUTCMonth() + 1).padStart(2, '0');
+  const localDay = String(local.getUTCDate()).padStart(2, '0');
+  const localDateStr = `${localMonth}/${localDay}`;
+  const localHour = local.getUTCHours();
+
+  const cachedDateStr = cachedTideDay.hourlyCurve?.[0]?.dateStr;
+  if (cachedDateStr && cachedDateStr !== localDateStr) {
+    return { tideDayInfo: cachedTideDay, needsDateRefresh: true };
+  }
+
+  const hourlyCurve = cachedTideDay.hourlyCurve.map((p) => ({
+    ...p,
+    isCurrent: p.hour === localHour,
+  }));
+  const hourly72Curve = cachedTideDay.hourly72Curve.map((p) => ({
+    ...p,
+    isCurrent: p.hour === localHour,
+  }));
+
+  return {
+    tideDayInfo: {
+      ...cachedTideDay,
+      hourlyCurve,
+      hourly72Curve,
+    },
+    needsDateRefresh: false,
   };
 }

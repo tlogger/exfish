@@ -450,9 +450,9 @@ export async function getKhoaTideForecast(
 
   // 0. 해외 포인트(KHOA 관측소 반경 35km 초과) 자동 감지 -> Open-Meteo 글로벌 해수면 조위(sea_level_height_msl) 사용
   if (!correction && nearestDist > OVERSEAS_KHOA_CUTOFF_KM) {
-    const gLat = Math.round(lat * 100) / 100;
-    const gLng = Math.round(lng * 100) / 100;
-    const globalCacheKey = `exfish_global_tide_v1_${gLat.toFixed(2)}_${gLng.toFixed(2)}_${dateKey}`;
+    const gLatStr = (Math.round(lat * 50) / 50).toFixed(2); // 0.02°(~2.2km) 격자 통일
+    const gLngStr = (Math.round(lng * 50) / 50).toFixed(2);
+    const globalCacheKey = `exfish_global_tide_v2_${gLatStr}_${gLngStr}_${dateKey}`;
 
     if (typeof window !== 'undefined') {
       try {
@@ -481,10 +481,10 @@ export async function getKhoaTideForecast(
     let globalExtracted: ReturnType<typeof extractTideFromSeaLevelSeries> = null;
     try {
       const apiBase =
-        typeof window !== 'undefined' && window.location?.origin?.startsWith('http') && !window.location.origin.includes('localhost')
+        typeof window !== 'undefined' && window.location?.protocol?.startsWith('http')
           ? '/api-openmeteo/marine'
           : 'https://marine-api.open-meteo.com/v1/marine';
-      const url = `${apiBase}?latitude=${gLat}&longitude=${gLng}&hourly=sea_level_height_msl&forecast_days=3&timezone=auto`;
+      const url = `${apiBase}?latitude=${gLatStr}&longitude=${gLngStr}&hourly=sea_level_height_msl&forecast_days=3&timezone=auto`;
       const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
       if (res.ok) {
         const json = await res.json();

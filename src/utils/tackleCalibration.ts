@@ -1,7 +1,14 @@
 // ExFish 유저 맞춤형 공기역학 채비 및 로드 탄성 비거리 & 수중 침강(폴링) 물리 엔진
-// 1. 낚싯대 파워(루어대 UL~H, 원투대) 탄성 곡선 + 로드 길이(m, ft) 레버 암 공식
-// 2. 루어/싱커 무게(지그헤드 1~5g, 1/32~1oz, 주꾸미 3~7호, 원투 8~40호) + 합사 PE 라인 공기저항 비거리 계산
-// 3. 착수 수심(m) 및 조류 유속(m/s)을 고려한 유효 침강 속도, 바닥 안착 소요 시간, 조류 흘림 거리 산출
+// 1. 낚싯대 파워(루어대 UL~H, 원투대, 릴찌대) 탄성 곡선 + 3D RK4 공중 탄도 비거리 계산
+// 2. 루어/싱커/에기/던질찌·구멍찌/메탈지그 + 합사 PE 라인 Hoerner 교차유동 공기저항
+// 3. 착수 수심(m) 및 조류 유속(m/s)을 고려한 3D RK4 슬랙 프리폴 침강·조류 흘림 산출
+
+import {
+  resolveRigPhysicsParams,
+  resolveRodPhysicsSpec,
+  simulateCast3D,
+  simulateSink3D,
+} from './physicsEngine';
 
 export type RodType = 'LURE' | 'SURF';
 export type RodPower = 'UL' | 'L' | 'ML' | 'M' | 'MH' | 'H' | 'SURF';
@@ -10,6 +17,7 @@ export type RodPower = 'UL' | 'L' | 'ML' | 'M' | 'MH' | 'H' | 'SURF';
 export type BaitType = 'LIVE' | 'LURE' | 'CASTING_BALL' | 'METAL';
 export type LureSubMode = 'JIG' | 'OZ' | 'JUKKUMI';
 export type CastingBallSubMode = 'REAL_BALL' | 'VARIANT_FLOAT';
+export type CastingBallSinkType = 'F' | 'SS' | 'S';
 export type LureShape = 'GRUB' | 'SHAD' | 'STRAIGHT' | 'MINNOW';
 export const LURE_SHAPES: LureShape[] = ['GRUB', 'SHAD', 'STRAIGHT'];
 
@@ -28,6 +36,7 @@ export interface BaitConfig {
 
   // 캐스팅볼 전용
   castingBallSubMode?: CastingBallSubMode; // 'REAL_BALL' (던질찌) vs 'VARIANT_FLOAT' (구멍찌)
+  castingBallSinkType?: CastingBallSinkType; // 던질찌 침강 타입 ('F' 플로팅 | 'SS' 슬로우싱킹 | 'S' 싱킹)
   castingBallWeightGrams?: number; // 던질찌 / 구멍찌 자중 (1~40g)
   castingBallHo?: number; // 구멍찌 호수 (0.5호~3.0호)
   jigheadWeightGrams?: number; // 지그헤드 무게 (0.5~20g)
@@ -230,7 +239,8 @@ export function getBaitSpecs(
   castingBallSubMode: CastingBallSubMode = 'REAL_BALL',
   castingBallWeightGrams?: number,
   egiWeightGrams: number = 15.0,
-  sinkerWeightGrams: number = 0.0
+  sinkerWeightGrams: number = 0.0,
+  castingBallSinkType: CastingBallSinkType = 'F'
 ): BaitConfig {
   if (type === 'LIVE') {
     return {
@@ -244,7 +254,7 @@ export function getBaitSpecs(
 
   if (type === 'METAL') {
     const safeCm = Math.max(2.5, Math.min(16.0, Math.round(lengthCm * 2) / 2));
-    const safeMetalWeight = Math.max(1, Math.min(80, Math.round(metalWeightGrams * 10) / 10));
+    const safeMetalWeight = Math.max(1, Math.min(250, Math.round(metalWeightGrams * 10) / 10));
     const surfaceAreaCm2 = Math.round((0.35 * Math.pow(safeMetalWeight, 2 / 3) + 0.3) * 10) / 10;
 
     return {
@@ -295,6 +305,7 @@ export function getBaitSpecs(
       return {
         type: 'CASTING_BALL',
         castingBallSubMode: 'REAL_BALL',
+        castingBallSinkType,
         lengthInches: safeLen,
         lengthCm: Math.round(safeLen * 2.54 * 10) / 10,
         shape,
@@ -358,7 +369,7 @@ export const ROD_POWER_SPECS: Record<RodPower, RodPowerSpec> = {
   M:    { power: 'M',    label: 'M (미디엄 표준)',   optWeightG: 22, minWeightG: 10, maxWeightG: 35,  description: '에깅 3.5호/광어 다운샷 (10~35g)', rodType: 'LURE' },
   MH:   { power: 'MH',   label: 'MH (미디엄헤비)',   optWeightG: 35, minWeightG: 14, maxWeightG: 50,  description: '농어 미노우/삼치/쇼어 (최대 50g)', rodType: 'LURE' },
   H:    { power: 'H',    label: 'H (헤비)',          optWeightG: 48, minWeightG: 25, maxWeightG: 60,  description: '쇼어지깅/대물 루어 (최대 50~60g)', rodType: 'LURE' },
-  SURF: { power: 'SURF', label: '원투대 (서프캐스팅)', optWeightG: 95, minWeightG: 30, maxWeightG: 150, description: '원투 낚싯대 (봉돌 8~40호 / 30~150g)', rodType: 'SURF' },
+  SURF: { power: 'SURF', label: '원투대 (서프캐스팅)', optWeightG: 95, minWeightG: 30, maxWeightG: 250, description: '원투 낚싯대 (봉돌 8~60호 / 30~250g)', rodType: 'SURF' },
 };
 
 // 원투대 고정 표준 규격 길이 (2.7, 3.3, 4.2, 4.5, 5.4m)
@@ -474,6 +485,7 @@ const KEY_BAIT_LENGTH = 'exfish_bait_length';
 const KEY_BAIT_LENGTH_CM = 'exfish_bait_length_cm';
 const KEY_BAIT_SHAPE = 'exfish_bait_shape';
 const KEY_CASTING_BALL_SUBMODE = 'exfish_casting_ball_submode';
+const KEY_CASTING_BALL_SINK_TYPE = 'exfish_casting_ball_sink_type';
 const KEY_CASTING_BALL_WEIGHT = 'exfish_casting_ball_weight_g';
 const KEY_CASTING_BALL_HO = 'exfish_casting_ball_ho';
 const KEY_JIGHEAD_WEIGHT = 'exfish_jighead_weight_g';
@@ -491,6 +503,7 @@ export interface TackleRigConfig {
   rodLengthM: number; // 1.6m ~ 5.4m
   rodLengthFt: number; // 5.2ft ~ 17.7ft
   calibratedDistanceMeters: number; // 계산된 기준 비거리 (m)
+  flightTimeSec: number; // 무풍 기준 공중 비행 및 착수 시간 (초)
   radii: [number, number, number]; // [단거리, 기준거리, 원거리]
   rodElasticityEfficiency: number; // 로드 탄성/추진 효율 (0.0 ~ 1.0)
   rodLengthFactor: number; // 로드 길이/지렛대 계수
@@ -507,126 +520,39 @@ export function calculateCalibratedDistance(
   baitConfig: BaitConfig = getBaitSpecs('LIVE', 2, 'GRUB')
 ): {
   distanceMeters: number;
+  flightTimeSec: number;
   elasticityEfficiency: number;
   lengthFactor: number;
   totalWeightGrams: number;
 } {
-  let safeTotalWeight: number;
-  let ballisticWeightG: number;
-  let baitAirFactor = 1.0;
-
-  if (baitConfig.type === 'CASTING_BALL') {
-    const isVariant = baitConfig.castingBallSubMode === 'VARIANT_FLOAT';
-    const ballW = isVariant
-      ? (baitConfig.castingBallWeightGrams ?? getVariantFloatWeightByHo(baitConfig.castingBallHo ?? 1.0))
-      : (baitConfig.castingBallWeightGrams ?? 10.0);
-    const jhW = baitConfig.jigheadWeightGrams ?? 1.0;
-    const wormW = baitConfig.weightGrams ?? 2.5;
-    safeTotalWeight = Math.max(0.5, Math.min(200, ballW + jhW + wormW));
-    // 캐스팅 추진 주체는 본체(던질찌/구멍찌)+지그헤드이며 웜 트레일러는 공기저항 성분으로 작용
-    ballisticWeightG = Math.max(0.5, Math.min(200, ballW + jhW));
-
-    const { areaCm2: wormArea } = getWormGeometry(baitConfig.shape, baitConfig.lengthInches);
-    const wormAirCd = LURE_AIR_DRAG_CD[baitConfig.shape] ?? LURE_AIR_DRAG_CD.GRUB;
-    const bodyAirTerm = isVariant
-      ? BODY_AIR_DRAG_CD.VARIANT_FLOAT * 1.35 // 부력체 구형/타원형 체적 저항 (0.729)
-      : BODY_AIR_DRAG_CD.REAL_BALL * 0.90;    // 유선형 고비중 던질찌 저항 (0.306)
-    const trailerAirTerm = (0.24 * wormAirCd * wormArea) / Math.pow(Math.max(4, ballisticWeightG), 0.35);
-    const combinedDragIndex = bodyAirTerm + trailerAirTerm;
-    baitAirFactor = Math.pow(0.52 / Math.max(0.25, combinedDragIndex), 0.16);
-  } else if (baitConfig.type === 'METAL') {
-    const metalW = baitConfig.metalWeightGrams ?? weightGrams;
-    safeTotalWeight = Math.max(1.0, Math.min(200, metalW));
-    ballisticWeightG = safeTotalWeight;
-    const areaPerMassExp = Math.max(0.5, baitConfig.surfaceAreaCm2) / Math.pow(Math.max(1, metalW), 2 / 3);
-    const metalDragIndex = BODY_AIR_DRAG_CD.METAL_JIG * (0.75 + 0.04 * areaPerMassExp);
-    baitAirFactor = Math.pow(0.52 / Math.max(0.12, metalDragIndex), 0.11);
-  } else {
-    // 루어 (JIG / OZ / JUKKUMI)
-    if (baitConfig.lureSubMode === 'JUKKUMI') {
-      const egiW = baitConfig.egiWeightGrams ?? 15.0;
-      const sinkerW = Math.max(0.0, baitConfig.sinkerWeightGrams ?? 0.0); // 0g 가능!
-      safeTotalWeight = Math.max(1.0, Math.min(200, egiW + sinkerW));
-      ballisticWeightG = safeTotalWeight;
-      baitAirFactor = sinkerW === 0
-        ? 0.95
-        : Math.min(1.06, 0.95 + 0.11 * (sinkerW / (sinkerW + 8.0)));
-    } else {
-      const safeSinkerWeight = Math.max(0.5, Math.min(160, weightGrams));
-      safeTotalWeight = Math.max(0.5, Math.min(180, safeSinkerWeight + baitConfig.weightGrams));
-      // 소프트웜은 저밀도·플랩 항력으로 인해 비거리 추진에는 납 싱커가 주체, 형상/길이 공기저항 정밀 반영
-      ballisticWeightG = safeSinkerWeight;
-      const { areaCm2: tableArea } = getWormGeometry(baitConfig.shape, baitConfig.lengthInches);
-      const effectiveWormArea = Math.max(0.5, baitConfig.surfaceAreaCm2 || tableArea);
-      const wormAirCd = LURE_AIR_DRAG_CD[baitConfig.shape] ?? LURE_AIR_DRAG_CD.GRUB;
-      const wormDragProduct = wormAirCd * effectiveWormArea; // 2인치 그럽웜 기준: 0.42 * 2.0 = 0.84
-      baitAirFactor = Math.pow(0.84 / Math.max(0.2, wormDragProduct), 0.12);
-    }
-  }
-
   const safePE = Math.max(0.4, Math.min(3.0, peLineSize));
+  const rodSpec = resolveRodPhysicsSpec(rodPower, rodLengthM, baitConfig);
+  const rigParams = resolveRigPhysicsParams(weightGrams, baitConfig);
 
-  if (rodPower === 'SURF') {
-    // [원투대 비거리 연산 엔진]
-    const safeSurfLengthM = Math.max(2.5, Math.min(6.0, rodLengthM));
+  const simCalm = simulateCast3D({
+    rig: rigParams,
+    rod: rodSpec,
+    peSize: safePE,
+    windSpeed10m: 0,
+    relativeWindDirDeg: 0,
+  });
 
-    const lengthFactor = Math.pow(safeSurfLengthM / 4.2, 0.70);
-    const optWeight = 95.0;
-    const weightFactor =
-      Math.pow(ballisticWeightG / optWeight, 0.35) *
-      Math.exp(-Math.pow(Math.log(ballisticWeightG) - Math.log(optWeight), 2) / (2 * 0.95 * 0.95));
+  const ratio = Math.max(0.1, rigParams.m_g / rodSpec.opt_g);
+  const elasticityEfficiency = Math.exp(-0.18 * Math.pow(Math.log(ratio), 2));
+  const refLenM = rodPower === 'SURF' ? 4.2 : 2.6;
+  const lengthFactor = Math.pow(rodSpec.L_m / refLenM, 0.65);
 
-    const lineFactor = Math.pow(1.5 / safePE, 0.20);
-    const rawDist = 95.0 * lengthFactor * weightFactor * lineFactor * baitAirFactor;
-    const distanceMeters = Math.round(Math.max(20, Math.min(150, rawDist)));
-
-    return {
-      distanceMeters,
-      elasticityEfficiency: Math.round(Math.min(1.0, weightFactor) * 100) / 100,
-      lengthFactor: Math.round(lengthFactor * 100) / 100,
-      totalWeightGrams: Math.round(safeTotalWeight * 10) / 10,
-    };
-  }
-
-  // [루어대 비거리 연산 엔진]
-  const rodLengthFt = rodLengthM * 3.28084;
-  const safeLengthFt = Math.max(5.0, Math.min(11.0, rodLengthFt));
-
-  const lengthFactor = Math.pow(safeLengthFt / 8.6, 0.65);
-  const massPotential = 78.0 * (1 - Math.exp(-0.31 * Math.pow(ballisticWeightG, 0.58)));
-
-  const spec = ROD_POWER_SPECS[rodPower] || ROD_POWER_SPECS.M;
-  const optW = spec.optWeightG;
-
-  let sigma = 0.55;
-  if (rodPower === 'ML') {
-    sigma = 0.65;
-  } else if (rodPower === 'MH' || rodPower === 'H') {
-    sigma = 0.62;
-  }
-
-  const logRatio = Math.log(ballisticWeightG) - Math.log(optW);
-  const elasticityEfficiency = Math.exp(-(logRatio * logRatio) / (2 * sigma * sigma));
-  const rodEfficiencyFactor = 0.62 + 0.38 * elasticityEfficiency;
-
-  const lineAirFactor = Math.pow(0.8 / safePE, 0.18);
-
-  let spoolGuideFactor = 1.0;
-  if (ballisticWeightG < 5.5) {
-    const lightDeficit = (5.5 - ballisticWeightG) / 5.0;
-    const lineStiffnessPenalty = Math.max(0, safePE - 0.3) / 0.5;
-    const loss = 0.38 * Math.pow(lightDeficit, 1.1) * Math.pow(lineStiffnessPenalty, 0.85);
-    spoolGuideFactor = Math.max(0.20, 1.0 - loss);
-  }
-
-  const rawDist = massPotential * lengthFactor * rodEfficiencyFactor * lineAirFactor * spoolGuideFactor * baitAirFactor;
-  const distanceMeters = Math.round(Math.max(3, Math.min(125, rawDist)));
+  const maxDist = rodPower === 'SURF' ? 150 : 125;
+  const minDist = rodPower === 'SURF' ? 20 : 3;
+  const distanceMeters = Math.round(Math.max(minDist, Math.min(maxDist, simCalm.distX)));
+  const flightTimeSec = Math.round(Math.max(0.4, simCalm.flightTime) * 10) / 10;
 
   return {
     distanceMeters,
+    flightTimeSec,
     elasticityEfficiency: Math.round(elasticityEfficiency * 100) / 100,
     lengthFactor: Math.round(lengthFactor * 100) / 100,
-    totalWeightGrams: Math.round(safeTotalWeight * 100) / 100,
+    totalWeightGrams: Math.round(rigParams.m_g * 100) / 100,
   };
 }
 
@@ -653,10 +579,11 @@ export function calculateAerodynamicCastingDrift(
   wormLengthInches: number = 2.0,
   baitConfig?: BaitConfig
 ): CastingDriftResult {
-  const safeWeight = Math.max(0.5, Math.min(160, weightGrams));
+  const safeWeight = Math.max(0.5, Math.min(250, weightGrams));
   const safePE = Math.max(0.4, Math.min(3.0, peLineSize));
   const safeWindSpeed = Math.max(0, windSpeedMps);
 
+  // 기상청 풍향(불어오는 방향) -> 바람 벡터(불어가는 방향)
   const windVectorDeg = (windDirectionDeg + 180) % 360;
 
   let angleDiff = (windVectorDeg - targetBearingDeg) % 360;
@@ -667,53 +594,36 @@ export function calculateAerodynamicCastingDrift(
   const headwindMps = safeWindSpeed * Math.cos(alphaRad);
   const crosswindMps = safeWindSpeed * Math.sin(alphaRad);
 
-  const weightPenalty = Math.pow(18 / (safeWeight + 5), 0.4);
-  const peWindResistance = Math.pow(safePE, 0.2);
-  let distRatio = 1.0;
-  if (headwindMps >= 0) {
-    distRatio += Math.min(0.35, ((headwindMps / 10) * 0.25) / weightPenalty);
-  } else {
-    distRatio -= Math.min(0.40, (Math.abs(headwindMps) / 10) * 0.28 * weightPenalty * peWindResistance);
-  }
-  const effectiveDist = Math.max(8, Math.round(baseDistanceM * distRatio));
+  const effectiveBait: BaitConfig = baitConfig ?? getBaitSpecs('LURE', wormLengthInches, 'GRUB');
+  const rigParams = resolveRigPhysicsParams(safeWeight, effectiveBait);
+  const rodSpec = resolveRodPhysicsSpec(
+    safeWeight > 35 ? 'MH' : safeWeight < 6 ? 'UL' : 'M',
+    2.6,
+    effectiveBait
+  );
 
-  const flightTimeSec = Math.round(0.38 * Math.sqrt(effectiveDist) * 10) / 10;
+  const simCalm = simulateCast3D({
+    rig: rigParams,
+    rod: rodSpec,
+    peSize: safePE,
+    windSpeed10m: 0,
+    relativeWindDirDeg: 0,
+  });
+  const simWind = simulateCast3D({
+    rig: rigParams,
+    rod: rodSpec,
+    peSize: safePE,
+    windSpeed10m: safeWindSpeed,
+    relativeWindDirDeg: angleDiff,
+  });
 
-  const rigSideArea = wormLengthInches * 0.0254 * 0.008 + 0.00015;
-  const lineDiam = 0.000165 * Math.sqrt(safePE);
-  const lineArea = effectiveDist * 1.08 * lineDiam;
+  const scaleToBase = simCalm.distX > 1 ? baseDistanceM / simCalm.distX : 1.0;
+  const effectiveDist = Math.max(5, Math.round(simWind.distX * scaleToBase));
+  const flightTimeSec = Math.round(simWind.flightTime * Math.sqrt(scaleToBase) * 10) / 10;
 
-  const absCross = Math.abs(crosswindMps);
-  const dynamicPressure = 0.5 * 1.225 * absCross * absCross;
-  const fCross = dynamicPressure * (0.65 * rigSideArea + 0.35 * 1.1 * lineArea);
-  const mKg = safeWeight / 1000;
-  const aCross = fCross / mKg;
-
-  // 미끼/바디 형상별 횡풍 공기저항 보정 계수 (구멍찌 > 루어/에기 > 던질찌 > 메탈지그)
-  let rigAeroFactor = 1.0;
-  if (baitConfig) {
-    if (baitConfig.type === 'CASTING_BALL') {
-      rigAeroFactor =
-        baitConfig.castingBallSubMode === 'VARIANT_FLOAT'
-          ? BODY_AIR_DRAG_CD.VARIANT_FLOAT / 0.42
-          : BODY_AIR_DRAG_CD.REAL_BALL / 0.42;
-    } else if (baitConfig.type === 'METAL') {
-      rigAeroFactor = BODY_AIR_DRAG_CD.METAL_JIG / 0.42;
-    } else if (baitConfig.type === 'LURE') {
-      rigAeroFactor =
-        baitConfig.lureSubMode === 'JUKKUMI'
-          ? 1.15
-          : (LURE_AIR_DRAG_CD[baitConfig.shape] ?? 0.42) / 0.42;
-    }
-  }
-
-  const tensionDamping = 0.38;
-  const lineDriftM = absCross * flightTimeSec * 0.06 * Math.sqrt(safePE);
-  let driftM =
-    0.5 * aCross * flightTimeSec * flightTimeSec * tensionDamping * rigAeroFactor +
-    lineDriftM;
-  driftM = Math.min(effectiveDist * 0.35, driftM);
-  const signedDrift = crosswindMps >= 0 ? driftM : -driftM;
+  const rawDriftY = simWind.driftY * Math.pow(scaleToBase, 1.5);
+  const driftM = Math.min(effectiveDist * 0.45, Math.abs(rawDriftY));
+  const signedDrift = rawDriftY >= 0 ? driftM : -driftM;
 
   const radTarget = (targetBearingDeg * Math.PI) / 180;
   const xTarget = effectiveDist * Math.sin(radTarget);
@@ -731,6 +641,9 @@ export function calculateAerodynamicCastingDrift(
   if (driftAngleDeg > 180) driftAngleDeg -= 360;
   if (driftAngleDeg < -180) driftAngleDeg += 360;
 
+  // 순수 Hoerner 합사 라인 배부름 기여 추정치
+  const lineBellyM = Math.round(Math.min(driftM, Math.abs(crosswindMps) * flightTimeSec * 0.14 * Math.sqrt(safePE)) * 10) / 10;
+
   return {
     targetDistanceM: effectiveDist,
     targetBearingDeg,
@@ -741,7 +654,7 @@ export function calculateAerodynamicCastingDrift(
     flightTimeSec,
     headwindMps: Math.round(headwindMps * 10) / 10,
     crosswindMps: Math.round(crosswindMps * 10) / 10,
-    lineBellyM: Math.round(Math.min(driftM, lineDriftM) * 10) / 10,
+    lineBellyM,
   };
 }
 
@@ -774,43 +687,21 @@ export function calculateSinkingPhysics(
   options?: SinkingPhysicsOptions
 ): SinkingPhysicsResult {
   let sinkingWeightG: number;
-  let hydroDragFactor: number;
-
   if (baitConfig.type === 'CASTING_BALL') {
-    // 2.1 구멍찌/던질찌 제외: 착수 후 수중 침강은 지그헤드 무게와 트레일러(길이·형상) 저항만으로 계산
-    const jhW = baitConfig.jigheadWeightGrams ?? 1.0;
-    sinkingWeightG = Math.max(0.3, Math.min(30, jhW));
-    const { areaCm2: wormArea } = getWormGeometry(baitConfig.shape, baitConfig.lengthInches);
-    const wormHydroCd = LURE_HYDRO_DRAG_CD[baitConfig.shape] ?? LURE_HYDRO_DRAG_CD.GRUB;
-    const wormHydroDrag = wormHydroCd * wormArea; // 2인치 그럽 기준: 1.12 * 2.0 = 2.24
-    hydroDragFactor = Math.pow(2.24 / Math.max(0.5, wormHydroDrag), 0.24);
+    sinkingWeightG = Math.max(0.3, Math.min(30, baitConfig.jigheadWeightGrams ?? 1.0));
   } else if (baitConfig.type === 'METAL') {
-    const metalW = baitConfig.metalWeightGrams ?? weightGrams;
-    sinkingWeightG = Math.max(1.0, Math.min(200, metalW));
-    const areaPerMassExp = Math.max(0.5, baitConfig.surfaceAreaCm2) / Math.pow(Math.max(1, metalW), 2 / 3);
-    const metalHydroDrag = BODY_HYDRO_DRAG_CD.METAL_JIG * (0.85 + 0.10 * areaPerMassExp);
-    hydroDragFactor = Math.pow(0.75 / Math.max(0.15, metalHydroDrag), 0.35);
+    sinkingWeightG = Math.max(1.0, Math.min(250, baitConfig.metalWeightGrams ?? weightGrams));
+  } else if (baitConfig.lureSubMode === 'JUKKUMI') {
+    const egiW = baitConfig.egiWeightGrams ?? 15.0;
+    const sinkerW = Math.max(0.0, baitConfig.sinkerWeightGrams ?? 0.0);
+    sinkingWeightG = Math.max(1.5, Math.min(250, 0.25 * egiW + sinkerW));
   } else {
-    if (baitConfig.lureSubMode === 'JUKKUMI') {
-      const egiW = baitConfig.egiWeightGrams ?? 15.0;
-      const sinkerW = Math.max(0.0, baitConfig.sinkerWeightGrams ?? 0.0);
-      // 에기 부력 상쇄 후 유효 수중 침강 중량(~25%) + 납 봉돌(100%)
-      sinkingWeightG = Math.max(1.5, Math.min(200, 0.25 * egiW + sinkerW));
-      hydroDragFactor = 0.65 + 0.45 * (sinkerW / (sinkerW + 8.0));
-    } else {
-      // 일반 루어(JIG/OZ): 소프트웜은 해수 비중(~1.03)과 유사하여 싱커/지그헤드 무게만 침강 동력으로 작용하고 웜 길이·형상은 유체저항으로만 작용
-      const safeSinkerWeight = Math.max(0.5, Math.min(160, weightGrams));
-      sinkingWeightG = safeSinkerWeight;
-      const { areaCm2: tableArea } = getWormGeometry(baitConfig.shape, baitConfig.lengthInches);
-      const effectiveWormArea = Math.max(0.5, baitConfig.surfaceAreaCm2 || tableArea);
-      const wormHydroCd = LURE_HYDRO_DRAG_CD[baitConfig.shape] ?? LURE_HYDRO_DRAG_CD.GRUB;
-      const wormHydroDrag = wormHydroCd * effectiveWormArea;
-      hydroDragFactor = Math.pow(2.24 / Math.max(0.5, wormHydroDrag), 0.24);
-    }
+    sinkingWeightG = Math.max(0.5, Math.min(250, weightGrams));
   }
 
   const safeDepth = Math.max(1.0, Math.min(60, depthMeters));
   const safeCurrent = Math.max(0.0, Math.min(3.0, currentVelocityMps));
+  const safePE = Math.max(0.4, Math.min(3.0, options?.peLineSize ?? 0.8));
 
   const targetLayer: 'SURFACE' | 'MID' | 'BOTTOM' =
     baitConfig.type === 'CASTING_BALL' && baitConfig.castingBallSubMode === 'VARIANT_FLOAT'
@@ -824,31 +715,43 @@ export function calculateSinkingPhysics(
       ? Math.min(safeDepth, 3.0)
       : safeDepth;
 
-  const rawSinkSpeed = 0.26 * Math.sqrt(sinkingWeightG) * hydroDragFactor;
-  const sinkSpeedMps = Math.round(Math.max(0.08, Math.min(4.0, rawSinkSpeed)) * 100) / 100;
-
   let deltaThetaDeg: number | undefined;
-  let directionalMultiplier = 1.0;
+  let relativeCurrDirDeg = 90;
   if (options?.castBearingDeg != null && options?.currentDirectionDeg != null) {
     let diff = Math.abs(options.currentDirectionDeg - options.castBearingDeg) % 360;
     if (diff > 180) diff = 360 - diff;
     deltaThetaDeg = Math.round(diff);
-    const rad = (diff * Math.PI) / 180;
-    const peScale = Math.sqrt(Math.max(0.4, options.peLineSize ?? 1.0));
-    directionalMultiplier = 1 + 0.16 * Math.sin(rad) * peScale + 0.12 * Math.cos(rad);
+    relativeCurrDirDeg = diff;
   }
 
-  const effCurrentForSink = safeCurrent * directionalMultiplier;
-  const currentRatio = effCurrentForSink / (0.8 * sinkSpeedMps);
-  const effSinkSpeedMps = Math.round(Math.max(0.06, sinkSpeedMps / Math.sqrt(1 + currentRatio * currentRatio)) * 100) / 100;
-  const fallTimeSec = Math.max(0.5, Math.round((effectiveSinkDepth / Math.max(0.06, effSinkSpeedMps)) * 10) / 10);
-  const driftDistanceM = Math.round(safeCurrent * fallTimeSec * 10) / 10;
+  const rigParams = resolveRigPhysicsParams(weightGrams, baitConfig);
+
+  // 무조류(이상) 침강 속도 및 실제 조류 하 슬랙 프리폴(α=0.15) RK4 시뮬레이션
+  const simIdeal = simulateSink3D({
+    rig: rigParams,
+    peSize: safePE,
+    depthM: effectiveSinkDepth,
+    currentSurfMps: 0,
+    relativeCurrDirDeg: 90,
+  });
+  const simCurr = simulateSink3D({
+    rig: rigParams,
+    peSize: safePE,
+    depthM: effectiveSinkDepth,
+    currentSurfMps: safeCurrent,
+    relativeCurrDirDeg,
+  });
+
+  const sinkSpeedMps = Math.round(Math.max(0.05, Math.min(4.0, simIdeal.vAvg)) * 100) / 100;
+  const fallTimeSec = Math.max(0.5, Math.round(simCurr.bottomTime * 10) / 10);
+  const effSinkSpeedMps = Math.round(Math.max(0.04, effectiveSinkDepth / fallTimeSec) * 100) / 100;
+  const driftDistanceM = Math.round(simCurr.driftDist * 10) / 10;
 
   const recommendedMinWeightG = Math.max(
     1.5,
-    Math.ceil((safeDepth * 0.4 + effCurrentForSink * 8.0) * 2) / 2
+    Math.ceil((safeDepth * 0.4 + safeCurrent * 8.0) * 2) / 2
   );
-  const canReachBottom = targetLayer === 'SURFACE' ? true : sinkingWeightG >= recommendedMinWeightG * 0.45 && fallTimeSec <= 85;
+  const canReachBottom = (options?.honorFloatLayer && targetLayer === 'SURFACE') ? true : simCurr.reached && fallTimeSec <= 90;
 
   let snagRisk: 'LOW' | 'MEDIUM' | 'HIGH' = 'LOW';
   if (deltaThetaDeg != null && deltaThetaDeg > 120 && safeCurrent >= 0.35) {
@@ -920,7 +823,6 @@ export function solveLeadCastAimPoint(
       castBearingDeg: targetBearingDeg,
       currentDirectionDeg,
       peLineSize: tackleConfig.peLineSize,
-      honorFloatLayer: true,
     }
   );
 
@@ -988,6 +890,7 @@ interface InternalTackleState {
   baitLengthCm: number;
   baitShape: LureShape;
   castingBallSubMode: CastingBallSubMode;
+  castingBallSinkType: CastingBallSinkType;
   castingBallWeightGrams: number;
   castingBallHo: number;
   jigheadWeightGrams: number;
@@ -1007,6 +910,7 @@ const DEFAULT_TACKLE_STATE: InternalTackleState = {
   baitLengthCm: 6.0,
   baitShape: 'GRUB',
   castingBallSubMode: 'REAL_BALL',
+  castingBallSinkType: 'F',
   castingBallWeightGrams: 10.0,
   castingBallHo: 1.0,
   jigheadWeightGrams: 1.0,
@@ -1130,6 +1034,7 @@ function readInitialTackleStateFromStorage(): InternalTackleState {
     const savedBaitLenCm = storage.getItem(KEY_BAIT_LENGTH_CM);
     const savedBaitShape = storage.getItem(KEY_BAIT_SHAPE) as LureShape | null;
     const savedCastingSub = storage.getItem(KEY_CASTING_BALL_SUBMODE) as CastingBallSubMode | null;
+    const savedCastingSinkType = storage.getItem(KEY_CASTING_BALL_SINK_TYPE) as CastingBallSinkType | null;
     const savedBallWeight = storage.getItem(KEY_CASTING_BALL_WEIGHT);
     const savedBallHo = storage.getItem(KEY_CASTING_BALL_HO);
     const savedJH = storage.getItem(KEY_JIGHEAD_WEIGHT);
@@ -1161,6 +1066,9 @@ function readInitialTackleStateFromStorage(): InternalTackleState {
     }
     if (savedCastingSub && ['REAL_BALL', 'VARIANT_FLOAT'].includes(savedCastingSub)) {
       s.castingBallSubMode = savedCastingSub;
+    }
+    if (savedCastingSinkType && ['F', 'SS', 'S'].includes(savedCastingSinkType)) {
+      s.castingBallSinkType = savedCastingSinkType;
     }
     if (savedBaitLen) s.baitLength = parseInt(savedBaitLen, 10) || 2;
     if (savedBaitLenCm) s.baitLengthCm = parseFloat(savedBaitLenCm) || 6.0;
@@ -1220,7 +1128,7 @@ function normalizeTackleState(raw: InternalTackleState): InternalTackleState {
     s.rodLengthM = Math.max(1.6, Math.min(3.0, s.rodLengthM));
     if (s.baitType === 'LIVE') s.baitType = 'LURE';
     if (s.baitType === 'METAL') {
-      s.metalWeightGrams = Math.max(1, Math.min(80, s.metalWeightGrams));
+      s.metalWeightGrams = Math.max(1, Math.min(250, s.metalWeightGrams));
       s.weightGrams = s.metalWeightGrams;
     } else if (s.baitType === 'CASTING_BALL') {
       s.castingBallWeightGrams = Math.max(1, Math.min(40, Math.round(s.castingBallWeightGrams * 100) / 100));
@@ -1277,6 +1185,7 @@ function persistTackleStateToStorage(state: InternalTackleState): void {
     [KEY_BAIT_LENGTH_CM, String(state.baitLengthCm)],
     [KEY_BAIT_SHAPE, state.baitShape],
     [KEY_CASTING_BALL_SUBMODE, state.castingBallSubMode],
+    [KEY_CASTING_BALL_SINK_TYPE, state.castingBallSinkType],
     [KEY_CASTING_BALL_WEIGHT, String(state.castingBallWeightGrams)],
     [KEY_CASTING_BALL_HO, String(state.castingBallHo)],
     [KEY_JIGHEAD_WEIGHT, String(state.jigheadWeightGrams)],
@@ -1317,10 +1226,11 @@ function buildTackleRigConfig(state: InternalTackleState): TackleRigConfig {
     state.castingBallSubMode,
     state.castingBallWeightGrams,
     state.egiWeightGrams,
-    state.sinkerWeightGrams
+    state.sinkerWeightGrams,
+    state.castingBallSinkType
   );
 
-  const { distanceMeters, elasticityEfficiency, lengthFactor, totalWeightGrams } = calculateCalibratedDistance(
+  const { distanceMeters, flightTimeSec, elasticityEfficiency, lengthFactor, totalWeightGrams } = calculateCalibratedDistance(
     state.weightGrams,
     state.peLineSize,
     state.rodPower,
@@ -1343,6 +1253,7 @@ function buildTackleRigConfig(state: InternalTackleState): TackleRigConfig {
     rodLengthM: state.rodLengthM,
     rodLengthFt,
     calibratedDistanceMeters: distanceMeters,
+    flightTimeSec,
     radii: [r1, r2, r3],
     rodElasticityEfficiency: elasticityEfficiency,
     rodLengthFactor: lengthFactor,
@@ -1424,7 +1335,7 @@ export function getTackleShortLabel(config: TackleRigConfig): string {
     if (bc.castingBallSubMode === 'VARIANT_FLOAT') {
       return `구멍찌 ${bc.castingBallHo ?? 1}호`;
     }
-    return `던질찌 ${config.weightGrams}g`;
+    return `던질찌(${bc.castingBallSinkType ?? 'F'}) ${bc.castingBallWeightGrams ?? config.weightGrams}g`;
   }
   const ho = Math.round((config.weightGrams / 3.75) * 10) / 10;
   return ho >= 1 ? `원투 ${ho}호(${config.weightGrams}g)` : `생미끼 ${config.weightGrams}g`;
@@ -1446,6 +1357,7 @@ export interface TackleUpdateParams {
   baitShape?: LureShape;
   baitLengthCm?: number;
   castingBallSubMode?: CastingBallSubMode;
+  castingBallSinkType?: CastingBallSinkType;
   castingBallWeightGrams?: number;
   castingBallHo?: number;
   jigheadWeightGrams?: number;
@@ -1515,6 +1427,7 @@ export function saveTackleConfig(
   if (params.baitLengthCm !== undefined) next.baitLengthCm = params.baitLengthCm;
   if (params.baitShape) next.baitShape = params.baitShape;
   if (params.castingBallSubMode) next.castingBallSubMode = params.castingBallSubMode;
+  if (params.castingBallSinkType) next.castingBallSinkType = params.castingBallSinkType;
   if (params.castingBallWeightGrams !== undefined) next.castingBallWeightGrams = params.castingBallWeightGrams;
   if (params.castingBallHo !== undefined) next.castingBallHo = params.castingBallHo;
   if (params.jigheadWeightGrams !== undefined) next.jigheadWeightGrams = params.jigheadWeightGrams;
@@ -1530,7 +1443,7 @@ export function saveTackleConfig(
 
   if (next.rodPower !== 'SURF' && next.baitType === 'METAL') {
     if (params.weightGrams !== undefined && params.metalWeightGrams === undefined) {
-      next.metalWeightGrams = Math.max(1, Math.min(80, params.weightGrams));
+      next.metalWeightGrams = Math.max(1, Math.min(250, params.weightGrams));
     }
     next.weightGrams = next.metalWeightGrams;
   } else if (next.rodPower !== 'SURF' && next.baitType === 'CASTING_BALL') {

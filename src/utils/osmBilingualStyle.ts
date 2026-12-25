@@ -6,6 +6,16 @@ export const OPENFREEMAP_STYLES = {
   dark: 'https://tiles.openfreemap.org/styles/dark',
 } as const;
 
+export const GSI_SEAMLESSPHOTO_TILES =
+  'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg';
+
+export const GSI_STD_TILES =
+  'https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png';
+
+export const GSI_JAPAN_BOUNDS: [number, number, number, number] = [122.9, 20.4, 154.0, 45.6];
+
+export const GSI_ATTRIBUTION = '© 国土地理院 / 地理院タイル';
+
 export const ESRI_WORLD_IMAGERY_TILES =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 
@@ -29,6 +39,8 @@ export function buildBilingualTextField(secondaryLang: MapSecondaryLang): unknow
   const subName =
     secondaryLang === 'ko'
       ? ['coalesce', ['get', 'name:ko'], ['get', 'name:en'], ['get', 'name:latin'], '']
+      : secondaryLang === 'ja'
+      ? ['coalesce', ['get', 'name:ja'], ['get', 'name:en'], ['get', 'name:latin'], '']
       : ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ''];
 
   return [
@@ -98,10 +110,11 @@ function shouldHideForSatellite(layer: any): boolean {
 export function patchStyleForBilingual(
   styleJson: any,
   secondaryLang: MapSecondaryLang,
-  options?: { transparentBaseForSatellite?: boolean }
+  options?: { transparentBaseForSatellite?: boolean; region?: 'KR' | 'JP' | 'GLOBAL' }
 ): any {
   const cloned = JSON.parse(JSON.stringify(styleJson));
   const transparentBaseForSatellite = Boolean(options?.transparentBaseForSatellite);
+  const useGsiSatellite = options?.region === 'JP';
   const bilingualExpr = buildBilingualTextField(secondaryLang);
 
   const rawLayers: any[] = Array.isArray(cloned.layers) ? cloned.layers : [];
@@ -109,21 +122,40 @@ export function patchStyleForBilingual(
 
   if (transparentBaseForSatellite) {
     cloned.sources = cloned.sources || {};
-    cloned.sources['esri-satellite'] = {
-      type: 'raster',
-      tiles: [ESRI_WORLD_IMAGERY_TILES],
-      tileSize: 256,
-      maxzoom: 17,
-      attribution: 'Tiles &copy; Esri',
-    };
-    nextLayers.push({
-      id: 'esri-satellite-base',
-      type: 'raster',
-      source: 'esri-satellite',
-      paint: {
-        'raster-opacity': 1,
-      },
-    });
+    if (useGsiSatellite) {
+      cloned.sources['gsi-satellite'] = {
+        type: 'raster',
+        tiles: [GSI_SEAMLESSPHOTO_TILES],
+        tileSize: 256,
+        maxzoom: 18,
+        bounds: GSI_JAPAN_BOUNDS,
+        attribution: GSI_ATTRIBUTION,
+      };
+      nextLayers.push({
+        id: 'gsi-satellite-base',
+        type: 'raster',
+        source: 'gsi-satellite',
+        paint: {
+          'raster-opacity': 1,
+        },
+      });
+    } else {
+      cloned.sources['esri-satellite'] = {
+        type: 'raster',
+        tiles: [ESRI_WORLD_IMAGERY_TILES],
+        tileSize: 256,
+        maxzoom: 17,
+        attribution: 'Tiles &copy; Esri',
+      };
+      nextLayers.push({
+        id: 'esri-satellite-base',
+        type: 'raster',
+        source: 'esri-satellite',
+        paint: {
+          'raster-opacity': 1,
+        },
+      });
+    }
   }
 
   for (const layer of rawLayers) {
@@ -162,14 +194,29 @@ export function patchStyleForBilingual(
  * 네트워크 장애 또는 Brave Shields/광고차단기(ERR_BLOCKED_BY_CLIENT)로
  * OpenFreeMap 벡터 소스가 차단될 때 안전한 래스터 폴백 스타일 생성
  */
-export function buildOsmRasterFallbackStyle(mapMode: MapMode): any {
+export function buildOsmRasterFallbackStyle(
+  mapMode: MapMode,
+  region?: 'KR' | 'JP' | 'GLOBAL'
+): any {
   const isHybrid = mapMode === 'HYBRID';
   const isDark = mapMode === 'DARK';
+  const isJp = region === 'JP';
+
   const tileUrl = isHybrid
-    ? ESRI_WORLD_IMAGERY_TILES
+    ? isJp
+      ? GSI_SEAMLESSPHOTO_TILES
+      : ESRI_WORLD_IMAGERY_TILES
     : isDark
     ? CARTO_DARK_TILES
+    : isJp
+    ? GSI_STD_TILES
     : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+  const attribution = isJp
+    ? GSI_ATTRIBUTION
+    : isHybrid
+    ? 'Tiles &copy; Esri'
+    : '&copy; OpenStreetMap contributors';
 
   return {
     version: 8,
@@ -178,7 +225,9 @@ export function buildOsmRasterFallbackStyle(mapMode: MapMode): any {
         type: 'raster',
         tiles: [tileUrl],
         tileSize: 256,
-        maxzoom: isHybrid ? 17 : 19,
+        maxzoom: isHybrid ? (isJp ? 18 : 17) : isJp ? 18 : 19,
+        ...(isJp ? { bounds: GSI_JAPAN_BOUNDS } : {}),
+        attribution,
       },
     },
     layers: [
@@ -223,7 +272,8 @@ async function fetchBaseStyleJson(styleKey: 'liberty' | 'dark'): Promise<any> {
 
 export async function fetchAndBuildOsmStyle(
   mapMode: MapMode,
-  secondaryLang: MapSecondaryLang
+  secondaryLang: MapSecondaryLang,
+  region?: 'KR' | 'JP' | 'GLOBAL'
 ): Promise<any> {
   const styleKey: 'liberty' | 'dark' = mapMode === 'DARK' ? 'dark' : 'liberty';
   try {
@@ -236,14 +286,15 @@ export async function fetchAndBuildOsmStyle(
           '[OsmBaseMap] Vector TileJSON blocked/unreachable, using raster fallback:',
           tileJsonUrl
         );
-        return buildOsmRasterFallbackStyle(mapMode);
+        return buildOsmRasterFallbackStyle(mapMode, region);
       }
     }
     return patchStyleForBilingual(baseJson, secondaryLang, {
       transparentBaseForSatellite: mapMode === 'HYBRID',
+      region,
     });
   } catch (err) {
     console.warn('OpenFreeMap style load failed, falling back to raster tiles:', err);
-    return buildOsmRasterFallbackStyle(mapMode);
+    return buildOsmRasterFallbackStyle(mapMode, region);
   }
 }

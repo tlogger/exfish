@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { loadAppConfig, saveAppConfig, resetAppConfigCache } from '../core/config/appConfigStore';
 import { isAllowedKoreaTile } from '../../api/haeroad-tile';
 import { computeVisibleEpsg3857Tiles, computeTileAffineMatrix } from '../components/HaeRoadEncOverlay';
 import { isStrictPaedrosAdmin } from '../services/oauthService';
@@ -68,9 +69,21 @@ describe('fetchCloudShopsDelta graceful missing-table fallback', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    resetAppConfigCache();
+    vi.unstubAllGlobals();
   });
 
   it('returns empty full-sync result when fishing_shops table does not exist (42P01)', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+      clear: () => store.clear(),
+    });
+    resetAppConfigCache();
+    saveAppConfig({ ...loadAppConfig(), storageMode: 'cloud_sync' });
+
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 404,

@@ -92,13 +92,15 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           </div>
         </div>
 
-        {/* 5. 하단: 슬로건 "떠난 물고기를 기리며..." ([요구사항 1] 백그라운드 제거) */}
+        {/* 5. 하단: 3줄 슬로건 */}
         <div
           className="absolute bottom-0 inset-x-0 z-10 flex flex-col items-center pb-10 sm:pb-16 px-6 text-center animate-fade-in"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 2.5rem)' }}
         >
-          <p className="text-sm sm:text-base font-bold tracking-wider text-cyan-200 drop-shadow-[0_2px_12px_rgba(0,0,0,0.98)] font-sans">
-            떠난 물고기를 기리며...
+          <p className="text-sm sm:text-base font-bold tracking-wider text-cyan-200 drop-shadow-[0_2px_12px_rgba(0,0,0,0.98)] font-sans leading-relaxed">
+            <span className="block">Ex-gf, ex-wife, and ex-fish...</span>
+            <span className="block">Leaving karma behind,</span>
+            <span className="block">waiting for a fresh bite.</span>
           </p>
         </div>
       </div>

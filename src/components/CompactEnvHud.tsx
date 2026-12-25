@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Wind, Waves, Compass, ShieldAlert, ArrowRightLeft } from 'lucide-react';
+import { Wind, Waves, Compass } from 'lucide-react';
 import type { FishingSpot, MarineData, WeatherData } from '../types';
 import {
   classifyRelativeWind,
@@ -143,28 +143,26 @@ export const SpotCompareAndWindCard: React.FC<SpotCompareAndWindCardProps> = ({
   const needsWindPivot = windClass === 'HEADWIND' || windSpeed >= 6.0;
 
   return (
-    <div className="rounded-[16px] border border-slate-700/60 bg-[#1E293B] p-[10px] space-y-2">
+    <div className="space-y-2">
       <div className="grid grid-cols-2 gap-1.5">
         <button
           type="button"
           onClick={() => onOpenCompare?.([spot.id])}
           disabled={!onOpenCompare}
-          className="py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-40 text-xs text-emerald-300 border border-emerald-500/40 flex items-center justify-center gap-1.5 font-bold transition cursor-pointer"
+          className="py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-40 text-xs text-emerald-300 border border-emerald-500/40 flex items-center justify-center font-bold transition cursor-pointer"
         >
-          <ArrowRightLeft className="w-3.5 h-3.5" />
           <span>포인트 비교</span>
         </button>
 
         <button
           type="button"
           onClick={() => setShowPivotList((v) => !v)}
-          className={`py-2 px-3 rounded-xl text-xs border flex items-center justify-center gap-1.5 font-bold transition cursor-pointer ${
+          className={`py-2 px-3 rounded-xl text-xs border flex items-center justify-center font-bold transition cursor-pointer ${
             needsWindPivot || showPivotList
               ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/40'
-              : 'bg-[#0F172A] hover:bg-slate-800 text-slate-200 border-slate-700/60'
+              : 'bg-[#1E293B] hover:bg-slate-800 text-slate-200 border-slate-700/60'
           }`}
         >
-          <ShieldAlert className="w-3.5 h-3.5" />
           <span>바람 피하기</span>
         </button>
       </div>

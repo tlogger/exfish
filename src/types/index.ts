@@ -1,9 +1,30 @@
 export type SpotType = 'ROCK' | 'SEAWALL' | 'BREAKWATER' | 'BEACH' | 'PIER';
 export type FishingMethod = 'SURF' | 'LURE' | 'FLOAT';
-export type WindUnit = 'ms' | 'knot' | 'kmh';
+export type WindUnit = 'ms' | 'knot' | 'kmh' | 'mph';
 export type CurrentUnit = 'knot' | 'ms' | 'cms';
 export type MapProvider = 'vworld' | 'kakao' | 'google' | 'osm';
-export type MapSecondaryLang = 'ko' | 'en';
+export type MapSecondaryLang = 'ko' | 'en' | 'ja';
+export type ConditionGrade = 'GO' | 'CAUTION' | 'NO_GO';
+
+export interface ReasonCode {
+  code: string;
+  params?: Record<string, string | number>;
+}
+
+export interface DepthCalibrationSample {
+  depthM: number;
+  refTideM: number;
+  measuredAt: string;
+}
+
+export interface DepthCalibrationRecord {
+  depthM: number;
+  refTideM: number;
+  samples: DepthCalibrationSample[];
+  sampleCount: number;
+  sigmaM: number;
+  updatedAt: string;
+}
 
 export interface SweetSpot {
   id: string;
@@ -38,6 +59,11 @@ export interface FishingSpot {
   casting_directions?: string[]; // 캐스팅 공략 방향 (레거시 하위 호환)
   use_sweet_spot?: boolean; // 스위트 스팟 활성화 여부
   sweet_spots?: SweetSpot[]; // 스위트 스팟 목록 (최대 3개)
+  is_reference?: boolean; // 공공 랜드마크 시드 포인트 여부
+  country_code?: string; // ISO-2 국가 코드 (KR, JP 등)
+  ecoregion_id?: string; // 생태 권역 ID (JP_NORTH 등)
+  depth_calibration?: DepthCalibrationRecord; // 현장 RK4 역산 수심 보정 기록
+  official_source_url?: string; // 공공 랜드마크 공식 출처 URL
   is_deleted?: boolean;
   updated_at?: string;
   created_at: string;
@@ -61,7 +87,7 @@ export interface CatchLog {
   lure_bait?: string;
   session_id?: string | null; // 동일 출조 세션 다채비 그룹핑 UUID
   tackle_snapshot?: Record<string, any> | null; // 당시 채비 스냅샷 JSONB
-  is_public?: boolean; // 공개 여부 (기본 true)
+  is_public?: boolean; // 공개 여부 (기본 false — 비공개 우선)
   is_deleted?: boolean;
   // 당시 환경 자동 스냅샷 (Environment Snapshot)
   catch_mul: string; // 당시 물때 (예: 8물)
@@ -138,9 +164,11 @@ export interface WeatherData {
   observedStationName?: string; // 관측소 명칭 (예: '영흥도')
   observedDistanceKm?: number; // 관측소 거리 (km)
   observedTime?: string; // 관측 시각 (예: '14:20')
+  utcOffsetSeconds?: number; // 지점 현지 UTC 오프셋(초) — timezone=auto 응답 기반
   hourly: {
     time: string[];
     temp: number[];
+    apparentTemp?: number[];
     windSpeed: number[];
     windDirection: number[];
     windGust?: number[];
@@ -160,6 +188,7 @@ export interface MarineData {
   isObservedTemp?: boolean; // 국립해양조사원 실측 수온 여부
   observedTempStationName?: string; // 수온 관측소 명칭
   isRomsCurrent?: boolean; // ROMS 수치예측모델 조류 여부
+  utcOffsetSeconds?: number; // 지점 현지 UTC 오프셋(초) — timezone=auto 응답 기반
   hourly?: {
     time: string[];
     seaSurfaceTemp: number[];
@@ -283,6 +312,13 @@ export interface SpeciesBiteScore {
   tempMatch: string; // 수온 적합도
   effectiveTemp?: number; // 저층 보정 또는 유효 수온
   isBottomCorrected?: boolean; // 저층 수온 보정 여부
+  subFactors?: {
+    tempPct: number;
+    tideCurrentPct: number;
+    timePct: number;
+    isStrictlyInactive: boolean;
+    isTempStress: boolean;
+  };
 }
 
 export interface BiteScoreBreakdown {
@@ -297,4 +333,5 @@ export interface BiteScoreBreakdown {
   speciesScores?: SpeciesBiteScore[]; // 관심 대상어별 세부 점수
   targetSummaryLabel?: string; // 예: "내 관심어종 [우럭, 풀치] 맞춤"
   waveSweepWarning?: string | null; // 파고 채비 쓸림 진단
+  topSpeciesSubFactors?: SpeciesBiteScore['subFactors'];
 }

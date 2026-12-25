@@ -17,6 +17,8 @@ import type { CurrentUnit, MapProvider, MapSecondaryLang, WindUnit } from '../ty
 import { hasGoogleMapsApiKey } from '../utils/googleMapsLoader';
 import { startSocialAuth, isUserAdmin, type AuthProvider } from '../services/oauthService';
 import { APP_VERSION } from '../version';
+import type { UiLocale } from '../core/config/countryManifest';
+import { t } from '../i18n';
 
 export interface AuthUser {
   id: string; // 닉네임 또는 계정 ID
@@ -55,6 +57,8 @@ interface LoginModalProps {
   onChangeMapProvider: (provider: MapProvider) => void;
   mapSecondaryLang: MapSecondaryLang;
   onChangeMapSecondaryLang: (lang: MapSecondaryLang) => void;
+  uiLocale?: UiLocale;
+  onOpenConfig?: () => void;
 }
 
 const STORAGE_KEY_AUTH_USER = 'exfish_auth_user_v2';
@@ -221,6 +225,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   onChangeMapProvider,
   mapSecondaryLang,
   onChangeMapSecondaryLang,
+  uiLocale = 'ko',
+  onOpenConfig,
 }) => {
   const [nickname, setNickname] = React.useState(() => currentUser?.customNickname || currentUser?.name || getRememberedCredentials().nickname);
   const [error, setError] = React.useState('');
@@ -325,24 +331,42 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
       <div className="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl text-slate-100 flex flex-col max-h-[92vh] overflow-hidden my-4">
         {/* 모달 헤더 */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 bg-slate-950/70 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
-              <UserIcon size={18} />
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-slate-950/70 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="p-1.5 rounded-xl bg-cyan-500/20 text-cyan-400 shrink-0">
+              <UserIcon size={16} />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-white">
-                {currentUser ? '환경 설정' : '소셜 로그인'}
-              </h2>
-            </div>
+            <h2 className="text-base font-bold text-white truncate">
+              {currentUser ? '환경 설정' : '소셜 로그인'}
+            </h2>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg transition"
-            aria-label="닫기"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {currentUser && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleSaveSettings}
+                  className="px-3 py-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold rounded-lg transition shadow"
+                >
+                  저장
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogoutClick}
+                  className="px-2.5 py-1.5 bg-rose-950/80 hover:bg-rose-900 border border-rose-800 text-rose-200 text-xs font-bold rounded-lg transition"
+                >
+                  로그아웃
+                </button>
+              </>
+            )}
+            <button
+              onClick={onClose}
+              className="p-1.5 text-slate-400 hover:text-white rounded-lg transition"
+              aria-label="닫기"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         {/* 본문 (스크롤) */}
@@ -411,7 +435,22 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 />
               </div>
 
-              {/* 바람 및 조류 표시 단위 설정 */}
+              {/* 글로벌 환경 설정으로 통합된 단위/지도/국가 설정 진입 카드 */}
+              {onOpenConfig ? (
+                <div className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2">
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    {t('config.openFromAccount', undefined, uiLocale)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onOpenConfig}
+                    className="w-full py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-bold transition"
+                  >
+                    {t('config.openButton', undefined, uiLocale)}
+                  </button>
+                </div>
+              ) : (
+              /* 바람 및 조류 표시 단위 설정 */
               <div className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-xl space-y-3">
                 <div className="font-bold text-cyan-300 flex items-center gap-1.5 text-xs">
                   <Compass size={14} className="text-cyan-400" />
@@ -548,6 +587,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   )}
                 </div>
               </div>
+              )}
 
               {/* 관심 대상어종 선택 섹션 */}
               <div className="p-3.5 bg-slate-950/80 border border-cyan-500/30 rounded-xl space-y-2.5">
@@ -598,26 +638,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     );
                   })}
                 </div>
-              </div>
-
-              {/* 하단 버튼 그룹 */}
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleSaveSettings}
-                  className="flex-1 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold rounded-xl transition shadow flex items-center justify-center gap-1.5"
-                >
-                  <Sparkles size={14} />
-                  <span>저장</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLogoutClick}
-                  className="py-2.5 px-4 bg-rose-950/80 hover:bg-rose-900 border border-rose-800 text-rose-200 font-bold rounded-xl transition flex items-center gap-1.5"
-                >
-                  <LogOut size={14} />
-                  <span>로그아웃</span>
-                </button>
               </div>
             </div>
           ) : (

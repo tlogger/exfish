@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface BiteScoreHelpModalProps {
@@ -6,140 +7,145 @@ interface BiteScoreHelpModalProps {
   onClose: () => void;
 }
 
+/**
+ * 낚시지수 기준 안내 모달
+ * [중요 유지보수 규칙]
+ * src/utils/biteScore.ts 또는 src/utils/fishingCondition.ts 의 가중치·점수 산출·감점·캡 로직이 변경되면
+ * 반드시 이 문서(BiteScoreHelpModal.tsx)도 함께 업데이트해야 합니다.
+ */
 export const BiteScoreHelpModal: React.FC<BiteScoreHelpModalProps> = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-[#0F172A] border border-slate-700/60 rounded-[16px] w-full max-w-xl text-slate-100 shadow-2xl p-[12px] sm:p-4 my-6 max-h-[92vh] overflow-y-auto space-y-[8px]">
-        {/* 모달 헤더 */}
-        <div className="flex justify-between items-center pb-2.5 border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-300 font-black text-sm">
-              Ex
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-white">
-                입질 종합 지수
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                100점 만점 · 어종별 생태 채점 및 포인트 종합 산출 방식
-              </p>
-            </div>
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
+      <article className="bg-[#0F172A] border border-slate-700/60 rounded-[16px] w-full max-w-3xl text-slate-200 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        {/* 헤더 */}
+        <header className="flex justify-between items-center gap-3 px-4 sm:px-6 py-3.5 border-b border-slate-800 shrink-0 bg-[#0F172A]">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold text-white truncate">낚시 지수 기준</h2>
+            <p className="text-xs sm:text-[13px] text-slate-400 mt-0.5 truncate">
+              어종별 입질 점수 → 종합 입질 점수 → 환경 점수 → 최종 낚시 여건 점수 (Bottom-Up 산출 체계)
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-[#1E293B] hover:bg-slate-700 text-slate-300 border border-slate-700/60 flex items-center justify-center transition"
+            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/60 text-xs font-semibold transition cursor-pointer shrink-0 flex items-center gap-1"
+            aria-label="닫기"
           >
-            <X size={16} />
+            <X size={14} />
+            <span>닫기</span>
           </button>
-        </div>
+        </header>
 
-        {/* 1단계: 각 어종별 입질 지수 산출 (100점 만점) */}
-        <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2 text-xs">
-          <div className="font-bold text-emerald-300">
-            1단계 · 각 어종별 입질 지수 (100점 만점)
-          </div>
-          <p className="leading-relaxed text-slate-300">
-            포인트의 각 어종마다 4대 해양·생태 요소를 실시간 채점하고 사리/정조 탁도 보정(-6~+3점)을 반영해 어종별 0~100점을 산출합니다.
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            <div className="p-2.5 bg-[#0F172A] border border-slate-700/50 rounded-xl space-y-1">
-              <div className="flex items-center justify-between font-bold text-slate-100">
-                <span>어종별 활성 수온</span>
-                <span className="font-mono text-emerald-300">최대 30점</span>
-              </div>
-              <p className="text-[11px] text-slate-300 leading-snug">
-                어종 고유의 최적 활성 수온(저서 어종은 수심·계절별 저층 수온 보정 포함) 일치도를 정밀 채점합니다.
-              </p>
-            </div>
-
-            <div className="p-2.5 bg-[#0F172A] border border-slate-700/50 rounded-xl space-y-1">
-              <div className="flex items-center justify-between font-bold text-slate-100">
-                <span>시간대 · 해창 골든타임</span>
-                <span className="font-mono text-emerald-300">최대 25점</span>
-              </div>
-              <p className="text-[11px] text-slate-300 leading-snug">
-                일출/일몰 해창 피딩과 어종별 주행성·야행성(수심 15m 미만 비활성 시간대 제한 포함)을 반영합니다.
-              </p>
-            </div>
-
-            <div className="p-2.5 bg-[#0F172A] border border-slate-700/50 rounded-xl space-y-1">
-              <div className="flex items-center justify-between font-bold text-slate-100">
-                <span>조류 유속 · 물때 위상</span>
-                <span className="font-mono text-emerald-300">최대 25점</span>
-              </div>
-              <p className="text-[11px] text-slate-300 leading-snug">
-                어종이 선호하는 유속(강조류/중류/완류)과 들물·날물·물돌이 위상 일치도를 채점합니다.
-              </p>
-            </div>
-
-            <div className="p-2.5 bg-[#0F172A] border border-slate-700/50 rounded-xl space-y-1">
-              <div className="flex items-center justify-between font-bold text-slate-100">
-                <span>지형 · 제철 적합도</span>
-                <span className="font-mono text-emerald-300">최대 20점</span>
-              </div>
-              <p className="text-[11px] text-slate-300 leading-snug">
-                포인트 지형(갯바위·방파제·해변·선착장)과 어종 서식 바닥·제철 시즌 일치도를 반영합니다.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* 2단계: 입질 종합 지수 산출 (출현·대상 어종 통합 + 물리 환경 감점) */}
-        <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2 text-xs">
-          <div className="font-bold text-emerald-300">
-            2단계 · 입질 종합 지수 산출 (출현·대상 어종 통합)
-          </div>
-          <div className="space-y-1.5 text-[11px] text-slate-300 leading-relaxed">
-            <p>
-              • <strong className="text-slate-100">대상 어종 합산</strong>: 포인트 출현·대상 어종(관심어종 설정 시 교집합 우선)의 개별 점수를 종합합니다. 1~2종은 전체 평균을 사용하며, 3종 이상일 때는 야간/주간 휴면 어종(30점 미만)이 호황 어종 점수를 왜곡하지 않도록 <strong className="text-emerald-300">활성 어종 상위 최대 3종의 평균</strong>으로 기본 점수를 산출합니다.
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 divide-y divide-slate-800/90 text-[15.5px] sm:text-[16px] leading-[1.75] tracking-[-0.01em]">
+          {/* 1단계: 어종별 입질 점수 */}
+          <section className="pb-5 space-y-2">
+            <h3 className="text-[15.5px] font-bold text-emerald-300">
+              1단계 · 어종별 입질 점수 (0~100점, 물고기 생태 관점)
+            </h3>
+            <p className="text-slate-300">
+              가장 먼저 포인트에 서식하는 <strong className="text-slate-100">개별 어종마다</strong> 지금 바다 환경이 먹이 활동에 얼마나 알맞은지 100점 만점으로 채점합니다.
             </p>
-            <p>
-              • <strong className="text-slate-100">물리 출조 환경 감점</strong>: 기본 점수에서 실제 낚시 운용을 방해하는 <strong className="text-amber-300">파고 채비 쓸림(-2~-14점), 맞바람/강풍(-3~-14점), 급류 과속(-3~-12점)</strong>을 차감해 최종 종합 지수를 확정합니다.
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-300 marker:text-emerald-400">
+              <li>
+                <strong className="text-slate-100">어종별 활성 수온 (최대 30점 · 비중 30% + 대사량 게이트)</strong>: 어류는 변온동물이라 수온이 대사량과 먹이 욕구를 가장 직접적으로 결정합니다. 저서 어종은 수심·계절별 저층 수온 보정을 적용하며, 최적 수온 구간을 벗어나면 선형 감점과 함께 비수온 항목(시간대·조류·지형·제철)에도 활성 비율을 곱해 수온 부적합 시 고득점이 나오지 않도록 제한합니다. 생존 한계 초과 시 총점을 25점 이하로 제한합니다.
+              </li>
+              <li>
+                <strong className="text-slate-100">시간대 · 해창 골든타임 (최대 25점 · 비중 25%)</strong>: 일출·일몰 해창 피딩과 어종별 주행성·야행성(수심 15m 미만 비활성 시간대 제한 포함)을 반영합니다. 포식 성패는 조도 변화에 크게 좌우되므로 수온 다음으로 높은 가중치를 둡니다.
+              </li>
+              <li>
+                <strong className="text-slate-100">조류 유속 · 물때 위상 (최대 25점 · 비중 25%)</strong>: 어종이 선호하는 유속(강조류/중류/완류)과 들물·날물·물돌이 위상 일치도를 채점합니다. 먹이 유입과 은신처 매복 효율을 결정하는 핵심 변수입니다.
+              </li>
+              <li>
+                <strong className="text-slate-100">지형 · 제철 적합도 (최대 20점 · 비중 20%)</strong>: 포인트 지형(갯바위·방파제·해변·선착장)과 어종의 서식 바닥·제철 시즌 일치도를 반영합니다.
+              </li>
+              <li>
+                <strong className="text-slate-100">사리/정조 탁도 보정 (-6 ~ +3점)</strong>: 서·남해 사리 강류로 인한 저층 탁류 또는 정조 정체 효과를 미세 보정합니다.
+              </li>
+            </ul>
+          </section>
+
+          {/* 2단계: 종합 입질 점수 */}
+          <section className="py-5 space-y-2">
+            <h3 className="text-[15.5px] font-bold text-emerald-300">
+              2단계 · 종합 입질 점수 (0~100점, 포인트 전체 어종 요약)
+            </h3>
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-300 marker:text-emerald-400">
+              <li>
+                <strong className="text-slate-100">1~2종 포인트</strong>: 대상 어종 전체의 평균으로 산출합니다.
+              </li>
+              <li>
+                <strong className="text-slate-100">3종 이상 포인트</strong>: 낮에 자는 야행성 어종이나 비시즌 어종(30점 미만)이 지금 잘 나오는 활성 어종 점수를 끌어내리지 않도록, <strong className="text-emerald-300">활성 어종(30점 이상) 중 상위 최대 3종의 평균</strong>을 사용합니다.
+              </li>
+            </ul>
+          </section>
+
+          {/* 3단계: 환경 점수 */}
+          <section className="py-5 space-y-2">
+            <h3 className="text-[15.5px] font-bold text-sky-300">
+              3단계 · 낚시 환경 점수 (0~100점, 낚시꾼의 물리·쾌적 관점)
+            </h3>
+            <p className="text-slate-300">
+              물고기가 아무리 잘 물어도 낚시꾼이 캐스팅을 못 하거나 위험하면 출조가 어렵습니다. 환경 점수는 오직 <strong className="text-slate-100">현장에서 낚시가 물리적으로 가능하고 쾌적한가</strong>만 평가합니다.
             </p>
-            <div className="p-2 rounded-xl bg-[#0F172A] border border-slate-700/50 text-slate-200 font-mono text-[11px]">
-              예) 우럭 90점 · 광어 80점 → 기본 평균 <strong className="text-emerald-300">85점</strong> (바람·파고 양호 시 최종 <strong className="text-emerald-300">85점</strong>, 맞바람 6m/s 시 -8점 → <strong className="text-amber-300">77점</strong>)
-            </div>
-          </div>
-        </div>
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-300 marker:text-sky-400">
+              <li>
+                <strong className="text-slate-100">바람 · 캐스팅 (가중치 45%)</strong>: 맞바람·옆바람이 4m/s를 넘으면 비거리와 라인 컨트롤이 급격히 무너지고, 6m/s 이상이면 사실상 캐스팅이 불가능해 가장 높은 가중치(45%)를 부여했습니다.
+              </li>
+              <li>
+                <strong className="text-slate-100">파고 · 너울 (가중치 35%)</strong>: 파고와 파주기(너울 에너지)는 갯바위·방파제 안전과 채비 안정을 좌우하므로 35%를 차지합니다.
+              </li>
+              <li>
+                <strong className="text-slate-100">조류 안정 (가중치 20%)</strong>: 유속이 0.35 m/s 이하이면 채비 안착이 수월해 100점, 그 이상 빨라지면 채비 흘림 부담으로 감점됩니다.
+              </li>
+              <li>
+                <strong className="text-slate-100">기상 쾌적도 감점 (강수 · 체감기온)</strong>: 비/눈/소나기(최대 -45점)와 극한 저온(&lt;10°C)·폭염(&gt;26°C) 체감기온(최대 -45점)을 반영해 <span className="font-mono text-sky-300">weatherScore</span>를 만들고, <span className="font-mono text-sky-300">round((100 - weatherScore) × 0.45)</span>만큼 환경 점수에서 추가 감점합니다.
+              </li>
+              <li>
+                <strong className="text-amber-300">단일 위험 하한 오버라이드 (최대 35점 제한)</strong>: 뇌우(WMO 95+), 위험 너울, 파고 1.5m+, 풍속 10m/s+, 돌풍 14m/s+, 맞바람 6m/s+ 등 한 가지라도 위험 기준을 넘으면 다른 항목이 좋아도 환경 점수를 35점 이하로 제한합니다.
+              </li>
+            </ul>
+          </section>
 
-        {/* 종합 점수 구간별 판정 가이드 */}
-        <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2 text-xs">
-          <span className="font-bold text-slate-100">
-            점수 구간별 출조 가이드
-          </span>
-          <div className="space-y-1.5 text-[11px]">
-            <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#0F172A] border border-emerald-500/40 text-emerald-300">
-              <span className="font-bold shrink-0">85점 이상 · 특급 찬스</span>
-              <span className="text-slate-300 text-right">수온·물때·바람·피딩 최적 구간</span>
-            </div>
-            <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#0F172A] border border-emerald-500/25 text-emerald-300">
-              <span className="font-bold shrink-0">70 ~ 84점 · 호조황 기대</span>
-              <span className="text-slate-300 text-right">들물/날물 본류대 집중 공략 추천</span>
-            </div>
-            <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#0F172A] border border-slate-700/60 text-slate-200">
-              <span className="font-bold shrink-0">50 ~ 69점 · 무난한 여건</span>
-              <span className="text-slate-400 text-right">중들물·해창 타이밍 중심 공략</span>
-            </div>
-            <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#0F172A] border border-amber-500/40 text-amber-300">
-              <span className="font-bold shrink-0">50점 미만 · 주의/비활성</span>
-              <span className="text-slate-300 text-right">강풍·너울·비활성 시간대 주의</span>
-            </div>
-          </div>
-        </div>
+          {/* 4단계: 최종 낚시 여건 점수 */}
+          <section className="py-5 space-y-2">
+            <h3 className="text-[15.5px] font-bold text-white">
+              4단계 · 최종 낚시 여건 점수 (0~100점)
+            </h3>
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-300 marker:text-slate-400">
+              <li>
+                <strong className="text-slate-100">50:50 결합</strong>: <span className="font-mono text-emerald-300">여건 점수 = 0.5 × 환경 점수 + 0.5 × 종합 입질 점수</span> (출조 추천 75+ · 무난 55+ · 주의 35+ · 비추천 35 미만).
+              </li>
+              <li>
+                <strong className="text-amber-300">환경 제한(Smoothstep 상한 캡)</strong>: 환경 점수가 50점 미만인 악천후 구간에서는 입질 지수가 100점이라도 낚시 자체가 어렵기 때문에 여건 점수가 일정 상한을 넘지 못하도록 부드럽게 캡을 씌웁니다(환경 ≤35점일 때 최대 환경+10점).
+              </li>
+            </ul>
+          </section>
 
-        {/* 닫기 버튼 */}
-        <div className="flex justify-end pt-1">
-          <button
-            onClick={onClose}
-            className="w-full sm:w-auto px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition"
-          >
-            확인 및 닫기
-          </button>
+          {/* 핵심 해설: 왜 일부 항목이 이중 계산되는가? */}
+          <section className="pt-5 pb-1 space-y-2">
+            <h3 className="text-[15.5px] font-bold text-amber-300">
+              왜 바람·조류·기상 요소가 이중으로 계산되나요?
+            </h3>
+            <p className="text-slate-300">
+              같은 자연 현상이라도 <strong className="text-sky-300">낚시꾼의 입장(물리·안전)</strong>과 <strong className="text-emerald-300">물고기의 입장(생태·먹이)</strong>에 미치는 영향이 정반대일 수 있기 때문입니다.
+            </p>
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-300 marker:text-amber-400">
+              <li>
+                <strong className="text-slate-100">조류(물살)의 이중성</strong>: 사리 급류(1.0 m/s 이상)는 방어·농어 등 회유어에게는 <strong className="text-emerald-300">먹이가 쏟아지는 호재(입질 점수↑)</strong>지만, 낚시꾼에게는 <strong className="text-sky-300">채비가 떠밀리는 난관(환경 점수↓)</strong>입니다. 두 점수를 분리해야 "고기는 잘 나오는데 채비를 무겁게 써야 하는 날"을 정확히 구분할 수 있습니다.
+              </li>
+              <li>
+                <strong className="text-slate-100">바람의 이중성</strong>: 적당한 바람은 수면 산소와 먹이 분산을 돕지만, 맞바람이 강하면 낚시꾼이 캐스팅을 할 수 없습니다. 따라서 물리적 캐스팅 방향(등·옆·맞바람)은 환경 점수에서 독립 평가합니다.
+              </li>
+              <li>
+                <strong className="text-slate-100">기온·수온의 분리</strong>: 물고기는 바닷물 <strong className="text-emerald-300">수온</strong>에 반응하고, 낚시꾼은 공기 중 <strong className="text-sky-300">체감기온과 강수</strong>에 영향을 받습니다.
+              </li>
+            </ul>
+          </section>
         </div>
-      </div>
-    </div>
+      </article>
+    </div>,
+    document.body
   );
 };

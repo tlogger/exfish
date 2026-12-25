@@ -1,14 +1,13 @@
 import React from 'react';
-import { CompactEnvHud, SpotCompareAndWindCard } from './CompactEnvHud';
 import {
   Bell,
   ChevronDown,
   Clock,
   Compass,
-  Download,
   Edit,
   ExternalLink,
   Fish,
+  Home,
   Info,
   MessageSquare,
   Pause,
@@ -42,15 +41,39 @@ import type {
 import { calculateBiteScore, calculateSingleSpeciesScore } from '../utils/biteScore';
 import { classifyRelativeWind, getRelativeWindLabel, resolveCastCenterDeg } from '../utils/spotComparison';
 import { calculateTideDay } from '../utils/tideEngine';
-import { ChecklistModal } from './ChecklistModal';
-import { BiteScoreHelpModal } from './BiteScoreHelpModal';
+const ChecklistModal = React.lazy(() =>
+  import('./ChecklistModal').then((m) => ({ default: m.ChecklistModal }))
+);
+const BiteScoreHelpModal = React.lazy(() =>
+  import('./BiteScoreHelpModal').then((m) => ({ default: m.BiteScoreHelpModal }))
+);
+const TideGuideModal = React.lazy(() =>
+  import('./TideGuideModal').then((m) => ({ default: m.TideGuideModal }))
+);
+const BeginnerGuideModal = React.lazy(() =>
+  import('./BeginnerGuideModal').then((m) => ({ default: m.BeginnerGuideModal }))
+);
+const FishingPhysicsModal = React.lazy(() =>
+  import('./FishingPhysicsModal').then((m) => ({ default: m.FishingPhysicsModal }))
+);
+const RockfishBaitModal = React.lazy(() =>
+  import('./RockfishBaitModal').then((m) => ({ default: m.RockfishBaitModal }))
+);
 import type { AuthUser } from './LoginModal';
 import { isUserAdmin } from '../services/oauthService';
 import { deleteCloudMemo, fetchCloudMemos, saveCloudMemo } from '../utils/cloudDb';
 import { SPECIES_ENCYCLOPEDIA } from '../utils/speciesDatabase';
+import { JP_SPECIES_DATABASE } from '../data/jpSpeciesDatabase';
+import { resolveJpEcoregion } from '../core/ecology/speciesRegistry';
+import type { DepthCalibrationRecord } from '../types';
+import type { UiLocale, UiMode } from '../core/config/countryManifest';
+import { t } from '../i18n';
+import { DepthCalibratorModal } from './DepthCalibratorModal';
+import { resolveRigPhysicsParams } from '../utils/physicsEngine';
 import { SpeciesQuickModal } from './SpeciesQuickModal';
 import { getSpeciesRigInfo } from '../utils/speciesRigs';
 import {
+  calculateSwellRisk,
   formatCurrentVelocity,
   formatWindSpeed,
   getWeatherText,
@@ -58,6 +81,8 @@ import {
   getWindDirectionKor,
   getCurrentDirectionKor,
 } from '../utils/weatherApi';
+import { build12HourConditionForecast } from '../utils/fishingCondition';
+import { SpotDashboardTab } from './SpotDashboardTab';
 import { generatePostMortemReport } from '../utils/postMortemEngine';
 import { playEvacuationBeep } from '../utils/tideAlertSound';
 import { sendEmergencyEvacuationNotification, requestNotificationPermission } from '../utils/nativeBridge';
@@ -65,6 +90,7 @@ import { findNearestKhoaStation, isOverseasCoordinate } from '../utils/tideServi
 import { resolveUnifiedWaterDepth } from '../utils/depthSinkEngine';
 import { useLandingKhoaDepth } from '../utils/castingLanding';
 import {
+  calculateAerodynamicCastingDrift,
   calculateSinkingPhysics,
   getSavedTackleConfig,
   getTackleShortLabel,
@@ -98,6 +124,9 @@ interface SpotDetailPanelProps {
   allSpots?: FishingSpot[];
   onSelectSpot?: (spot: FishingSpot) => void;
   onOpenCompare?: (spotIds: string[]) => void;
+  uiMode?: UiMode;
+  uiLocale?: UiLocale;
+  onUpdateSpotCalibration?: (spotId: string, calib: DepthCalibrationRecord | undefined) => void;
 }
 
 export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
@@ -124,11 +153,22 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
   allSpots = [],
   onSelectSpot,
   onOpenCompare,
+  uiMode = 'basic',
+  uiLocale = 'ko',
+  onUpdateSpotCalibration,
 }) => {
-  const [activeTab, setActiveTab] = React.useState<'WEATHER_TIDE' | 'LOGS' | 'DIRECTIONS' | 'MEMOS'>('WEATHER_TIDE');
+  const [isDepthCalibratorOpen, setIsDepthCalibratorOpen] = React.useState(false);
+  const [activeTab, setActiveTab] = React.useState<'DASHBOARD' | 'WEATHER_TIDE' | 'LOGS' | 'DIRECTIONS' | 'MEMOS'>('DASHBOARD');
+  const [isSafetyAccordionOpen, setIsSafetyAccordionOpen] = React.useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = React.useState(0);
   const [isChecklistOpen, setIsChecklistOpen] = React.useState(false);
   const [isBiteScoreHelpOpen, setIsBiteScoreHelpOpen] = React.useState(false);
+  const [isTideGuideOpen, setIsTideGuideOpen] = React.useState(false);
+  const [isBeginnerGuideOpen, setIsBeginnerGuideOpen] = React.useState(false);
+  const [isFishingPhysicsOpen, setIsFishingPhysicsOpen] = React.useState(false);
+  const [isSpeciesInfoModalOpen, setIsSpeciesInfoModalOpen] = React.useState(false);
+  const [isRockfishBaitOpen, setIsRockfishBaitOpen] = React.useState(false);
+  const [dashboardSelectedHourIdx, setDashboardSelectedHourIdx] = React.useState(0);
   const [expandedSpecies, setExpandedSpecies] = React.useState<string | null>(null);
   const [selectedEncyclopediaSpecies, setSelectedEncyclopediaSpecies] = React.useState<string | null>(null);
   const [encyclopediaCategory, setEncyclopediaCategory] = React.useState<string>('ALL');
@@ -145,6 +185,10 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
     }, 30000);
     return () => clearInterval(timer);
   }, []);
+
+  React.useEffect(() => {
+    setIsSafetyAccordionOpen(false);
+  }, [spot.id]);
 
   // 관리자(구글 paedros@gmail.com) 및 작성자 권한 판별
   const isAdmin = isUserAdmin(currentUser);
@@ -424,6 +468,46 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
     });
   }, [spot.lat, spot.lng, spot.spot_type, landingPoint?.lat, landingPoint?.lng, khoaDepthRecord, nearestStationInfo, tide?.hourly72Curve, tide?.hourlyCurve, currentHour, timelineOffsetHours, targetHour, simPressureHpa]);
 
+  // 대시보드용 실시간(offset=0) 수심 및 YYYY-MM-DD-HH 키 메모이제이션 12시간 예보
+  const realDepthNowM = React.useMemo(() => {
+    const nowPoint =
+      tide?.hourly72Curve?.find((c) => c.hour === currentHour) ||
+      tide?.hourlyCurve?.find((c) => c.hour === currentHour) ||
+      tide?.hourlyCurve?.[0];
+    const nowTideCm = nowPoint?.height ?? Math.round((nearestStationInfo.station.datumZ0 ?? 2.5) * 100);
+    return resolveUnifiedWaterDepth({
+      spotLat: spot.lat,
+      spotLng: spot.lng,
+      targetLat: landingPoint?.lat,
+      targetLng: landingPoint?.lng,
+      spotType: spot.spot_type,
+      khoaDpwt: khoaDepthRecord?.dpwt ?? null,
+      khoaDpwtIsAtTarget: true,
+      datumZ0: nearestStationInfo.station.datumZ0 ?? 2.5,
+      tideHeightCm: nowTideCm,
+      pressureHpa: weather?.pressureHpa,
+      isPredictedTide: true,
+    }).realDepthM;
+  }, [spot.lat, spot.lng, spot.spot_type, landingPoint?.lat, landingPoint?.lng, khoaDepthRecord, nearestStationInfo, tide?.hourly72Curve, tide?.hourlyCurve, currentHour, weather?.pressureHpa]);
+
+  const hourlyCacheKey = `${currentTime.getFullYear()}-${currentTime.getMonth()}-${currentTime.getDate()}-${currentTime.getHours()}`;
+  const hourly12Forecast = React.useMemo(
+    () =>
+      build12HourConditionForecast(
+        spot,
+        weather,
+        marine,
+        tide,
+        favoriteSpecies,
+        currentTime,
+        realDepthNowM,
+        windUnit,
+        currentUnit
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [spot, weather, marine, tide, favoriteSpecies, hourlyCacheKey, realDepthNowM, windUnit, currentUnit]
+  );
+
   // 포인트 중심 캐스팅 방위각 산출 (방향성 Δθ 안착·선행조준 연산용)
   const castBearingDeg = React.useMemo(() => {
     if (spot.casting_start_deg !== undefined && spot.casting_end_deg !== undefined) {
@@ -455,6 +539,30 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
     );
   }, [castBearingDeg, tackleConfig, simWindSpeed, simWindDir, simCurrentVel, simCurrentDir, realDepthResult.realDepthM]);
 
+  // 실시간/시뮬레이션 바람(풍속·풍향) 반영 비거리 및 착수 시간
+  const selectedCastPhysics = React.useMemo(() => {
+    if (castBearingDeg === undefined || simWindSpeed < 0.3) {
+      return {
+        distanceM: tackleConfig.calibratedDistanceMeters,
+        flightTimeSec: tackleConfig.flightTimeSec,
+      };
+    }
+    const drift = calculateAerodynamicCastingDrift(
+      castBearingDeg,
+      tackleConfig.calibratedDistanceMeters,
+      simWindSpeed,
+      simWindDir,
+      tackleConfig.weightGrams,
+      tackleConfig.peLineSize,
+      tackleConfig.baitConfig?.lengthInches ?? 2.0,
+      tackleConfig.baitConfig
+    );
+    return {
+      distanceM: drift.targetDistanceM,
+      flightTimeSec: drift.flightTimeSec,
+    };
+  }, [castBearingDeg, simWindSpeed, simWindDir, tackleConfig]);
+
   // 현재 선택된 채비의 착수점 수심·조류 연동 예상 안착 시간 (MapView 레이더와 동일 물리 모델)
   const selectedSinkPhysics = React.useMemo(() => {
     return calculateSinkingPhysics(
@@ -466,7 +574,6 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
         castBearingDeg,
         currentDirectionDeg: simCurrentDir,
         peLineSize: tackleConfig.peLineSize,
-        honorFloatLayer: true,
       }
     );
   }, [tackleConfig, realDepthResult.realDepthM, simCurrentVel, castBearingDeg, simCurrentDir]);
@@ -509,10 +616,23 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
   }, [isNow, biteScore, spot, weather, marine, simTideSnapshot, favoriteSpecies, targetTime, realDepthResult.realDepthM, simTemp, simWindSpeed, simWindDir, simWindGust, simPressureHpa, simWaterTemp, simWaveHeight, simCurrentVel, simCurrentDir]);
 
   const scoredList = React.useMemo(() => {
+    const isOverseas = isOverseasCoordinate(spot.lat, spot.lng);
     const spotTargetSpecies = spot.target_species || [];
     const caughtSpeciesFromLogs = Array.from(new Set(catchLogs.map((l) => l.fish_species).filter(Boolean)));
     const combinedSpecies = Array.from(new Set([...spotTargetSpecies, ...caughtSpeciesFromLogs]));
-    const availableSpeciesList = combinedSpecies.length > 0 ? combinedSpecies : ['우럭', '광어', '감성돔', '농어'];
+
+    let availableSpeciesList: string[];
+    if (isOverseas) {
+      const eco = resolveJpEcoregion(spot.lat);
+      const regionalJp = JP_SPECIES_DATABASE.filter((sp) => sp.ecoregions.includes(eco));
+      const regionalNames = regionalJp.slice(0, 6).map((sp) => sp.names[uiLocale] || sp.names.ja);
+      availableSpeciesList =
+        combinedSpecies.length > 0
+          ? Array.from(new Set([...combinedSpecies, ...regionalNames])).slice(0, 8)
+          : regionalNames;
+    } else {
+      availableSpeciesList = combinedSpecies.length > 0 ? combinedSpecies : ['우럭', '광어', '감성돔', '농어'];
+    }
 
     const userFavorites =
       favoriteSpecies && favoriteSpecies.length > 0
@@ -552,10 +672,45 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
     const evalMonth = targetTime.getMonth() + 1;
     const list = availableSpeciesList.map((spName) => {
-      const ecology =
+      let ecology =
         SPECIES_ENCYCLOPEDIA[spName] ||
-        Object.values(SPECIES_ENCYCLOPEDIA).find((sp) => sp.name.includes(spName) || spName.includes(sp.name)) ||
-        SPECIES_ENCYCLOPEDIA['우럭'];
+        Object.values(SPECIES_ENCYCLOPEDIA).find((sp) => sp.name.includes(spName) || spName.includes(sp.name));
+
+      if (isOverseas || !ecology) {
+        const lower = spName.trim().toLowerCase();
+        const jpHit =
+          JP_SPECIES_DATABASE.find(
+            (sp) =>
+              sp.canonicalId === lower ||
+              sp.names.ja === spName ||
+              sp.names.ko === spName ||
+              sp.names.en.toLowerCase() === lower ||
+              sp.aliases.some((a) => a.toLowerCase() === lower) ||
+              sp.names.ja.includes(spName)
+          ) || JP_SPECIES_DATABASE[0];
+
+        if (isOverseas) {
+          ecology = {
+            name: jpHit.names[uiLocale] || jpHit.names.ja,
+            scientificName: jpHit.scientificName,
+            category: jpHit.category,
+            categoryName: jpHit.category,
+            bottomType: jpHit.bottomType,
+            bottomName: jpHit.bottomType,
+            activityPeriod: jpHit.activityPeriod,
+            activityName: jpHit.activityPeriod,
+            waterLayer: jpHit.waterLayer,
+            tempRange: jpHit.tempRange,
+            peakMonths: jpHit.peakMonths,
+            currentPref: jpHit.currentPref,
+            currentPrefName: jpHit.currentPref,
+            description: jpHit.recommendedRig,
+            recommendedBait: jpHit.recommendedRig,
+          };
+        } else if (!ecology) {
+          ecology = SPECIES_ENCYCLOPEDIA['우럭'];
+        }
+      }
 
       const scoreInfo =
         simWeatherObj && simMarineObj && simTideSnapshot
@@ -595,12 +750,76 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
     });
 
     list.sort((a, b) => {
+      if (b.scoreInfo.score !== a.scoreInfo.score) {
+        return b.scoreInfo.score - a.scoreInfo.score;
+      }
       if (a.isFavorite && !b.isFavorite) return -1;
       if (!a.isFavorite && b.isFavorite) return 1;
-      return b.scoreInfo.score - a.scoreInfo.score;
+      return 0;
     });
     return list;
   }, [spot, catchLogs, favoriteSpecies, weather, marine, simTideSnapshot, isNow, simTemp, simWindSpeed, simWindDir, simWindGust, simPressureHpa, simWaterTemp, simWaveHeight, simCurrentVel, simCurrentDir, targetHour, targetTime, realDepthResult.realDepthM]);
+
+  const syncedTopSpecies = scoredList[0]?.scoreInfo ?? effectiveBiteScore?.topSpecies ?? biteScore?.topSpecies;
+
+  const renderTimelineSimulator = () => (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+            {isNow
+              ? '⏱️ 실시간 환경'
+              : `⏱️ ${targetMonth}/${targetDate} ${targetHourStr}:00 (+${timelineOffsetHours}시간 예측)`}
+          </span>
+          {!isNow && (
+            <button
+              type="button"
+              onClick={() => setTimelineOffsetHours(0)}
+              className="flex items-center gap-1 text-[11px] text-emerald-300 hover:text-emerald-200 font-semibold cursor-pointer"
+            >
+              <RotateCcw size={11} /> 현재 시각 복귀
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsPlaying(!isPlaying)}
+          className={`flex items-center justify-center p-1.5 rounded-lg transition shadow cursor-pointer ${
+            isPlaying
+              ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+              : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+          }`}
+          title={isPlaying ? '시뮬레이션 일시정지' : '미래 예측 자동 재생'}
+          aria-label={isPlaying ? '일시정지' : '재생'}
+        >
+          {isPlaying ? <Pause size={12} /> : <Play size={12} />}
+        </button>
+      </div>
+
+      {/* 타임라인 슬라이더 바 (0h ~ 48h) */}
+      <div className="space-y-1">
+        <input
+          type="range"
+          min="0"
+          max="48"
+          step="1"
+          value={timelineOffsetHours}
+          onChange={(e) => {
+            setTimelineOffsetHours(Number(e.target.value));
+            if (isPlaying) setIsPlaying(false);
+          }}
+          className="w-full h-1.5 bg-[#0F172A] rounded-lg appearance-none cursor-pointer accent-emerald-400"
+        />
+        <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+          <span>현재 (0h)</span>
+          <span>+12h</span>
+          <span>내일 (+24h)</span>
+          <span>+36h</span>
+          <span>모레 (+48h)</span>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="spot-detail-panel flex flex-col h-full bg-[#0F172A] border-l border-slate-800 text-slate-100 overflow-hidden shadow-2xl">
@@ -610,7 +829,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
         return (
           <div className="relative shrink-0 bg-[#0F172A] overflow-hidden border-b border-slate-800">
-            <div className={hasPhotos ? 'relative w-full h-36 sm:h-44 overflow-hidden' : 'relative w-full bg-[#0F172A]'}>
+            <div className={hasPhotos ? 'relative w-full overflow-hidden h-28' : 'relative w-full bg-[#0F172A]'}>
               {hasPhotos && (
                 <>
                   <img
@@ -624,14 +843,29 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               )}
 
               {/* Superimpose / 컴팩트 콘텐츠 레이어 */}
-              <div className={hasPhotos ? 'absolute inset-0 p-3 flex flex-col justify-between z-10' : 'relative px-3 py-2 flex flex-col gap-1 z-10'}>
+              <div className={hasPhotos ? 'absolute inset-0 flex flex-col justify-between z-10 p-2' : 'relative px-3 py-2 flex flex-col gap-1 z-10'}>
                 {/* 상단 행: 타입 뱃지 + 작성자 + 사진 인디케이터 + 액션 버튼 그룹 */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                     <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#1E293B] text-slate-200 border border-slate-700/70">
                       {spot.spot_type === 'ROCK' ? '갯바위' : spot.spot_type === 'SEAWALL' ? '석축' : spot.spot_type === 'BREAKWATER' ? '방파제' : spot.spot_type === 'BEACH' ? '해변/백사장' : '선착장'}
                     </span>
-                    <span className="text-[10px] text-slate-400">작성: {spot.author_name}</span>
+                    {(() => {
+                      const rawAuthor = (spot.author_name || '').trim();
+                      const isMeaninglessId =
+                        !rawAuthor ||
+                        /^(google_|kakao_|naver_|apple_|user-|anonymous|[0-9a-f]{8}-[0-9a-f]{4}-)/i.test(rawAuthor) ||
+                        /^\d{10,}$/.test(rawAuthor);
+                      const displayAuthor =
+                        currentUser && spot.user_id === currentUser.id
+                          ? (currentUser.name && !/^(google_|kakao_)/i.test(currentUser.name) ? currentUser.name : '내 포인트')
+                          : isMeaninglessId
+                            ? null
+                            : rawAuthor;
+                      return displayAuthor ? (
+                        <span className="text-[10px] text-slate-400">작성: {displayAuthor}</span>
+                      ) : null;
+                    })()}
                     {isAdmin && (
                       <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 font-bold ml-1">
                         👑 ADMIN
@@ -658,8 +892,12 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                       onClick={async () => {
                         const spotTypeLabel = spot.spot_type === 'ROCK' ? '갯바위' : spot.spot_type === 'SEAWALL' ? '석축' : spot.spot_type === 'BREAKWATER' ? '방파제' : spot.spot_type === 'BEACH' ? '해변' : '선착장';
                         const spotSummary = `[ExFish 포인트] ${spot.name} (${spotTypeLabel}${spot.navi_name ? ` · ${spot.navi_name}` : ''})`;
+                        const currentCond = hourly12Forecast[0]?.condition;
+                        const condText = currentCond
+                          ? `📊 낚시 여건: ${currentCond.conditionScore}점 (${currentCond.grade} · 환경 ${currentCond.environment.totalScore} / 입질 ${currentCond.biteScore})`
+                          : '';
                         const biteText = `🎣 입질 지수: ${biteScore?.totalScore ?? 0}점${biteScore?.verdict ? ` (${biteScore.verdict})` : ''}`;
-                        
+
                         const weatherParts: string[] = [];
                         if (weather?.weatherText) weatherParts.push(weather.weatherText);
                         if (weather?.temp != null) weatherParts.push(`기온 ${weather.temp.toFixed(1)}℃`);
@@ -671,7 +909,79 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         const shareTitle = `ExFish - ${spot.name}`;
                         // 실제 배포 도메인 주소 보장 (localhost 방지)
                         const shareUrl = `https://exfish.vercel.app/?spot=${encodeURIComponent(spot.id)}`;
-                        const shareText = `${spotSummary}\n${biteText}${weatherText ? `\n${weatherText}` : ''}\n🔗 바로가기: ${shareUrl}`;
+                        const shareText = `${spotSummary}\n${condText ? `${condText}\n` : ''}${biteText}${weatherText ? `\n${weatherText}` : ''}\n🔗 바로가기: ${shareUrl}`;
+
+                        // 대시보드 요약 카드 이미지 생성 (Canvas PNG)
+                        const buildDashboardCardFile = async (): Promise<File | null> => {
+                          try {
+                            const canvas = document.createElement('canvas');
+                            canvas.width = 720;
+                            canvas.height = 420;
+                            const ctx = canvas.getContext('2d');
+                            if (!ctx) return null;
+
+                            ctx.fillStyle = '#0F172A';
+                            ctx.fillRect(0, 0, 720, 420);
+                            ctx.strokeStyle = '#334155';
+                            ctx.lineWidth = 2;
+                            ctx.strokeRect(12, 12, 696, 396);
+
+                            ctx.fillStyle = '#34D399';
+                            ctx.font = 'bold 16px sans-serif';
+                            ctx.fillText(`ExFish · ${spotTypeLabel}`, 32, 46);
+
+                            ctx.fillStyle = '#F8FAFC';
+                            ctx.font = 'bold 28px sans-serif';
+                            ctx.fillText(spot.name.slice(0, 22), 32, 82);
+
+                            const cScore = currentCond?.conditionScore ?? biteScore?.totalScore ?? 0;
+                            const cGrade = currentCond?.grade ?? '';
+                            ctx.fillStyle = cScore >= 75 ? '#34D399' : cScore >= 55 ? '#38BDF8' : '#FBBF24';
+                            ctx.font = 'bold 54px sans-serif';
+                            ctx.fillText(`${cScore}점`, 32, 152);
+
+                            ctx.fillStyle = '#CBD5E1';
+                            ctx.font = 'bold 20px sans-serif';
+                            ctx.fillText(
+                              `${cGrade ? `${cGrade} · ` : ''}환경 ${currentCond?.environment.totalScore ?? '-'} · 입질 ${biteScore?.totalScore ?? '-'}`,
+                              175,
+                              146
+                            );
+
+                            ctx.fillStyle = '#94A3B8';
+                            ctx.font = '17px sans-serif';
+                            const bullets = currentCond?.bullets ?? [weatherText || '실시간 기상 연동'];
+                            bullets.slice(0, 3).forEach((b, idx) => {
+                              ctx.fillText(`• ${b.slice(0, 48)}`, 32, 194 + idx * 28);
+                            });
+
+                            // 24시간 여건 미니 막대그래프
+                            if (hourly12Forecast.length > 0) {
+                              const gx = 32;
+                              const gy = 290;
+                              const gw = 656;
+                              const gh = 86;
+                              ctx.fillStyle = '#1E293B';
+                              ctx.fillRect(gx, gy, gw, gh);
+                              const bw = gw / hourly12Forecast.length;
+                              hourly12Forecast.forEach((pt, i) => {
+                                const h = Math.max(8, (pt.condition.conditionScore / 100) * (gh - 14));
+                                ctx.fillStyle = pt.condition.conditionScore >= 75 ? '#10B981' : pt.condition.conditionScore >= 55 ? '#0EA5E9' : '#64748B';
+                                ctx.fillRect(gx + i * bw + 2, gy + gh - h - 4, Math.max(4, bw - 4), h);
+                              });
+                            }
+
+                            ctx.fillStyle = '#64748B';
+                            ctx.font = '14px monospace';
+                            ctx.fillText(shareUrl, 32, 398);
+
+                            const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+                            if (!blob) return null;
+                            return new File([blob], `exfish-${spot.id}.png`, { type: 'image/png' });
+                          } catch {
+                            return null;
+                          }
+                        };
 
                         // 모바일 네이티브 앱 환경: 다른 앱(카카오톡, 메시지 등)으로 공유 다이얼로그 호출
                         if (Capacitor.isNativePlatform()) {
@@ -688,7 +998,27 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                           }
                         }
 
-                        // 웹 브라우저 환경: 포인트 링크 클립보드 복사
+                        // 웹 브라우저 Web Share API (이미지 파일 + URL 동시 공유 지원 시 우선 사용)
+                        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                          try {
+                            const imageFile = await buildDashboardCardFile();
+                            if (imageFile && typeof navigator.canShare === 'function' && navigator.canShare({ files: [imageFile] })) {
+                              await navigator.share({
+                                title: shareTitle,
+                                text: shareText,
+                                url: shareUrl,
+                                files: [imageFile],
+                              });
+                              return;
+                            }
+                            await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+                            return;
+                          } catch (e: any) {
+                            if (e?.name === 'AbortError') return;
+                          }
+                        }
+
+                        // 웹 브라우저 폴백: 클립보드 복사
                         try {
                           if (navigator.clipboard) {
                             await navigator.clipboard.writeText(shareText);
@@ -759,28 +1089,39 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                   </h1>
 
                   <div className={hasPhotos ? 'space-y-1' : 'flex flex-wrap items-center gap-1.5'}>
-                    {/* 실시간 최고 타깃 */}
-                    {biteScore?.topSpecies && (
+                    {/* 시뮬레이션 연동 최고 타깃 (대시보드에서는 하단 요약에 표시되므로 생략) */}
+                    {activeTab !== 'DASHBOARD' && syncedTopSpecies && (
                       <div className="inline-flex items-center gap-1.5 bg-emerald-500/15 px-2 py-0.5 rounded-lg border border-emerald-500/40 text-[11px]">
                         <span className="text-emerald-400 font-black shrink-0">✨ 최고 타깃:</span>
                         <button
                           type="button"
-                          onClick={() => biteScore.topSpecies && setQuickModalSpecies(biteScore.topSpecies.speciesName)}
+                          onClick={() => setQuickModalSpecies(syncedTopSpecies.speciesName)}
                           className="font-bold text-slate-100 underline decoration-emerald-400 underline-offset-2 hover:text-emerald-200"
                         >
-                          {biteScore.topSpecies.speciesName} ({biteScore.topSpecies.score}점)
+                          {syncedTopSpecies.speciesName} ({syncedTopSpecies.score}점)
                         </button>
                       </div>
                     )}
 
-                    {/* 날씨, 기온, 수온 배치 */}
-                    <div className="inline-flex items-center gap-2 bg-[#1E293B] px-2 py-0.5 rounded-lg border border-slate-700/60 text-[11px] font-mono">
-                      <span className="text-slate-100 font-sans font-bold">{simWeatherText}</span>
-                      <span className="text-slate-500">·</span>
-                      <span className="text-slate-300 font-semibold">기온 {simTemp.toFixed(1)}°C</span>
-                      <span className="text-slate-500">·</span>
-                      <span className="text-emerald-300 font-semibold">수온 {simWaterTemp > 0 ? `${simWaterTemp.toFixed(1)}°C` : '--'}</span>
-                    </div>
+                    {/* 날씨, 기온, 수온 배치 (대시보드 그래프 선택 시각 / 기상·물때 슬라이더 시각 연동) */}
+                    {(() => {
+                      const dashPt =
+                        activeTab === 'DASHBOARD' && hourly12Forecast.length > 0
+                          ? hourly12Forecast[Math.min(dashboardSelectedHourIdx, hourly12Forecast.length - 1)]
+                          : null;
+                      const headerWeatherText = dashPt ? dashPt.weatherText : simWeatherText;
+                      const headerTemp = dashPt ? dashPt.tempC : simTemp;
+                      const headerWaterTemp = dashPt ? dashPt.waterTempC : simWaterTemp;
+                      return (
+                        <div className="inline-flex items-center gap-2 bg-[#1E293B] px-2 py-0.5 rounded-lg border border-slate-700/60 text-[11px] font-mono">
+                          <span className="text-slate-100 font-sans font-bold">{headerWeatherText}</span>
+                          <span className="text-slate-500">·</span>
+                          <span className="text-slate-300 font-semibold">기온 {headerTemp.toFixed(1)}°C</span>
+                          <span className="text-slate-500">·</span>
+                          <span className="text-emerald-300 font-semibold">수온 {headerWaterTemp > 0 ? `${headerWaterTemp.toFixed(1)}°C` : '--'}</span>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>
@@ -791,16 +1132,33 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
         );
       })()}
 
-      {/* 3. 아이콘 전용 탭 바 (활성 탭 에머랄드 단일 통일) */}
-      <div className="flex border-b border-slate-800 bg-[#0F172A] shrink-0 px-2 py-1 gap-1.5">
+      {/* 3. 아이콘 전용 탭 바 (활성 탭 에머랄드 단일 통일, 360px 6버튼 min-h-[44px]) */}
+      <div className="flex border-b border-slate-800 bg-[#0F172A] shrink-0 px-1.5 py-1 gap-1">
+        <button
+          onClick={() => setActiveTab('DASHBOARD')}
+          className={`flex-1 min-w-0 min-h-[44px] px-1 rounded-xl flex items-center justify-center transition relative ${
+            activeTab === 'DASHBOARD'
+              ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40 shadow-sm'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#1E293B]'
+          }`}
+          title={t('tab.home', undefined, uiLocale)}
+          aria-label={t('tab.home', undefined, uiLocale)}
+        >
+          <Home size={20} className={activeTab === 'DASHBOARD' ? 'text-emerald-400 scale-110' : ''} />
+          {activeTab === 'DASHBOARD' && (
+            <span className="absolute bottom-0 w-6 h-0.5 bg-emerald-400 rounded-full" />
+          )}
+        </button>
+
         <button
           onClick={() => setActiveTab('WEATHER_TIDE')}
-          className={`flex-1 py-2 rounded-xl flex items-center justify-center transition relative ${
+          className={`flex-1 min-w-0 min-h-[44px] px-1 rounded-xl flex items-center justify-center transition relative ${
             activeTab === 'WEATHER_TIDE'
               ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40 shadow-sm'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#1E293B]'
           }`}
-          title="기상과 물때"
+          title={t('tab.weatherTide', undefined, uiLocale)}
+          aria-label={t('tab.weatherTide', undefined, uiLocale)}
         >
           <Waves size={20} className={activeTab === 'WEATHER_TIDE' ? 'text-emerald-400 scale-110' : ''} />
           {activeTab === 'WEATHER_TIDE' && (
@@ -810,17 +1168,18 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
         <button
           onClick={() => setActiveTab('LOGS')}
-          className={`flex-1 py-2 rounded-xl flex items-center justify-center transition relative ${
+          className={`flex-1 min-w-0 min-h-[44px] px-1 rounded-xl flex items-center justify-center transition relative ${
             activeTab === 'LOGS'
               ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40 shadow-sm'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#1E293B]'
           }`}
-          title="어종과 조과"
+          title={t('tab.speciesLogs', undefined, uiLocale)}
+          aria-label={t('tab.speciesLogs', undefined, uiLocale)}
         >
           <div className="relative">
             <Fish size={20} className={activeTab === 'LOGS' ? 'text-emerald-400 scale-110' : ''} />
             {catchLogs.length > 0 && (
-              <span className="absolute -top-1.5 -right-2 px-1 py-0.2 rounded-full bg-emerald-500 text-slate-950 text-[9px] font-bold">
+              <span className="absolute -top-1.5 -right-2 px-1 leading-none py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[9px] font-bold">
                 {catchLogs.length}
               </span>
             )}
@@ -832,12 +1191,13 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
         <button
           onClick={() => setActiveTab('DIRECTIONS')}
-          className={`flex-1 py-2 rounded-xl flex items-center justify-center transition relative ${
+          className={`flex-1 min-w-0 min-h-[44px] px-1 rounded-xl flex items-center justify-center transition relative ${
             activeTab === 'DIRECTIONS'
               ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40 shadow-sm'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#1E293B]'
           }`}
-          title="포인트 정보"
+          title={t('tab.info', undefined, uiLocale)}
+          aria-label={t('tab.info', undefined, uiLocale)}
         >
           <Info size={20} className={activeTab === 'DIRECTIONS' ? 'text-emerald-400 scale-110' : ''} />
           {activeTab === 'DIRECTIONS' && (
@@ -886,8 +1246,45 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
       {/* 탭 본문 영역 (배경 #0F172A, 카드 간격 6px 고정) */}
       <div className="flex-1 overflow-y-auto p-[6px] space-y-[6px] bg-[#0F172A]">
+        {activeTab === 'DASHBOARD' && (
+          <>
+            <SpotDashboardTab
+              spot={spot}
+              allSpots={allSpots}
+              weather={weather}
+              marine={marine}
+              tide={tide}
+              forecast={hourly12Forecast}
+              windUnit={windUnit}
+              uiMode={uiMode}
+              uiLocale={uiLocale}
+              onOpenDepthCalibrator={() => setIsDepthCalibratorOpen(true)}
+              onSelectSpot={onSelectSpot}
+              onOpenCompare={onOpenCompare}
+              onNavigateTab={(tab) => setActiveTab(tab)}
+            />
+            <DepthCalibratorModal
+              isOpen={isDepthCalibratorOpen}
+              locale={uiLocale}
+              sinkInputBase={{
+                rig: resolveRigPhysicsParams(
+                  getSavedTackleConfig().weightGrams,
+                  getSavedTackleConfig().baitConfig
+                ),
+                peSize: getSavedTackleConfig().peLineSize,
+                currentSurfMps: marine?.currentVelocity ?? 0.25,
+                waterTempC: marine?.seaSurfaceTemp ?? 16,
+              }}
+              currentTideM={(tide?.hourlyCurve?.[0]?.height ?? 100) / 100}
+              existingCalibration={spot.depth_calibration}
+              onSaveCalibration={(nextCalib) => onUpdateSpotCalibration?.(spot.id, nextCalib)}
+              onClose={() => setIsDepthCalibratorOpen(false)}
+            />
+          </>
+        )}
+
         {activeTab === 'WEATHER_TIDE' && (
-          <div className="space-y-[6px]">
+          <div className="divide-y divide-slate-800/80">
             {/* 통합 안전 경고 배너 (기상과 물때 탭 최상단) */}
             {(() => {
               const tabWarnings: string[] = [];
@@ -916,7 +1313,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               if (tabWarnings.length === 0) return null;
 
               return (
-                <div className="p-[10px] rounded-[16px] bg-[#1E293B] border border-amber-500/50 text-slate-200 text-xs flex items-start gap-2">
+                <div className="py-2.5 px-1 text-slate-200 text-xs flex items-start gap-2">
                   <div className="w-5 h-5 rounded-full bg-amber-500 flex items-center justify-center text-slate-950 font-black text-xs shrink-0 mt-0.5">
                     !
                   </div>
@@ -969,10 +1366,10 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
               return (
                 <div
-                  className={`p-[10px] rounded-[16px] bg-[#1E293B] border text-xs space-y-2 transition-all ${
+                  className={`py-2.5 px-1 text-xs space-y-2 transition-all ${
                     isDanger || isCaution
-                      ? 'border-amber-500/50 text-slate-100'
-                      : 'border-slate-700/60 text-slate-200'
+                      ? 'text-slate-100'
+                      : 'text-slate-200'
                   }`}
                 >
                   <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1071,13 +1468,6 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                 </div>
               );
             })()}
-
-            {/* 기상과 물때 첫 카드: 풍향(화살표), 조류 각도(화살표), 파고·너울(0.6m, 3sec) */}
-            <CompactEnvHud
-              spot={spot}
-              weather={weather}
-              marine={marine}
-            />
 
             {/* [국립해양조사원 KHOA 공식 연동] 조위 그래픽 곡선 및 물때표 */}
             {tide && (() => {
@@ -1206,7 +1596,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               const displayCurrentHeight = curPredictPoint?.height ?? currentTidePoint?.height;
 
               return (
-                <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2.5">
+                <div className="py-2.5 px-1 space-y-2.5">
                   {/* 1행: 물때 명칭 & 음력 & 국립해양조사원 관측소 & 현재 조위 (앞 아이콘 생략) */}
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -1359,15 +1749,6 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               );
             })()}
 
-            {/* 포인트 비교 & 바람 피하기 카드 (물때 표시 카드 아래 배치) */}
-            <SpotCompareAndWindCard
-              spot={spot}
-              allSpots={allSpots}
-              weather={weather}
-              onSelectSpot={onSelectSpot}
-              onOpenCompare={onOpenCompare}
-            />
-
             {/* 풍속·조류·파고 위험 수준 판정 및 48시간 시뮬레이터 */}
             {(() => {
               const isWindDanger = simWindSpeed >= 9.5 || simWindGust >= 13.0;
@@ -1381,7 +1762,8 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
               return (
                 <>
-                  {/* 48시간 미래 환경 타임라인 시뮬레이터 (슬라이더 바로 아래 4대 날씨 카드가 인접하여 직관적 관찰 가능) */}
+                  {/* 48시간 미래 환경 타임라인 시뮬레이터 (제어부이므로 카드 유지) */}
+                  <div className="py-2">
                   <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -1436,8 +1818,9 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                       </div>
                     </div>
                   </div>
+                  </div>
 
-                  {/* 실시간/예측 환경 1x3 컴팩트 3박스 (바람, 조류, 파고·주기 - 상단 헤더와 중복 제거) */}
+                  {/* 실시간/예측 환경 1x3 플랫 그리드 (바람, 조류, 파고·주기) */}
                   {(() => {
                     const castCenter = resolveCastCenterDeg(spot);
                     const { windClass } = classifyRelativeWind(castCenter, simWindDir);
@@ -1447,15 +1830,9 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                       simCurrentVel > 0.8 ? '급류' : simCurrentVel > 0.5 ? '본류' : simCurrentVel > 0.2 ? '완만' : '정조·약류';
 
                     return (
-                      <div className="grid grid-cols-3 gap-[6px] text-xs">
+                      <div className="grid grid-cols-3 divide-x divide-slate-800/80 py-2.5 text-xs">
                         {/* 박스1: 풍향 화살표(상대풍향), 풍속(돌풍) */}
-                        <div
-                          className={`p-[10px] rounded-[16px] bg-[#1E293B] border transition-colors ${
-                            isWindDanger || isWindWarning
-                              ? 'border-amber-500/50'
-                              : 'border-slate-700/60'
-                          }`}
-                        >
+                        <div className="pr-2">
                           <div className="flex items-center justify-between text-[10px] text-slate-400 leading-tight">
                             <span className="flex items-center gap-0.5">
                               <span
@@ -1487,13 +1864,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         </div>
 
                         {/* 박스2: 조류 화살표, 조류 속도 (정조/약류 등) */}
-                        <div
-                          className={`p-[10px] rounded-[16px] bg-[#1E293B] border transition-colors ${
-                            isCurrentDanger || isCurrentWarning
-                              ? 'border-amber-500/50'
-                              : 'border-slate-700/60'
-                          }`}
-                        >
+                        <div className="px-2">
                           <div className="flex items-center justify-between text-[10px] text-slate-400 leading-tight">
                             <span className="flex items-center gap-0.5">
                               <span
@@ -1514,13 +1885,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         </div>
 
                         {/* 박스3: 파고, 파고 주기 */}
-                        <div
-                          className={`p-[10px] rounded-[16px] bg-[#1E293B] border transition-colors ${
-                            isWaveDanger || isWaveWarning
-                              ? 'border-amber-500/50'
-                              : 'border-slate-700/60'
-                          }`}
-                        >
+                        <div className="pl-2">
                           <div className="text-[10px] text-slate-400 leading-tight">파고·주기</div>
                           <div className="mt-0.5 flex items-baseline justify-between gap-1 truncate">
                             <span className={`text-xs font-bold ${isWaveDanger || isWaveWarning ? 'text-amber-300' : 'text-slate-100'}`}>
@@ -1535,14 +1900,14 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     );
                   })()}
 
-                  {/* 2-1. [KHOA 연동] 수심 및 안착시간 (채비 비거리 예측과 동일 지표) */}
-                  <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2">
+                  {/* 2-1. [KHOA 연동] 수심 및 안착시간 (채비 비거리 예측과 동일 지표, 플랫) */}
+                  <div className="py-2.5 px-1 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="font-bold text-xs text-slate-100 shrink-0">
                           수심 및 안착시간
                         </span>
-                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#0F172A] text-emerald-300 border border-slate-700/60 shrink-0">
+                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#1E293B] text-emerald-300 border border-slate-700/60 shrink-0">
                           {tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams}g
                         </span>
                         <span className="text-[10px] text-slate-400 truncate">
@@ -1558,34 +1923,37 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                       </span>
                     </div>
 
-                    <div className="bg-[#0F172A] rounded-xl px-2.5 py-2 border border-slate-700/50 space-y-1 text-[11px] font-mono">
+                    <div className="space-y-1.5 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                         <span className="text-slate-300">
-                          비거리 <strong className="text-emerald-300 text-xs">{tackleConfig.calibratedDistanceMeters}m</strong>
-                          <span className="text-slate-500 text-[10px]"> ({tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams}g)</span>
+                          비거리 <strong className="text-emerald-300 font-bold">{selectedCastPhysics.distanceM}m</strong>
+                          <span className="text-slate-400"> ({tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams}g)</span>
                         </span>
                         <span className="text-slate-300">
-                          수심 <strong className="text-slate-100">{realDepthResult.isExposed ? '간출(0m)' : `${realDepthResult.realDepthM.toFixed(1)}m`}</strong>
+                          수심 <strong className="text-slate-100 font-bold">{realDepthResult.isExposed ? '간출(0m)' : `${realDepthResult.realDepthM.toFixed(1)}m`}</strong>
                         </span>
                         <span className="text-slate-300">
-                          유속 <strong className="text-emerald-300">{simCurrentVel.toFixed(1)}m/s</strong>
+                          유속 <strong className="text-emerald-300 font-bold">{simCurrentVel.toFixed(1)}m/s</strong>
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-1 border-t border-slate-800/80">
-                        <span className="text-slate-300">
-                          바닥안착 <strong className="text-emerald-300">{selectedSinkPhysics.fallTimeSec}초</strong>
+                        <span className="text-slate-300 whitespace-nowrap">
+                          착수 <strong className="text-sky-300 font-bold">{selectedCastPhysics.flightTimeSec}초</strong>
                         </span>
-                        <span className="text-slate-300">
-                          하강속도 <strong className="text-slate-100">{Math.round(selectedSinkPhysics.effSinkSpeedMps * 100)}cm/s</strong>
+                        <span className="text-slate-300 whitespace-nowrap">
+                          안착 <strong className="text-emerald-300 font-bold">{selectedSinkPhysics.fallTimeSec}초</strong>
+                        </span>
+                        <span className="text-slate-300 whitespace-nowrap">
+                          하강 <strong className="text-slate-100 font-bold">{Math.round(selectedSinkPhysics.effSinkSpeedMps * 100)}cm/s</strong>
                         </span>
                         {selectedSinkPhysics.driftDistanceM > 0.3 && (
                           <span className="text-slate-300">
-                            흘림 <strong className="text-emerald-300">+{selectedSinkPhysics.driftDistanceM}m</strong>
+                            흘림 <strong className="text-emerald-300 font-bold">+{selectedSinkPhysics.driftDistanceM}m</strong>
                           </span>
                         )}
                       </div>
                       {selectedSinkPhysics.canReachBottom === false && (
-                        <div className="text-[10px] text-amber-300 font-semibold pt-0.5">
+                        <div className="text-[11px] text-amber-300 font-semibold pt-0.5">
                           흘림 과도 · {selectedSinkPhysics.recommendedMinWeightG}g+ 증량 권장
                         </div>
                       )}
@@ -1603,7 +1971,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
             {/* 3. [제안 6] 현재 시각 기준 연속 조위 변화 곡선 (-6h ~ +36h, 스크롤 없는 반응형 100% 뷰) */}
             {tide && (
-              <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2">
+              <div className="py-2.5 px-1 space-y-2">
                 <div className="flex justify-between items-center text-xs">
                   <span className="font-bold text-slate-100">
                     조위 변화 곡선 (-6h ~ +36h 실시간 예측)
@@ -1716,7 +2084,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
             {/* 4. 예상 입질 기회 테이블 (일자 D+0/D+1 · 시간 · 이유) */}
             {tide?.feedingTimes && tide.feedingTimes.length > 0 && (
-              <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-1.5">
+              <div className="py-2.5 px-1 space-y-1.5">
                 <div className="text-xs font-bold text-emerald-300">
                   <span>예상 입질 기회</span>
                 </div>
@@ -1764,7 +2132,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
             )}
 
             {/* 5. Windy 상시 노출 (요구사항 7) */}
-            <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2">
+            <div className="py-2.5 px-1 space-y-2">
               <div className="flex items-center justify-end">
                 <a
                   href={windyUrl}
@@ -1791,10 +2159,15 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
 
         {activeTab === 'LOGS' && (
-          <div className="space-y-[6px]">
+          <div className="divide-y divide-slate-800/80">
+            <div className="py-2">
+              <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px]">
+                {renderTimelineSimulator()}
+              </div>
+            </div>
             {/* [요구사항 7] 입질 종합 지수 브리핑 카드 (타임라인 오프셋 연동) */}
             {effectiveBiteScore && (
-              <div className="p-[10px] rounded-[16px] bg-[#1E293B] border border-slate-700/60 flex items-center justify-between gap-3">
+              <div className="py-2.5 px-1 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="flex flex-col items-center justify-center w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-extrabold shrink-0">
                     <span className="text-[10px] leading-none opacity-80">{isNow ? '종합' : `+${timelineOffsetHours}h`}</span>
@@ -1839,7 +2212,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
             {/* 1. 이 포인트에서 낚이는 어종별 실시간 입질 지수 */}
             {(() => {
               return (
-                <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2">
+                <div className="py-2.5 px-1 space-y-2">
                   <button
                     type="button"
                     onClick={() => setIsSpeciesBiteDrawerOpen(!isSpeciesBiteDrawerOpen)}
@@ -1848,7 +2221,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     <div className="flex items-center gap-1.5">
                       <Fish size={15} className="text-emerald-400" />
                       <span className="text-xs font-bold text-slate-100">
-                        실시간 어종별 입질 지수
+                        {isNow ? '실시간 어종별 입질 지수' : `+${timelineOffsetHours}h 예측 어종별 입질 지수`}
                       </span>
                       <span className="text-[10px] text-slate-400 font-mono">
                         ({scoredList.length}종)
@@ -2057,7 +2430,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
             {/* 2. 채비 및 수심 공략 팁 (실시간 어종별 입질 지수 아래로 이동) */}
             {spot.description && (
-              <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-1">
+              <div className="py-2.5 px-1 space-y-1">
                 <span className="text-[13.5px] font-bold text-slate-100">💡 채비 및 수심 공략 팁</span>
                 <p className="text-sm text-slate-200 leading-relaxed">{spot.description}</p>
               </div>
@@ -2091,7 +2464,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                 : null;
 
               return (
-                <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2 text-xs">
+                <div className="py-2.5 px-1 space-y-2 text-xs">
                   <div className="flex justify-between items-center">
                     <span className="font-bold text-slate-100">
                       손맛 통계
@@ -2131,11 +2504,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                 return (
                   <div
                     key={log.id}
-                    className={`p-[10px] rounded-[16px] bg-[#1E293B] space-y-2 text-xs border transition ${
-                      isHitless
-                        ? 'border-amber-500/40'
-                        : 'border-slate-700/60'
-                    }`}
+                    className="py-2.5 px-1 space-y-2 text-xs"
                   >
                     <div className="flex justify-between items-start">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -2339,10 +2708,11 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
           </div>
         )}
 
-        {activeTab === 'DIRECTIONS' && (
-          <div className="space-y-[6px] text-sm">
-            {/* 목적지 안내 & 도보 진입로/주차 팁 통합 박스 */}
-            <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2">
+
+          {activeTab === 'DIRECTIONS' && (
+          <div className="divide-y divide-slate-800/80 text-sm">
+            {/* 목적지 안내 & 도보 진입로/주차 팁 (대시보드처럼 플랫 레이아웃) */}
+            <div className="py-2.5 px-1 space-y-2">
               <span className="text-xs font-bold text-slate-100">
                 목적지
               </span>
@@ -2364,33 +2734,30 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     </a>
                   </div>
 
-                  {/* 목적지의 '카카오맵'과 '로드뷰'를 같은 줄에 표시 */}
+                  {/* 목적지의 '카카오맵'과 '로드뷰'를 같은 줄에 표시 (버튼 아이콘 생략) */}
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => openExternalUrl(kakaoNaviUrl)}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold transition cursor-pointer"
                     >
-                      <span>카카오맵</span>
-                      <ExternalLink size={11} />
+                      카카오맵
                     </button>
                     <button
                       type="button"
                       onClick={() => openExternalUrl(`https://map.kakao.com/link/roadview/${spot.lat},${spot.lng}`)}
-                      className="px-2.5 py-1 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-slate-200 border border-slate-700/60 text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-slate-800 text-slate-200 border border-slate-700/60 text-[11px] font-bold transition cursor-pointer"
                     >
-                      <span>로드뷰</span>
-                      <ExternalLink size={11} />
+                      로드뷰
                     </button>
                     {spot.related_url && (
                       <button
                         type="button"
                         onClick={() => openExternalUrl(spot.related_url!)}
-                        className="px-2.5 py-1 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-emerald-300 border border-slate-700/60 text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-slate-800 text-emerald-300 border border-slate-700/60 text-[11px] font-bold transition cursor-pointer"
                         title={spot.related_url}
                       >
-                        <span>관련 URL</span>
-                        <ExternalLink size={11} />
+                        관련 URL
                       </button>
                     )}
                   </div>
@@ -2413,299 +2780,127 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                 )}
 
                 {/* 도보 진입로 및 팁 통합 */}
-                <div className="pt-2 border-t border-slate-700/60 space-y-1">
+                <div className="pt-1.5 space-y-1">
                   <span className="text-[11px] font-bold text-slate-400">도보 진입로 & 주차 팁</span>
                   <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">
                     {spot.directions || '등록된 진입로 정보가 없습니다.'}
                   </p>
                 </div>
+
+                {/* 캐스팅 공략 방향 안내 */}
+                {spot.casting_directions && spot.casting_directions.length > 0 && (
+                  <div className="pt-1.5 space-y-0.5 text-xs text-slate-300">
+                    <span className="text-[11px] font-bold text-slate-400">캐스팅 공략 방향</span>
+                    <p className="text-emerald-300 font-semibold">
+                      {spot.casting_directions.includes('ALL') ? '전방위 (모든 방향 공략 가능)' : spot.casting_directions.join(', ')}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* 캐스팅 공략 방향 안내 */}
-            {spot.casting_directions && spot.casting_directions.length > 0 && (
-              <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-1 text-xs text-slate-300">
-                <span className="text-[11px] font-bold text-slate-400">캐스팅 공략 방향</span>
-                <p className="text-emerald-300 font-semibold">
-                  {spot.casting_directions.includes('ALL') ? '전방위 (모든 방향 공략 가능)' : spot.casting_directions.join(', ')}
-                </p>
-              </div>
-            )}
-
-            {/* 연안 어종 정보 (기본 숨김 아코디언 Drawer 및 간소화) */}
+            {/* 정보 버튼 모음 (목적지 다음 배치, 플랫 레이아웃, 동일 크기 버튼) */}
             {(() => {
-              const uniqueSpeciesList = Array.from(
-                new Map(Object.values(SPECIES_ENCYCLOPEDIA).map((sp) => [sp.name, sp])).values()
-              );
+              const youtubeKeywords = Array.from(
+                new Set(
+                  [spot.name, '낚시', ...(spot.target_species || []), ...(favoriteSpecies || [])]
+                    .map((kw) => kw?.trim())
+                    .filter((kw): kw is string => Boolean(kw))
+                )
+              ).join(' ');
+              const youtubeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeKeywords)}`;
 
               return (
-                <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsEncyclopediaDrawerOpen(!isEncyclopediaDrawerOpen)}
-                    className="w-full flex items-center justify-between cursor-pointer select-none"
-                  >
-                    <div className="flex items-center gap-1.5 font-bold text-xs text-slate-100">
-                      <Fish size={15} className="text-emerald-400" />
-                      <span>연안 어종 정보</span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-[#0F172A] text-slate-300 border border-slate-700/60">
-                        {uniqueSpeciesList.length}종
-                      </span>
-                    </div>
-                    <ChevronDown
-                      size={15}
-                      className={`text-slate-400 transition-transform duration-200 ${
-                        isEncyclopediaDrawerOpen ? 'rotate-180 text-emerald-400' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {/* Drawer 펼침 시 표시 */}
-                  {isEncyclopediaDrawerOpen && (
-                    <div className="space-y-2 pt-1">
-                      {/* 카테고리 필터 */}
-                      <div className="flex gap-1 overflow-x-auto pb-0.5 text-[10.5px]">
-                        {[
-                          { id: 'ALL', label: '전체' },
-                          { id: 'ROCKFISH', label: '락피시' },
-                          { id: 'CEPHALOPOD', label: '두족류' },
-                          { id: 'SEA_BREAM', label: '도미류' },
-                          { id: 'PELAGIC', label: '회유성' },
-                          { id: 'BENTHIC', label: '저서성' },
-                        ].map((cat) => (
-                          <button
-                            type="button"
-                            key={cat.id}
-                            onClick={() => setEncyclopediaCategory(cat.id)}
-                            className={`px-2 py-0.8 rounded-lg shrink-0 transition font-medium ${
-                              encyclopediaCategory === cat.id
-                                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-bold'
-                                : 'bg-[#0F172A] text-slate-400 border border-slate-700/60 hover:text-slate-200'
-                            }`}
-                          >
-                            {cat.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      {/* 어종 리스트 뷰 */}
-                      <div className="space-y-1.5 max-h-80 overflow-y-auto pr-0.5">
-                        {uniqueSpeciesList
-                          .filter((sp) => {
-                            if (encyclopediaCategory !== 'ALL' && sp.category !== encyclopediaCategory) return false;
-                            return true;
-                          })
-                          .map((sp) => {
-                            const isExpanded = selectedEncyclopediaSpecies === sp.name;
-                            const curMonth = new Date().getMonth() + 1;
-                            const isTastiest = sp.tastiestMonths?.includes(curMonth);
-                            const isPeak = sp.peakMonths?.includes(curMonth);
-
-                            return (
-                              <div
-                                key={sp.name}
-                                className={`rounded-xl border transition overflow-hidden ${
-                                  isExpanded
-                                    ? 'bg-[#0F172A] border-emerald-500/45'
-                                    : 'bg-[#0F172A] border-slate-700/50 hover:border-slate-600'
-                                }`}
-                              >
-                                {/* 어종 요약 헤더 (클릭 시 토글) */}
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedEncyclopediaSpecies(isExpanded ? null : sp.name)}
-                                  className="w-full p-2.5 flex items-center justify-between text-left transition cursor-pointer"
-                                >
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <span className="font-bold text-xs text-white truncate">{sp.name}</span>
-                                    <span className="text-[9.5px] px-1.5 py-0.2 rounded bg-[#1E293B] text-slate-400 border border-slate-700/60 shrink-0">
-                                      {sp.categoryName.split('(')[0]}
-                                    </span>
-                                    {isTastiest && (
-                                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-bold shrink-0">
-                                        제철
-                                      </span>
-                                    )}
-                                    {isPeak && !isTastiest && (
-                                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-bold shrink-0">
-                                        시즌
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    <span className="text-[10px] font-mono text-emerald-300">
-                                      {sp.tempRange.optMin}~{sp.tempRange.optMax}°C
-                                    </span>
-                                    <ChevronDown
-                                      size={14}
-                                      className={`text-slate-400 transition-transform ${isExpanded ? 'rotate-180 text-emerald-400' : ''}`}
-                                    />
-                                  </div>
-                                </button>
-
-                        {/* 클릭 시 펼쳐지는 어종 종합 정보 */}
-                        {isExpanded && (
-                          <div className="p-2.5 pt-1 border-t border-slate-800 space-y-2 text-[11px] bg-[#0F172A]">
-                            {sp.scientificName && (
-                              <div className="text-[10px] font-mono text-slate-500 italic">
-                                학명: {sp.scientificName}
-                              </div>
-                            )}
-
-                            <p className="text-slate-300 leading-relaxed text-xs">
-                              {sp.description}
-                            </p>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-[#1E293B] p-2 rounded-lg border border-slate-700/60 text-[10.5px]">
-                              <div>
-                                <strong className="text-slate-400">· 서식 바닥:</strong> {sp.bottomName}
-                              </div>
-                              <div>
-                                <strong className="text-slate-400">· 활동 특성:</strong> {sp.activityName}
-                              </div>
-                              {sp.waterLayerName && (
-                                <div>
-                                  <strong className="text-slate-400">· 공략 수층:</strong> {sp.waterLayerName}
-                                </div>
-                              )}
-                              <div>
-                                <strong className="text-slate-400">· 선호 조류:</strong> {sp.currentPrefName}
-                              </div>
-                              {sp.regionNames && (
-                                <div className="sm:col-span-2">
-                                  <strong className="text-slate-400">· 주요 서식지:</strong> {sp.regionNames}
-                                </div>
-                              )}
-                              {sp.recommendedBait && (
-                                <div className="sm:col-span-2 text-emerald-300">
-                                  <strong className="text-slate-300">· 추천 채비/미끼:</strong> {sp.recommendedBait}
-                                </div>
-                              )}
-                            </div>
-
-                            {/* 금어기 및 포획 금지 규정 */}
-                            {(sp.minLengthCm || sp.prohibitedPeriod || sp.prohibitedNote) && (
-                              <div className="p-2 rounded-lg bg-[#1E293B] border border-amber-500/35 text-[10px] text-slate-300 space-y-0.5">
-                                <div className="font-bold flex items-center gap-1 text-slate-200">
-                                  <span>⚖️ 수산자원관리법 규정</span>
-                                  {sp.minLengthCm && (
-                                    <span className="text-amber-300 font-semibold">
-                                      (금지체장: {sp.minLengthCm}cm 이하 방생)
-                                    </span>
-                                  )}
-                                </div>
-                                {sp.prohibitedPeriod && (
-                                  <div>금어기: <strong>{sp.prohibitedPeriod}</strong></div>
-                                )}
-                                {sp.prohibitedNote && (
-                                  <div className="text-slate-400">{sp.prohibitedNote}</div>
-                                )}
-                              </div>
-                            )}
-
-                            {/* 제철 및 맛 */}
-                            {sp.tastiestDesc && (
-                              <div className="text-[10px] text-slate-300 bg-[#1E293B] px-2 py-1 rounded border border-slate-700/60">
-                                <strong>맛있는 제철:</strong> {sp.tastiestDesc} ({sp.tastiestMonths?.join(', ')}월)
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
-          {/* 유튜브 검색 링크 (포인트명 + 낚시 + 포인트 어종 + 관심어종 통합 검색) */}
-          {(() => {
-            const youtubeKeywords = Array.from(
-              new Set(
-                [spot.name, '낚시', ...(spot.target_species || []), ...(favoriteSpecies || [])]
-                  .map((kw) => kw?.trim())
-                  .filter((kw): kw is string => Boolean(kw))
-              )
-            ).join(' ');
-            const youtubeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeKeywords)}`;
-
-            return (
-              <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
-                    <span className="w-4 h-4 rounded bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-300 text-[10px] font-black">
-                      ▶
-                    </span>
-                    <span>유튜브 검색 링크</span>
+                <div className="py-2.5 px-1 space-y-2">
+                  <span className="text-xs font-bold text-slate-100">
+                    정보
                   </span>
+                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsSpeciesInfoModalOpen(true)}
+                      className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      title="연안 어종 정보 및 채비·금어기 열람"
+                    >
+                      어종 정보
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsTideGuideOpen(true)}
+                      className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      title="지구 자전축·조석·물때·조류·먹이사슬 가이드 열기"
+                    >
+                      조석의 이해
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsBeginnerGuideOpen(true)}
+                      className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      title="처음 시작하는 루어낚시 액션 입문 가이드 열기"
+                    >
+                      초보 루어낚시 가이드
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsFishingPhysicsOpen(true)}
+                      className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      title="낚싯대·채비·바람·조류의 비거리, 착수 시간, 착저 시간 물리학 해설 열기"
+                    >
+                      낚시의 물리학
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsRockfishBaitOpen(true)}
+                      className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      title="늦가을·초겨울 연안 워킹 우럭 낚시와 오징어·그럽웜 비교 가이드 열기"
+                    >
+                      우럭 낚시와 미끼
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsBiteScoreHelpOpen(true)}
+                      className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      title="낚시 여건 및 입질 종합 지수 산출 기준 열람"
+                    >
+                      낚시 지수 기준
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsChecklistOpen(true)}
+                      className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      title="출조 필수품 및 안전 점검 체크 리스트 열기"
+                    >
+                      낚시 전 체크 리스트
+                    </button>
+                    <a
+                      href={youtubeSearchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      title={`유튜브 검색: ${youtubeKeywords}`}
+                    >
+                      유튜브 검색 링크
+                    </a>
+                    <a
+                      href="https://play.google.com/store/apps/details?id=com.tlogger.exfish"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      title="Google Play 스토어에서 ExFish 앱 설치/업데이트"
+                    >
+                      Google Play 앱
+                    </a>
+                  </div>
                 </div>
-                <a
-                  href={youtubeSearchUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 border border-slate-700/50 text-slate-200 transition flex items-center justify-between group"
-                >
-                  <div className="truncate pr-2 text-xs font-bold text-white group-hover:text-emerald-300">
-                    📺 {youtubeKeywords}
-                  </div>
-                  <ExternalLink size={13} className="text-slate-400 group-hover:text-emerald-300 shrink-0" />
-                </a>
-              </div>
-            );
-          })()}
+              );
+            })()}
 
-            {/* 기타 안내 및 체크리스트 & 모바일 APK 다운로드 링크 */}
-            <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2">
-              <span className="text-xs font-bold text-slate-100">
-                기타
+            {/* 앱 버전 정보 (플랫 레이아웃) */}
+            <div className="py-2.5 px-1 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+              <span>시스템 버전</span>
+              <span className="text-emerald-300 font-bold">
+                v{APP_VERSION}
               </span>
-              <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => setIsBiteScoreHelpOpen(true)}
-                  className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center gap-1.5 active:scale-98 cursor-pointer"
-                  title="입질 종합 지수(Bite Index) 평가 기준 설명 열람"
-                >
-                  <Info size={14} className="text-emerald-400 shrink-0" />
-                  <span>입질지수 기준</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsChecklistOpen(true)}
-                  className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center gap-1.5 active:scale-98 cursor-pointer"
-                  title="출조 필수품 및 안전 점검 체크리스트 열기"
-                >
-                  <span>체크리스트</span>
-                </button>
-              </div>
-
-              {/* 모바일 앱 다운로드 (exfish.apk) 링크 */}
-              <div className="pt-2 border-t border-slate-700/60">
-                <a
-                  href="./exfish.apk"
-                  download="exfish.apk"
-                  className="w-full p-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 border border-slate-700/50 text-slate-200 text-xs font-bold transition flex items-center justify-between group cursor-pointer"
-                  title="APK 다운로드"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-base">📱</span>
-                    <span className="text-white font-bold group-hover:text-emerald-300">APK 다운로드</span>
-                  </div>
-                  <Download size={16} className="text-slate-400 group-hover:text-emerald-300 group-hover:translate-y-0.5 transition shrink-0" />
-                </a>
-              </div>
-
-              {/* 7.6 앱 버전 정보 */}
-              <div className="pt-2 border-t border-slate-700/60 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span>시스템 버전</span>
-                <span className="text-emerald-300 font-bold">
-                  v{APP_VERSION}
-                </span>
-              </div>
             </div>
           </div>
         )}
@@ -2903,19 +3098,147 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
         })()}
       </div>
 
-      {/* 출조 필수품 & 안전 점검 체크리스트 모달 */}
-      <ChecklistModal
-        isOpen={isChecklistOpen}
-        onClose={() => setIsChecklistOpen(false)}
-        spotName={spot.name}
-        mulText={tide?.mulText}
-      />
+      {/* 6대 가이드 & 점검 모달 (버튼 클릭 시 지연 로딩으로 초기 번들 경량화) */}
+      <React.Suspense fallback={null}>
+        {isChecklistOpen && (
+          <ChecklistModal
+            isOpen={isChecklistOpen}
+            onClose={() => setIsChecklistOpen(false)}
+            spotName={spot.name}
+            mulText={tide?.mulText}
+          />
+        )}
+        {isBiteScoreHelpOpen && (
+          <BiteScoreHelpModal
+            isOpen={isBiteScoreHelpOpen}
+            onClose={() => setIsBiteScoreHelpOpen(false)}
+          />
+        )}
+        {isTideGuideOpen && (
+          <TideGuideModal
+            isOpen={isTideGuideOpen}
+            onClose={() => setIsTideGuideOpen(false)}
+          />
+        )}
+        {isBeginnerGuideOpen && (
+          <BeginnerGuideModal
+            isOpen={isBeginnerGuideOpen}
+            onClose={() => setIsBeginnerGuideOpen(false)}
+          />
+        )}
+        {isFishingPhysicsOpen && (
+          <FishingPhysicsModal
+            isOpen={isFishingPhysicsOpen}
+            onClose={() => setIsFishingPhysicsOpen(false)}
+          />
+        )}
+        {isRockfishBaitOpen && (
+          <RockfishBaitModal
+            isOpen={isRockfishBaitOpen}
+            onClose={() => setIsRockfishBaitOpen(false)}
+          />
+        )}
+      </React.Suspense>
 
-      {/* 입질 종합 지수 평가 기준 설명 모달 */}
-      <BiteScoreHelpModal
-        isOpen={isBiteScoreHelpOpen}
-        onClose={() => setIsBiteScoreHelpOpen(false)}
-      />
+      {/* 연안 어종 정보 모달 */}
+      {isSpeciesInfoModalOpen && (() => {
+        const uniqueSpeciesList = Array.from(
+          new Map(Object.values(SPECIES_ENCYCLOPEDIA).map((sp) => [sp.name, sp])).values()
+        );
+        return (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
+            <div className="bg-[#0F172A] border border-slate-700/60 rounded-[16px] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+              <header className="flex items-center justify-between px-4 py-3 border-b border-slate-800 shrink-0 bg-[#0F172A]">
+                <div className="min-w-0">
+                  <h2 className="text-base font-bold text-white truncate">어종 정보 ({uniqueSpeciesList.length}종)</h2>
+                  <p className="text-[11px] text-slate-400 truncate">서식·수층·적정 수온·추천 채비·금어기 안내</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsSpeciesInfoModalOpen(false)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/60 text-xs font-semibold transition cursor-pointer shrink-0"
+                >
+                  닫기
+                </button>
+              </header>
+              <div className="p-3 border-b border-slate-800/80 flex gap-1.5 overflow-x-auto text-xs shrink-0">
+                {[
+                  { id: 'ALL', label: '전체' },
+                  { id: 'ROCKFISH', label: '락피시' },
+                  { id: 'CEPHALOPOD', label: '두족류' },
+                  { id: 'SEA_BREAM', label: '도미류' },
+                  { id: 'PELAGIC', label: '회유성' },
+                  { id: 'BENTHIC', label: '저서성' },
+                ].map((cat) => (
+                  <button
+                    type="button"
+                    key={cat.id}
+                    onClick={() => setEncyclopediaCategory(cat.id)}
+                    className={`px-2.5 py-1 rounded-lg shrink-0 transition font-medium cursor-pointer ${
+                      encyclopediaCategory === cat.id
+                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-bold'
+                        : 'bg-[#1E293B] text-slate-400 border border-slate-700/60 hover:text-slate-200'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex-1 overflow-y-auto px-4 py-2 divide-y divide-slate-800/80">
+                {uniqueSpeciesList
+                  .filter((sp) => encyclopediaCategory === 'ALL' || sp.category === encyclopediaCategory)
+                  .map((sp) => {
+                    const isExpanded = selectedEncyclopediaSpecies === sp.name;
+                    const curMonth = new Date().getMonth() + 1;
+                    const isTastiest = sp.tastiestMonths?.includes(curMonth);
+                    const isPeak = sp.peakMonths?.includes(curMonth);
+                    return (
+                      <div key={sp.name} className="py-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedEncyclopediaSpecies(isExpanded ? null : sp.name)}
+                          className="w-full py-1.5 flex items-center justify-between text-left transition cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-bold text-sm text-white truncate">{sp.name}</span>
+                            <span className="text-[11px] text-slate-400 shrink-0">{sp.categoryName.split('(')[0]}</span>
+                            {(isTastiest || isPeak) && (
+                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300 font-semibold shrink-0">
+                                {isTastiest ? '제철' : '시즌'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs font-mono text-emerald-300">{sp.tempRange.optMin}~{sp.tempRange.optMax}°C</span>
+                            <ChevronDown size={14} className={`text-slate-400 transition-transform ${isExpanded ? 'rotate-180 text-emerald-400' : ''}`} />
+                          </div>
+                        </button>
+                        {isExpanded && (
+                          <div className="pb-2.5 pt-1.5 space-y-2 text-[13.5px] text-slate-300 leading-relaxed">
+                            <p className="text-slate-100">{sp.description}</p>
+                            <ul className="space-y-1.5">
+                              <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">서식·수층:</span> {[sp.bottomName, sp.waterLayerName].filter(Boolean).join(' · ')}</li>
+                              <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">활동·조류:</span> {sp.activityName} · {sp.currentPrefName}</li>
+                              {sp.recommendedBait && (
+                                <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">채비·미끼:</span> <span className="text-emerald-300">{sp.recommendedBait}</span></li>
+                              )}
+                              {(sp.minLengthCm || sp.prohibitedPeriod) && (
+                                <li><span className="text-slate-500 mr-1.5">•</span><span className="text-amber-300">규정:</span> {[sp.minLengthCm ? `${sp.minLengthCm}cm 이하 방생` : null, sp.prohibitedPeriod ? `금어기 ${sp.prohibitedPeriod}` : null].filter(Boolean).join(' · ')}</li>
+                              )}
+                              {sp.tastiestDesc && (
+                                <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">제철:</span> {sp.tastiestDesc} ({sp.tastiestMonths?.join(', ')}월)</li>
+                              )}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* [신규 고도화: 제안 4] 3초 초간결 미니 어종 카드 팝업 */}
       <SpeciesQuickModal

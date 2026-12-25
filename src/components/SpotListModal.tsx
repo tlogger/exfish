@@ -39,6 +39,7 @@ export interface SpotRealtimeSummary {
   mulText: string;
   tideHeight: number;
   biteScore: number;
+  conditionScore?: number;
   distanceKm?: number;
 }
 
@@ -73,6 +74,7 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
 }) => {
   const [filterMethod, setFilterMethod] = React.useState<FishingMethod | 'ALL'>('ALL');
   const [onlyMySpots, setOnlyMySpots] = React.useState(false);
+  const [onlyFavorites, setOnlyFavorites] = React.useState(false);
   const [sortBy, setSortBy] = React.useState<SpotSortOption>('DISTANCE');
   const [searchFilter, setSearchFilter] = React.useState('');
 
@@ -84,6 +86,9 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
       if (spot.user_id !== 'user-me' && spot.user_id !== currentUserId) {
         return false;
       }
+    }
+    if (onlyFavorites && !favoriteSpotIds.includes(spot.id)) {
+      return false;
     }
     if (filterMethod !== 'ALL' && !spot.fishing_methods.includes(filterMethod)) {
       return false;
@@ -104,8 +109,8 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
     const envB = environmentMap[b.id];
 
     if (sortBy === 'BITESCORE') {
-      const scoreA = envA?.biteScore ?? 50;
-      const scoreB = envB?.biteScore ?? 50;
+      const scoreA = envA?.conditionScore ?? envA?.biteScore ?? 50;
+      const scoreB = envB?.conditionScore ?? envB?.biteScore ?? 50;
       return scoreB - scoreA;
     }
     if (sortBy === 'DISTANCE') {
@@ -136,9 +141,6 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
                   {sorted.length}곳
                 </span>
               </h2>
-              <p className="text-[11px] text-slate-400">
-                실시간 기상·해양·물때·입질지수를 한눈에 비교하고 탐색합니다.
-              </p>
             </div>
           </div>
           <button
@@ -176,6 +178,18 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
                 </button>
               ))}
               <button
+                type="button"
+                onClick={() => setOnlyFavorites(!onlyFavorites)}
+                className={`px-2.5 py-1 rounded-full text-xs font-medium transition flex items-center gap-1 cursor-pointer ${
+                  onlyFavorites
+                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50 font-bold'
+                    : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Star size={11} className={onlyFavorites ? 'fill-amber-400 text-amber-400' : ''} />
+                <span>즐겨찾기</span>
+              </button>
+              <button
                 onClick={() => setOnlyMySpots(!onlyMySpots)}
                 className={`px-2.5 py-1 rounded-full text-xs transition border ${
                   onlyMySpots
@@ -203,7 +217,7 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
               <SlidersHorizontal size={11} /> 정렬:
             </span>
             {[
-              { id: 'BITESCORE', label: '입질 지수' },
+              { id: 'BITESCORE', label: '낚시 여건' },
               { id: 'DISTANCE', label: `가까운 순${userCoords ? '' : ' (GPS 필요)'}` },
               { id: 'NAME', label: '가나다 순' },
               { id: 'LATEST', label: '최신 순' },
@@ -315,11 +329,11 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
                         </button>
                       )}
 
-                      {/* ExFish 입질 지수 뱃지 */}
+                      {/* ExFish 낚시 여건 점수 뱃지 */}
                       {env && (
-                        <div className="flex flex-col items-center justify-center w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-600 to-blue-700 text-white font-black shadow shrink-0">
-                          <span className="text-[9px] opacity-80 leading-none">Ex</span>
-                          <span className="text-base leading-none">{env.biteScore}</span>
+                        <div className="flex flex-col items-center justify-center w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-600 to-blue-700 text-white font-black shadow shrink-0" title="낚시 여건 점수">
+                          <span className="text-[9px] opacity-80 leading-none">여건</span>
+                          <span className="text-base leading-none">{env.conditionScore ?? env.biteScore}</span>
                         </div>
                       )}
                     </div>

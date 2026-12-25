@@ -1,6 +1,10 @@
 import * as SunCalc from 'suncalc';
 import { BiteScoreBreakdown, FishingSpot, MarineData, SpeciesBiteScore, TideDayInfo, WeatherData } from '../types';
 import { SPECIES_ENCYCLOPEDIA, SpeciesEcology } from './speciesDatabase';
+import { JP_SPECIES_DATABASE, type JpSpeciesEntry } from '../data/jpSpeciesDatabase';
+import { resolveRegionByCoord, type UiLocale } from '../core/config/countryManifest';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import { resolveJpEcoregion } from '../core/ecology/speciesRegistry';
 
 /**
  * 어종의 서식 수층(waterLayer) 및 계절, 포인트 수심을 감안한 실제 체감 수온 추정
@@ -44,43 +48,44 @@ export function estimateTargetWaterTemp(
 }
 
 /**
- * 사다리꼴 코사인 평활화(Trapezoidal Cosine Decay) 수온 활성도 계산기 (30점 만점)
+ * 사다리꼴 선형 감쇠 수온 활성도 계산기 (30점 만점)
  * 1. 최적 활성 구간 [optMin, optMax]: 30점 만점
- * 2. 완만 감점 구간 [min, optMin]: 코사인 곡선으로 10점 -> 30점
- * 3. 완만 감점 구간 [optMax, max]: 코사인 곡선으로 30점 -> 10점
+ * 2. 완만 감점 구간 [min, optMin]: 선형 곡선으로 5점 -> 30점 (최적 하한 이탈 즉시 대사량 저하 반영)
+ * 3. 완만 감점 구간 [optMax, max]: 선형 곡선으로 30점 -> 5점 (최적 상한 이탈 즉시 스트레스 저하 반영)
  * 4. 생존 한계 초과 (< min 또는 > max): 5점 고정 (생태 쇼크/비활성)
  */
 export function calculateSmoothTempScore(
   temp: number,
   tr: { min: number; optMin: number; optMax: number; max: number }
-): { score: number; matchText: string; isStress: boolean } {
+): { score: number; ratio: number; matchText: string; isStress: boolean } {
   if (temp >= tr.optMin && temp <= tr.optMax) {
     return {
       score: 30,
+      ratio: 1,
       matchText: `최적 활성수온 (${temp.toFixed(1)}°C)`,
       isStress: false,
     };
   }
 
   if (temp >= tr.min && temp < tr.optMin) {
-    // min ~ optMin 구간: 10점 -> 30점 코사인 보간
+    // min ~ optMin 구간: 5점 -> 30점 선형 보간
     const ratio = (temp - tr.min) / Math.max(0.1, tr.optMin - tr.min);
-    const smoothFactor = (1 - Math.cos(ratio * Math.PI)) / 2; // 0 to 1
-    const score = Math.round(10 + 20 * smoothFactor);
+    const score = Math.round(5 + 25 * ratio);
     return {
       score,
+      ratio,
       matchText: `적정 수온하한 (${temp.toFixed(1)}°C)`,
       isStress: false,
     };
   }
 
   if (temp > tr.optMax && temp <= tr.max) {
-    // optMax ~ max 구간: 30점 -> 10점 코사인 보간
-    const ratio = (temp - tr.optMax) / Math.max(0.1, tr.max - tr.optMax);
-    const smoothFactor = (1 + Math.cos(ratio * Math.PI)) / 2; // 1 to 0
-    const score = Math.round(10 + 20 * smoothFactor);
+    // optMax ~ max 구간: 30점 -> 5점 선형 보간
+    const ratio = 1 - (temp - tr.optMax) / Math.max(0.1, tr.max - tr.optMax);
+    const score = Math.round(5 + 25 * ratio);
     return {
       score,
+      ratio,
       matchText: `적정 수온상한 (${temp.toFixed(1)}°C)`,
       isStress: false,
     };
@@ -90,6 +95,7 @@ export function calculateSmoothTempScore(
   const isCold = temp < tr.min;
   return {
     score: 5,
+    ratio: 0,
     matchText: isCold ? `저수온 쇼크/비활성 (${temp.toFixed(1)}°C)` : `고수온 쇼크/비활성 (${temp.toFixed(1)}°C)`,
     isStress: true,
   };
@@ -422,8 +428,8 @@ export function calculateSingleSpeciesScore(
     }
   }
 
-  // 4. 지형 & 제철(계절) 적합도 (20점 만점)
-  let spotSeasonScore = 12;
+  // 4. 지형 & 제철(계절) 적합도 (20점 만점: 지형 최대 14점 + 제철 최대 +6점 / 비시즌 감점)
+  let spotSeasonScore = 8;
   // 지형 매칭
   if (
     (species.bottomType === 'ROCK_REEF' && (spot.spot_type === 'ROCK' || spot.spot_type === 'SEAWALL' || spot.spot_type === 'BREAKWATER')) ||
@@ -431,16 +437,38 @@ export function calculateSingleSpeciesScore(
     (species.bottomType === 'MUD_FLAT' && spot.spot_type === 'PIER') ||
     species.bottomType === 'OPEN_WATER'
   ) {
-    spotSeasonScore += 4;
+    spotSeasonScore += 6;
   }
 
-  // 제철 월 매칭
-  if (species.peakMonths.includes(month)) {
-    spotSeasonScore += 4;
+  // 제철 월 매칭 (원형 12개월 거리 계산)
+  const monthDist = species.peakMonths.length > 0
+    ? Math.min(
+        ...species.peakMonths.map((pm) => {
+          const d = Math.abs(pm - month);
+          return Math.min(d, 12 - d);
+        })
+      )
+    : 0;
+  if (monthDist === 0) {
+    spotSeasonScore += 6; // 제철
+  } else if (monthDist === 1) {
+    spotSeasonScore += 1; // 제철 전후 인접 월
+  } else {
+    spotSeasonScore -= 6; // 완전 비시즌 페널티 (동절기 하계어종 등 비현실적 고득점 억제)
   }
 
   const turbidityEffect = evaluateTurbidityEffect(species, tide, currentVel, region);
-  let score = Math.max(0, Math.min(100, Math.round(tempRes.score + timeRes.timeScore + currentScore + spotSeasonScore + turbidityEffect.delta)));
+  const subFactors: SpeciesBiteScore['subFactors'] = {
+    tempPct: Math.max(0, Math.min(100, Math.round((tempRes.score / 30) * 100))),
+    tideCurrentPct: Math.max(0, Math.min(100, Math.round((currentScore / 25) * 100))),
+    timePct: Math.max(0, Math.min(100, Math.round((timeRes.timeScore / 25) * 100))),
+    isStrictlyInactive: timeRes.isStrictlyInactiveTime,
+    isTempStress: tempRes.isStress,
+  };
+  const nonTempScore = timeRes.timeScore + currentScore + spotSeasonScore + turbidityEffect.delta;
+  // 변온동물 수온 활성 게이트: 최적 수온 구간을 벗어나면 시간대/조류/제철이 좋아도 대사량 저하 비율(ratio)만큼 비례 감쇠
+  const effectiveNonTempScore = nonTempScore * tempRes.ratio;
+  let score = Math.max(0, Math.min(100, Math.round(tempRes.score + effectiveNonTempScore)));
 
   // 생태 락 (Strict Inactive): 야간 휴면 주간어종 또는 주간 은신 야간어종
   if (timeRes.isStrictlyInactiveTime) {
@@ -465,6 +493,7 @@ export function calculateSingleSpeciesScore(
     tempMatch,
     effectiveTemp,
     isBottomCorrected,
+    subFactors,
   };
 }
 
@@ -556,10 +585,58 @@ export function calculateBiteScore(
   // 2. 파고에 따른 채비 쓸림 및 바닥 안착 방해 페널티 연산
   const waveSweep = evaluateWaveRigSweep(marine.waveHeight);
 
-  // 3. 평가 대상 어종 목록 결정
-  const spotActualSpecies = (spot.target_species && spot.target_species.length > 0)
-    ? spot.target_species
-    : ['우럭', '광어'];
+function jpEntryToEcology(entry: JpSpeciesEntry, locale: UiLocale): SpeciesEcology {
+  return {
+    name: entry.names[locale] || entry.names.ja,
+    scientificName: entry.scientificName,
+    category: entry.category,
+    categoryName: entry.category,
+    bottomType: entry.bottomType,
+    bottomName: entry.bottomType,
+    activityPeriod: entry.activityPeriod,
+    activityName: entry.activityPeriod,
+    waterLayer: entry.waterLayer,
+    tempRange: entry.tempRange,
+    peakMonths: entry.peakMonths,
+    currentPref: entry.currentPref,
+    currentPrefName: entry.currentPref,
+    description: entry.recommendedRig,
+    recommendedBait: entry.recommendedRig,
+  };
+}
+
+function findJpSpeciesEntry(name: string): JpSpeciesEntry | undefined {
+  const lower = name.trim().toLowerCase();
+  return JP_SPECIES_DATABASE.find(
+    (sp) =>
+      sp.canonicalId === lower ||
+      sp.names.ja === name ||
+      sp.names.ko === name ||
+      sp.names.en.toLowerCase() === lower ||
+      sp.aliases.some((a) => a.toLowerCase() === lower) ||
+      sp.names.ja.includes(name) ||
+      name.includes(sp.names.ja)
+  );
+}
+
+  // 3. 평가 대상 어종 목록 결정 (좌표 권역 기반 KR / JP 분리 — 해외에서 한국 우럭 폴백 원천 제거)
+  const spotRegion = resolveRegionByCoord(spot.lat, spot.lng);
+  const activeLocale: UiLocale = getCachedAppConfig().uiLocale ?? 'ko';
+
+  let spotActualSpecies: string[];
+  if (spotRegion === 'JP') {
+    const eco = resolveJpEcoregion(spot.lat);
+    const regionalJp = JP_SPECIES_DATABASE.filter((sp) => sp.ecoregions.includes(eco));
+    const pinnedJp = (spot.target_species || []).filter(Boolean);
+    const regionalNames = regionalJp.slice(0, 6).map((sp) => sp.names[activeLocale] || sp.names.ja);
+    spotActualSpecies = pinnedJp.length > 0
+      ? Array.from(new Set([...pinnedJp, ...regionalNames])).slice(0, 8)
+      : regionalNames;
+  } else {
+    spotActualSpecies = (spot.target_species && spot.target_species.length > 0)
+      ? spot.target_species
+      : ['우럭', '광어'];
+  }
 
   let targetNames: string[] = [];
   let isCustom = false;
@@ -580,58 +657,46 @@ export function calculateBiteScore(
     targetNames = spotActualSpecies;
   }
 
-  // 어종별 개별 점수 산출
-  const speciesScores: SpeciesBiteScore[] = targetNames.map((name) => {
-    const matchedEcology =
+  const resolveEcology = (name: string): SpeciesEcology => {
+    if (spotRegion === 'JP') {
+      const jpHit = findJpSpeciesEntry(name);
+      if (jpHit) return jpEntryToEcology(jpHit, activeLocale);
+      return jpEntryToEcology(JP_SPECIES_DATABASE[0], activeLocale);
+    }
+    return (
       SPECIES_ENCYCLOPEDIA[name] ||
       Object.values(SPECIES_ENCYCLOPEDIA).find((sp) => sp.name.includes(name) || name.includes(sp.name)) ||
-      SPECIES_ENCYCLOPEDIA['우럭'];
+      SPECIES_ENCYCLOPEDIA['우럭']
+    );
+  };
 
+  // 어종별 개별 점수 산출
+  const speciesScores: SpeciesBiteScore[] = targetNames.map((name) => {
+    const matchedEcology = resolveEcology(name);
     return calculateSingleSpeciesScore(matchedEcology, spot, weather, marine, tide, currentHour, currentMonth, now, actualDepthM);
   });
 
   // 점수 높은 순 정렬
   speciesScores.sort((a, b) => b.score - a.score);
-  const topSpecies = speciesScores[0];
 
-  // 종합 점수: 포인트 출현·대상 어종(또는 관심어종)의 상위 활성 어종 기반 평균 (최대 100점)
+  // 최고 타깃은 포인트 전체 대상어 중 해당 시각 최고 점수 어종을 우선 선정 (비활성 관심어종이 최고 타깃으로 뜨는 왜곡 방지)
+  let topSpecies = speciesScores[0];
+  if (isCustom && spotActualSpecies.length > targetNames.length) {
+    const allSpotScores = spotActualSpecies.map((name) => {
+      const existing = speciesScores.find((s) => s.speciesName === name);
+      if (existing) return existing;
+      const matchedEcology = resolveEcology(name);
+      return calculateSingleSpeciesScore(matchedEcology, spot, weather, marine, tide, currentHour, currentMonth, now, actualDepthM);
+    });
+    allSpotScores.sort((a, b) => b.score - a.score);
+    if (allSpotScores[0] && (!topSpecies || allSpotScores[0].score > topSpecies.score)) {
+      topSpecies = allSpotScores[0];
+    }
+  }
+
+  // 종합 점수: 순수 어류 생태 입질 점수 (낚시꾼 물리 여건은 대시보드 환경 점수에서 독립 평가)
   const avgSpeciesScore = aggregateSpeciesBiteScore(speciesScores.map((s) => s.score));
-
-  // 풍속/너울 및 파고 채비 쓸림 감점 반영
-  let totalScore = avgSpeciesScore;
-
-  // 파고 채비 쓸림 페널티 적용
-  if (waveSweep.penalty > 0) {
-    totalScore = Math.max(10, totalScore - waveSweep.penalty);
-  }
-
-  // 바람(상대풍향 + 풍속) 감점: 맞바람/옆바람 시 강풍 페널티 가중
-  let windPenalty = 0;
-  if (windRelation.startsWith('맞바람')) {
-    if (speed >= 7.5) windPenalty = 14;
-    else if (speed >= 5.0) windPenalty = 8;
-    else if (speed >= 3.5) windPenalty = 4;
-  } else if (windRelation.startsWith('옆바람')) {
-    if (speed >= 7.5) windPenalty = 10;
-    else if (speed >= 5.5) windPenalty = 6;
-    else if (speed >= 4.0) windPenalty = 3;
-  } else {
-    if (speed >= 8.5) windPenalty = 6;
-    else if (speed >= 6.5) windPenalty = 3;
-  }
-  if (windPenalty > 0) {
-    totalScore = Math.max(10, totalScore - windPenalty);
-  }
-
-  // 조류 과속 감점: 유속이 지나치게 빨라 채비 운용·바닥 안착이 어려운 경우
-  const curVel = marine.currentVelocity ?? 0;
-  let currentExcessPenalty = 0;
-  if (curVel >= 1.0) currentExcessPenalty = 12;
-  else if (curVel >= 0.8) currentExcessPenalty = 7;
-  else if (curVel >= 0.65) currentExcessPenalty = 3;
-  if (currentExcessPenalty > 0) {
-    totalScore = Math.max(10, totalScore - currentExcessPenalty);
-  }
+  const totalScore = avgSpeciesScore;
 
   // 브리핑 평결 생성
   let verdict = '';
@@ -639,16 +704,14 @@ export function calculateBiteScore(
     ? `내 관심어종 [${targetNames.slice(0, 2).join(', ')}${targetNames.length > 2 ? ` 외 ${targetNames.length - 2}` : ''}]`
     : `포인트 대상어 [${targetNames.slice(0, 2).join(', ')}]`;
 
-  if (waveSweep.status === 'DANGEROUS') {
-    verdict = `🌊 파고 ${marine.waveHeight.toFixed(1)}m 급증: 채비 쓸림이 극심하여 바닥 안착이 어렵습니다. (주의 출조)`;
-  } else if (topSpecies && topSpecies.score >= 80) {
+  if (topSpecies && topSpecies.score >= 80) {
     verdict = `🔥 현재 [${topSpecies.speciesName}] 입질 확률 최고 (${topSpecies.score}점)! ${topSpecies.activityMatch}`;
   } else if (totalScore >= 70) {
-    verdict = `✨ 양호한 출조 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 위주 공략 추천` : '물때와 수온이 안정적입니다.'}`;
+    verdict = `✨ 양호한 입질 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 위주 공략 추천` : '물때와 수온이 안정적입니다.'}`;
   } else if (totalScore >= 50) {
-    verdict = `⚖️ 무난한 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 입질 타이밍을 노려보세요.` : '중들물 시간대 집중 요망'}`;
+    verdict = `⚖️ 무난한 입질 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 입질 타이밍을 노려보세요.` : '중들물 시간대 집중 요망'}`;
   } else {
-    verdict = `⚠️ 까다로운 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 활동 시간대 확인 필요.` : '바람/파고에 유의하세요.'}`;
+    verdict = `⚠️ 까다로운 입질 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 활동 시간대 확인 필요.` : '수온/물때에 유의하세요.'}`;
   }
 
   return {
@@ -663,110 +726,6 @@ export function calculateBiteScore(
     speciesScores,
     targetSummaryLabel: targetLabel,
     waveSweepWarning: waveSweep.sweepWarning,
+    topSpeciesSubFactors: topSpecies?.subFactors,
   };
-}
-
-export interface GoldenWindow48h {
-  offsetHours: number;
-  timeLabel: string;
-  tideState: string;
-  topSpeciesName: string;
-  score: number;
-  reason: string;
-}
-
-/**
- * 향후 48시간 내 기상·조류·조석 위상이 교차하는 Top 3 황금 출조 시간대 자동 탐색
- */
-export function findTopGoldenWindows48h(
-  spot: FishingSpot,
-  weather: WeatherData | null,
-  marine: MarineData | null,
-  tide: TideDayInfo | null,
-  favoriteSpecies?: string[],
-  baseTime: Date = new Date()
-): GoldenWindow48h[] {
-  if (!weather || !marine || !tide) return [];
-
-  const now = new Date(baseTime.getTime());
-  const nowHour = now.getHours();
-  const candidates: GoldenWindow48h[] = [];
-
-  for (let offset = 0; offset <= 47; offset++) {
-    const tDate = new Date(now.getTime() + offset * 3600 * 1000);
-    const tHour = tDate.getHours();
-    const y = tDate.getFullYear();
-    const m = String(tDate.getMonth() + 1).padStart(2, '0');
-    const d = String(tDate.getDate()).padStart(2, '0');
-    const hh = String(tHour).padStart(2, '0');
-    const prefix = `${y}-${m}-${d}T${hh}:00`;
-
-    const wIdx = weather.hourly?.time?.findIndex((t) => t.startsWith(prefix)) ?? -1;
-    const mIdx = marine.hourly?.time?.findIndex((t) => t.startsWith(prefix)) ?? -1;
-
-    const simWeather: WeatherData =
-      offset === 0 || wIdx < 0
-        ? weather
-        : {
-            ...weather,
-            temp: weather.hourly.temp[wIdx] ?? weather.temp,
-            windSpeed: weather.hourly.windSpeed[wIdx] ?? weather.windSpeed,
-            windDirection: weather.hourly.windDirection[wIdx] ?? weather.windDirection,
-            windGust: weather.hourly.windGust?.[wIdx] ?? weather.windGust,
-          };
-
-    const simMarine: MarineData =
-      offset === 0 || mIdx < 0 || !marine.hourly
-        ? marine
-        : {
-            ...marine,
-            seaSurfaceTemp: marine.hourly.seaSurfaceTemp[mIdx] ?? marine.seaSurfaceTemp,
-            waveHeight: marine.hourly.waveHeight[mIdx] ?? marine.waveHeight,
-            currentVelocity: marine.hourly.currentVelocity[mIdx] ?? marine.currentVelocity,
-            currentDirection: marine.hourly.currentDirection[mIdx] ?? marine.currentDirection,
-          };
-
-    const curvePt =
-      tide.hourly72Curve?.find((c) => c.hour === nowHour + offset) ||
-      tide.hourlyCurve?.find((c) => c.hour === tHour);
-    const dayShift = Math.floor((nowHour + offset) / 24);
-    const simMul = (((tide.mulNumber - 1 + dayShift) % 15) + 15) % 15 + 1;
-
-    const simTide: TideDayInfo = {
-      ...tide,
-      mulNumber: simMul,
-      hourlyCurve: curvePt ? [{ ...curvePt, hour: tHour }] : tide.hourlyCurve,
-    };
-
-    const res = calculateBiteScore(spot, simWeather, simMarine, simTide, favoriteSpecies, tDate);
-    let adjustedScore = res.totalScore;
-    if (curvePt?.isFeedingTime) adjustedScore = Math.min(100, adjustedScore + 4);
-
-    const dayLabel = dayShift === 0 ? '오늘' : dayShift === 1 ? '내일' : '모레';
-    const tideState = curvePt?.stateText || '조류 변화';
-    const reason = curvePt?.isFeedingTime
-      ? `${tideState} · ${curvePt.feedingLabel || '피딩골든'}`
-      : `${tideState} · ${res.windRelation.split(' ')[0]}`;
-
-    candidates.push({
-      offsetHours: offset,
-      timeLabel: `${dayLabel} ${hh}:00`,
-      tideState,
-      topSpeciesName: res.topSpecies?.speciesName || '대상어',
-      score: adjustedScore,
-      reason,
-    });
-  }
-
-  // 점수순 정렬하되 서로 3시간 이상 떨어진 독립 피크 시간대 Top 3 선별
-  const sorted = [...candidates].sort((a, b) => b.score - a.score);
-  const picked: GoldenWindow48h[] = [];
-  for (const item of sorted) {
-    if (picked.every((p) => Math.abs(p.offsetHours - item.offsetHours) >= 3)) {
-      picked.push(item);
-    }
-    if (picked.length >= 3) break;
-  }
-
-  return picked;
 }

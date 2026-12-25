@@ -4,6 +4,8 @@
  */
 
 import type { SpotType } from '../types';
+import { calculateSinkingPhysics, getBaitSpecs } from './tackleCalibration';
+import { isOverseasCoordinate } from './tideService';
 
 export interface RealWaterDepthInfo {
   mslDepth: number; // 평균해면하 자연과학 수심 (m, dpwt)
@@ -130,9 +132,10 @@ export function resolveUnifiedWaterDepth(params: UnifiedWaterDepthParams): Unifi
     isPredictedTide = true,
   } = params;
 
+  const metersPerLng = 111320 * Math.cos((spotLat * Math.PI) / 180);
   const castDistanceM =
     targetLat != null && targetLng != null
-      ? Math.min(200, Math.round(Math.hypot((targetLat - spotLat) * 111000, (targetLng - spotLng) * 88800)))
+      ? Math.min(200, Math.round(Math.hypot((targetLat - spotLat) * 111320, (targetLng - spotLng) * metersPerLng)))
       : 0;
 
   const slopeByType: Record<SpotType, number> = {
@@ -143,7 +146,7 @@ export function resolveUnifiedWaterDepth(params: UnifiedWaterDepthParams): Unifi
     BEACH: 0.018,
   };
   let slope = slopeByType[spotType] ?? 0.05;
-  const isDeepEastOrJeju = spotLng > 129.0 || spotLat < 33.8;
+  const isDeepEastOrJeju = !isOverseasCoordinate(spotLat, spotLng) && (spotLng > 129.0 || spotLat < 33.8);
   if (isDeepEastOrJeju) {
     slope *= 1.3;
   }
@@ -204,7 +207,8 @@ export function resolveUnifiedWaterDepth(params: UnifiedWaterDepthParams): Unifi
 }
 
 /**
- * 실시간 수심 + 조류 유속 + 조류·캐스팅 상대방위각 + 봉돌 침강속도 기반 채비 바닥 안착 시간(초) 계산
+ * 실시간 수심 + 조류 유속 + 조류·캐스팅 상대방위각 기반 채비 바닥 안착 시간(초) 계산
+ * (단일 3D RK4 물리 엔진인 calculateSinkingPhysics에 위임)
  */
 export function calculateSinkTimeToBottom(
   realDepthM: number,
@@ -230,37 +234,25 @@ export function calculateSinkTimeToBottom(
     };
   }
 
-  let directionalFactor = 1.0;
-  let deltaThetaDeg: number | undefined;
-  if (castBearingDeg != null && currentDirectionDeg != null) {
-    let diff = Math.abs(currentDirectionDeg - castBearingDeg) % 360;
-    if (diff > 180) diff = 360 - diff;
-    deltaThetaDeg = Math.round(diff);
-    const rad = (diff * Math.PI) / 180;
-    // 횡조류(sin)는 원줄 배부름 항력 증가, 뒷조류(cos > 0)는 텐션 부력 상승, 맞조류(cos < 0)는 슬랙라인
-    directionalFactor = 1 + 0.18 * Math.sin(rad) + 0.12 * Math.cos(rad);
-  }
-
-  // 조류 유속 및 방향에 의한 침강 지연 (조류가 빠를수록 채비가 비스듬히 날려 수직 침강속도 저하)
-  const effectiveCurrent = Math.max(0, currentVelMPerS) * directionalFactor;
-  const driftFactor = Math.max(0.55, Math.cos(Math.min(1.05, effectiveCurrent / 1.5)));
-  const effectiveSpeed = sinkerSpeedMPerS * driftFactor;
-
-  const sinkSeconds = Math.max(1, Math.round((realDepthM / effectiveSpeed) * 10) / 10);
-  const driftOffsetM = Math.round(Math.max(0, currentVelMPerS) * sinkSeconds * 10) / 10;
-  const recommendedMinWeightG = Math.max(
-    2,
-    Math.ceil((realDepthM * 0.45 + effectiveCurrent * 9.0) * 2) / 2
+  const estWeightG = Math.max(1.5, Math.min(120, Math.round(Math.pow(sinkerSpeedMPerS / 0.25, 2) * 10) / 10));
+  const sink = calculateSinkingPhysics(
+    estWeightG,
+    realDepthM,
+    currentVelMPerS,
+    getBaitSpecs('LURE', 2, 'GRUB'),
+    {
+      castBearingDeg,
+      currentDirectionDeg,
+      peLineSize: 1.0,
+    }
   );
-  const estWeightG = Math.pow(sinkerSpeedMPerS / 0.26, 2);
-  const canReachBottom = estWeightG >= recommendedMinWeightG * 0.45 && sinkSeconds <= 90;
 
   return {
-    sinkSeconds,
-    driftOffsetM,
-    description: `수심 ${realDepthM}m 기준 바닥 착저까지 약 ${sinkSeconds}초 소요 (조류에 의한 흘림 약 ${driftOffsetM}m)`,
-    deltaThetaDeg,
-    canReachBottom,
-    recommendedMinWeightG,
+    sinkSeconds: sink.fallTimeSec,
+    driftOffsetM: sink.driftDistanceM,
+    description: `수심 ${realDepthM}m 기준 바닥 착저까지 약 ${sink.fallTimeSec}초 소요 (조류에 의한 흘림 약 ${sink.driftDistanceM}m)`,
+    deltaThetaDeg: sink.deltaThetaDeg,
+    canReachBottom: sink.canReachBottom,
+    recommendedMinWeightG: sink.recommendedMinWeightG,
   };
 }

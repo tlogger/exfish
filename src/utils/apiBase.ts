@@ -1,4 +1,5 @@
 import { isNativePlatform } from './nativeBridge';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 export type ExFishDataMode = 'local' | 'cdn' | 'supabase';
 
@@ -29,5 +30,6 @@ export function getDataMode(): ExFishDataMode {
 }
 
 export function isLocalDataMode(): boolean {
-  return getDataMode() === 'local';
+  if (getDataMode() === 'local') return true;
+  return getCachedAppConfig().storageMode === 'local_only';
 }

@@ -1,7 +1,7 @@
 import { calculateTideDay } from './tideEngine';
 import { fetchWeatherData, fetchMarineData, fetchHistoricalWeatherAndMarine } from './weatherApi';
 import { fetchKhoaWaterTemp, fetchKhoaWind } from './khoaApi';
-import { findNearestKhoaStation } from './tideService';
+import { findNearestKhoaStation, isOverseasCoordinate } from './tideService';
 
 export const MAX_PAST_SYNC_DAYS = 90;
 
@@ -101,12 +101,13 @@ export async function syncCatchEnvironment(
       else current_direction = mData.currentDirection;
       source = 'TODAY_HOURLY';
     } else {
-      // 최근 90일 이내 과거 출조: Open-Meteo 과거 시간별 + KHOA 시각별 실측 병렬 복원
+      // 최근 90일 이내 과거 출조: Open-Meteo 과거 시간별 + 국내에 한해 KHOA 시각별 실측 병렬 복원
+      const overseas = isOverseasCoordinate(lat, lng);
       const nearest = findNearestKhoaStation(lat, lng);
       const [hist, khoaTemp, khoaWind] = await Promise.all([
         fetchHistoricalWeatherAndMarine(lat, lng, dateStr, targetHour),
-        fetchKhoaWaterTemp(nearest.station.code, dateStr, timeStr).catch(() => null),
-        fetchKhoaWind(nearest.station.code, dateStr, timeStr).catch(() => null),
+        overseas ? Promise.resolve(null) : fetchKhoaWaterTemp(nearest.station.code, dateStr, timeStr).catch(() => null),
+        overseas ? Promise.resolve(null) : fetchKhoaWind(nearest.station.code, dateStr, timeStr).catch(() => null),
       ]);
 
       if (hist.temp != null) temp = hist.temp;

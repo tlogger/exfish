@@ -1,5 +1,4 @@
 import React from 'react';
-import { MapMarker, Polygon, Polyline } from 'react-kakao-maps-sdk';
 import { Check, RotateCcw, Undo2, X } from 'lucide-react';
 import type { RestrictionScope } from '../types/prohibitedZone';
 import { validateDrawnPoints } from '../utils/zoneSpatial';
@@ -25,7 +24,6 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
   onCancel,
   onSuccess,
 }) => {
-  const [closedPreview, setClosedPreview] = React.useState(false);
   const [showConfirmModal, setShowConfirmModal] = React.useState(false);
   const [zoneName, setZoneName] = React.useState('');
   const [restrictionScope, setRestrictionScope] = React.useState<RestrictionScope>('all_year');
@@ -35,7 +33,6 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
 
   React.useEffect(() => {
     if (!active) {
-      setClosedPreview(false);
       setShowConfirmModal(false);
       setErrorMsg(null);
       setZoneName('');
@@ -52,7 +49,6 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
       return;
     }
     setErrorMsg(null);
-    setClosedPreview(true);
     setShowConfirmModal(true);
   };
 
@@ -87,32 +83,6 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
 
   return (
     <>
-      {points.map((pt, idx) => (
-        <MapMarker
-          key={`dz_pt_${idx}`}
-          position={pt}
-          image={{
-            src: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="6" fill="%23f97316" stroke="white" stroke-width="2"/></svg>',
-            size: { width: 16, height: 16 },
-          }}
-        />
-      ))}
-
-      {!closedPreview && points.length >= 2 && (
-        <Polyline path={points} strokeWeight={3} strokeColor="#f97316" strokeOpacity={0.95} strokeStyle="solid" />
-      )}
-
-      {closedPreview && points.length >= 3 && (
-        <Polygon
-          path={points}
-          strokeWeight={3}
-          strokeColor="#f97316"
-          strokeOpacity={0.95}
-          fillColor="#fb923c"
-          fillOpacity={0.28}
-        />
-      )}
-
       <div
         className="fixed inset-x-0 bottom-5 z-[60] mx-auto flex w-[calc(100%-24px)] max-w-md flex-col gap-2 rounded-2xl border border-orange-500/40 bg-slate-900/95 p-3 text-slate-100 shadow-2xl backdrop-blur-md"
         onClick={(e) => e.stopPropagation()}
@@ -121,7 +91,7 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
           <span className="font-semibold text-orange-300">
             금지구역 작도 중 · 꼭짓점 {points.length}개 (3~60개)
           </span>
-          <span className="text-[11px] text-slate-400">위성 지도를 탭해 경계 지정</span>
+          <span className="text-[11px] text-slate-400">지도를 탭해 경계 지정</span>
         </div>
 
         {errorMsg && !showConfirmModal && (
@@ -132,10 +102,7 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => {
-                setClosedPreview(false);
-                onUndo();
-              }}
+              onClick={onUndo}
               disabled={points.length === 0}
               className="flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-40"
             >
@@ -144,10 +111,7 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setClosedPreview(false);
-                onReset();
-              }}
+              onClick={onReset}
               disabled={points.length === 0}
               className="flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-40"
             >
@@ -240,10 +204,7 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
               <button
                 type="button"
                 disabled={submitting}
-                onClick={() => {
-                  setClosedPreview(false);
-                  setShowConfirmModal(false);
-                }}
+                onClick={() => setShowConfirmModal(false)}
                 className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700"
               >
                 다시 수정

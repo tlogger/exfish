@@ -2,15 +2,30 @@
 // 웹(Vercel) 및 네이티브 APK(https://localhost) 모두 동일한 Edge CDN 캐시를 공유하여
 // Open-Meteo 단일 오리진 버스트/타임아웃 및 IP 레이트 리밋을 방지합니다.
 
+import { setCorsHeaders } from './_lib/auth';
+
 const UPSTREAM_MAP: Record<string, string> = {
   forecast: 'https://api.open-meteo.com/v1/forecast',
   marine: 'https://marine-api.open-meteo.com/v1/marine',
 };
 
+const ALLOWED_QUERY_PARAMS = new Set([
+  'latitude',
+  'longitude',
+  'current',
+  'hourly',
+  'models',
+  'wind_speed_unit',
+  'forecast_days',
+  'start_date',
+  'end_date',
+  'timezone',
+]);
+
 export default async function handler(req: any, res: any) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (!setCorsHeaders(res, 'GET, OPTIONS', req)) {
+    return res.status(403).json({ error: 'Forbidden origin' });
+  }
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
@@ -31,6 +46,9 @@ export default async function handler(req: any, res: any) {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(req.query || {})) {
     if (k === '__path' || v === undefined) continue;
+    if (!ALLOWED_QUERY_PARAMS.has(k)) {
+      return res.status(400).json({ error: `Disallowed query parameter: ${k}` });
+    }
     params.set(k, Array.isArray(v) ? String(v[0]) : String(v));
   }
 

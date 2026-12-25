@@ -99,6 +99,7 @@ const OPEN_METEO_TIMEOUT_MS = 6000;
 const OPEN_METEO_FAILURE_CACHE_MS = 2 * 60 * 1000; // 실패 시 2분 메모리 네거티브 캐시
 const OPEN_METEO_CIRCUIT_THRESHOLD = 3; // 연속 3회 실패 시 서킷 오픈
 const OPEN_METEO_CIRCUIT_OPEN_MS = 3 * 60 * 1000; // 서킷 오픈 유지 3분
+const OPEN_METEO_PROXY_FALLBACK_OPEN_MS = 5 * 60 * 1000; // 네이티브 프록시 429/5xx 시 5분 직접 호출 폴백
 const MAX_CONCURRENT_OPEN_METEO = 4;
 
 type OpenMeteoEndpoint = 'forecast' | 'marine';
@@ -107,6 +108,25 @@ const circuitState: Record<OpenMeteoEndpoint, { failures: number; openUntil: num
   forecast: { failures: 0, openUntil: 0 },
   marine: { failures: 0, openUntil: 0 },
 };
+
+const proxyDirectFallbackState: Record<OpenMeteoEndpoint, { failures: number; openUntil: number }> = {
+  forecast: { failures: 0, openUntil: 0 },
+  marine: { failures: 0, openUntil: 0 },
+};
+
+function isCommercialOpenMeteoEnabled(): boolean {
+  try {
+    return (import.meta as any)?.env?.VITE_OPEN_METEO_COMMERCIAL === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function getDirectOpenMeteoEndpointUrl(endpoint: OpenMeteoEndpoint): string {
+  return endpoint === 'marine'
+    ? 'https://marine-api.open-meteo.com/v1/marine'
+    : 'https://api.open-meteo.com/v1/forecast';
+}
 
 let activeOpenMeteoRequests = 0;
 const openMeteoQueue: Array<() => void> = [];
@@ -125,9 +145,15 @@ async function runWithOpenMeteoLimit<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
-/** 웹은 /api-openmeteo, 네이티브 APK는 Vercel CDN 프록시 절대 URL, 테스트/SSR은 직접 엔드포인트 사용 */
+/** 웹은 /api-openmeteo, 네이티브 APK는 Vercel CDN 프록시 절대 URL(429/5xx 폴백 시 직접 호출), 테스트/SSR은 직접 엔드포인트 사용 */
 export function getOpenMeteoEndpointUrl(endpoint: OpenMeteoEndpoint): string {
   if (isNativePlatform()) {
+    if (
+      !isCommercialOpenMeteoEnabled() &&
+      proxyDirectFallbackState[endpoint].openUntil > Date.now()
+    ) {
+      return getDirectOpenMeteoEndpointUrl(endpoint);
+    }
     return `https://exfish.vercel.app/api-openmeteo/${endpoint}`;
   }
   if (
@@ -138,12 +164,10 @@ export function getOpenMeteoEndpointUrl(endpoint: OpenMeteoEndpoint): string {
   ) {
     return `/api-openmeteo/${endpoint}`;
   }
-  return endpoint === 'marine'
-    ? 'https://marine-api.open-meteo.com/v1/marine'
-    : 'https://api.open-meteo.com/v1/forecast';
+  return getDirectOpenMeteoEndpointUrl(endpoint);
 }
 
-function snapOpenMeteoCoord(value: number): string {
+export function snapOpenMeteoCoord(value: number): string {
   return (Math.round(value * 50) / 50).toFixed(2); // 0.02°(~2.2km) 격자 스냅으로 CDN 캐시 적중률 향상
 }
 
@@ -155,9 +179,14 @@ function createTimeoutSignal(ms: number): AbortSignal | undefined {
 }
 
 async function fetchOpenMeteoWithGuard(endpoint: OpenMeteoEndpoint, url: string): Promise<Response> {
+  const isNativeProxyUrl = isNativePlatform() && url.includes('/api-openmeteo/');
+  const proxyFb = proxyDirectFallbackState[endpoint];
   const st = circuitState[endpoint];
   if (st.openUntil > Date.now()) {
-    throw new Error(`Open-Meteo ${endpoint} circuit open`);
+    // 네이티브에서 프록시 429/5xx 폴백이 열린 상태라면 직접 호출로 우회 허용
+    if (!(isNativePlatform() && !isCommercialOpenMeteoEnabled() && proxyFb.openUntil > Date.now() && !isNativeProxyUrl)) {
+      throw new Error(`Open-Meteo ${endpoint} circuit open`);
+    }
   }
 
   return runWithOpenMeteoLimit(async () => {
@@ -167,10 +196,24 @@ async function fetchOpenMeteoWithGuard(endpoint: OpenMeteoEndpoint, url: string)
       if (res.ok) {
         st.failures = 0;
         st.openUntil = 0;
+        if (isNativeProxyUrl) {
+          proxyFb.failures = 0;
+          proxyFb.openUntil = 0;
+        }
       } else if (res.status === 429 || res.status >= 500) {
-        st.failures++;
-        if (st.failures >= OPEN_METEO_CIRCUIT_THRESHOLD) {
-          st.openUntil = Date.now() + OPEN_METEO_CIRCUIT_OPEN_MS;
+        if (isNativeProxyUrl && !isCommercialOpenMeteoEnabled()) {
+          proxyFb.failures++;
+          if (proxyFb.failures >= OPEN_METEO_CIRCUIT_THRESHOLD) {
+            proxyFb.openUntil = Date.now() + OPEN_METEO_PROXY_FALLBACK_OPEN_MS;
+            // 직접 호출 전환 직후에는 일반 서킷을 초기화하여 즉시 직접 호출 가능하도록 허용
+            st.failures = 0;
+            st.openUntil = 0;
+          }
+        } else {
+          st.failures++;
+          if (st.failures >= OPEN_METEO_CIRCUIT_THRESHOLD) {
+            st.openUntil = Date.now() + OPEN_METEO_CIRCUIT_OPEN_MS;
+          }
         }
       }
       return res;
@@ -192,14 +235,27 @@ export function resetOpenMeteoClientState(): void {
   inFlightMarineRequests.clear();
   circuitState.forecast = { failures: 0, openUntil: 0 };
   circuitState.marine = { failures: 0, openUntil: 0 };
+  proxyDirectFallbackState.forecast = { failures: 0, openUntil: 0 };
+  proxyDirectFallbackState.marine = { failures: 0, openUntil: 0 };
+}
+
+export interface OpenMeteoFetchOptions {
+  forecastDays?: number;
 }
 
 /** Open-Meteo Weather Forecast API (Windy.com과 100% 동일한 ECMWF IFS HRES 9km 고해상도 모델 `ecmwf_ifs`) 호출 (15분 캐시 적용) */
-export async function fetchWeatherData(lat: number, lng: number): Promise<WeatherData> {
+export async function fetchWeatherData(
+  lat: number,
+  lng: number,
+  options?: OpenMeteoFetchOptions
+): Promise<WeatherData> {
+  const forecastDays = Math.max(1, Math.min(7, Math.round(options?.forecastDays ?? 4)));
+  const maxHours = forecastDays * 24;
   // 해안선/방조제 좌표가 내륙 격자로 밀리지 않도록 0.01°(약 1km) 정밀도 유지
   const gridLat = Math.round(lat * 100) / 100;
   const gridLng = Math.round(lng * 100) / 100;
-  const cacheKey = `exfish_weather_v4_${gridLat.toFixed(2)}_${gridLng.toFixed(2)}`;
+  const daysSuffix = forecastDays === 4 ? '' : `_d${forecastDays}`;
+  const cacheKey = `exfish_weather_v4_${gridLat.toFixed(2)}_${gridLng.toFixed(2)}${daysSuffix}`;
 
   // 1. 메모리 캐시 검사
   const mem = memoryWeatherCache.get(cacheKey);
@@ -232,13 +288,14 @@ export async function fetchWeatherData(lat: number, lng: number): Promise<Weathe
     const baseUrl = getOpenMeteoEndpointUrl('forecast');
     const qLat = snapOpenMeteoCoord(lat);
     const qLng = snapOpenMeteoCoord(lng);
-    const url = `${baseUrl}?latitude=${qLat}&longitude=${qLng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&models=ecmwf_ifs&wind_speed_unit=ms&forecast_days=4&timezone=Asia%2FSeoul`;
+    const url = `${baseUrl}?latitude=${qLat}&longitude=${qLng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&models=ecmwf_ifs&wind_speed_unit=ms&forecast_days=${forecastDays}&timezone=auto`;
 
     try {
       let res = await fetchOpenMeteoWithGuard('forecast', url);
       // 만약 ecmwf_ifs 일시 오류 시 ecmwf_ifs025 모델로 1회 안전 폴백
       if (!res.ok) {
-        const fallbackUrl = `${baseUrl}?latitude=${qLat}&longitude=${qLng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&models=ecmwf_ifs025&wind_speed_unit=ms&forecast_days=4&timezone=Asia%2FSeoul`;
+        const fallbackBaseUrl = getOpenMeteoEndpointUrl('forecast');
+        const fallbackUrl = `${fallbackBaseUrl}?latitude=${qLat}&longitude=${qLng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&models=ecmwf_ifs025&wind_speed_unit=ms&forecast_days=${forecastDays}&timezone=auto`;
         res = await fetchOpenMeteoWithGuard('forecast', fallbackUrl);
       }
 
@@ -255,8 +312,8 @@ export async function fetchWeatherData(lat: number, lng: number): Promise<Weathe
       const rawGust = current.wind_gusts_10m != null ? Math.round(current.wind_gusts_10m * 10) / 10 : finalWindSpeed;
       const finalWindGust = Math.max(rawGust, finalWindSpeed);
 
-      const hourlyWindSpeed = (data.hourly?.wind_speed_10m?.slice(0, 96) || []).map((v: number) => Math.round(v * 10) / 10);
-      const hourlyRawGust = data.hourly?.wind_gusts_10m?.slice(0, 96) || [];
+      const hourlyWindSpeed = (data.hourly?.wind_speed_10m?.slice(0, maxHours) || []).map((v: number) => Math.round(v * 10) / 10);
+      const hourlyRawGust = data.hourly?.wind_gusts_10m?.slice(0, maxHours) || [];
       const hourlyWindGust = hourlyWindSpeed.map((spd: number, idx: number) => {
         const g = hourlyRawGust[idx] != null ? Math.round(hourlyRawGust[idx] * 10) / 10 : spd;
         return Math.max(g, spd);
@@ -272,16 +329,18 @@ export async function fetchWeatherData(lat: number, lng: number): Promise<Weathe
         windDirection: finalWindDir,
         windGust: finalWindGust,
         pressureHpa: typeof current.surface_pressure === 'number' ? Math.round(current.surface_pressure * 10) / 10 : 1013.25,
+        utcOffsetSeconds: typeof data.utc_offset_seconds === 'number' ? data.utc_offset_seconds : undefined,
         isObserved: false,
         hourly: {
-          time: data.hourly?.time?.slice(0, 96) || [],
-          temp: (data.hourly?.temperature_2m?.slice(0, 96) || []).map((v: number) => Math.round(v * 10) / 10),
+          time: data.hourly?.time?.slice(0, maxHours) || [],
+          temp: (data.hourly?.temperature_2m?.slice(0, maxHours) || []).map((v: number) => Math.round(v * 10) / 10),
+          apparentTemp: Array.isArray(data.hourly?.apparent_temperature) ? data.hourly.apparent_temperature.slice(0, maxHours).map((v: number) => Math.round(v * 10) / 10) : undefined,
           windSpeed: hourlyWindSpeed,
-          windDirection: data.hourly?.wind_direction_10m?.slice(0, 96) || [],
+          windDirection: data.hourly?.wind_direction_10m?.slice(0, maxHours) || [],
           windGust: hourlyWindGust,
-          pop: data.hourly?.precipitation_probability?.slice(0, 96) || [],
-          weatherCode: data.hourly?.weather_code?.slice(0, 96) || [],
-          pressureHpa: Array.isArray(data.hourly?.surface_pressure) ? data.hourly.surface_pressure.slice(0, 96) : undefined,
+          pop: data.hourly?.precipitation_probability?.slice(0, maxHours) || [],
+          weatherCode: data.hourly?.weather_code?.slice(0, maxHours) || [],
+          pressureHpa: Array.isArray(data.hourly?.surface_pressure) ? data.hourly.surface_pressure.slice(0, maxHours) : undefined,
         },
       };
 
@@ -337,10 +396,17 @@ export async function fetchWeatherData(lat: number, lng: number): Promise<Weathe
 }
 
 /** Open-Meteo Marine API 호출 및 국립해양조사원 실측 수온 & ROMS 해류 융합 (단위 km/h -> m/s 정규화, 15분 캐시 적용) */
-export async function fetchMarineData(lat: number, lng: number): Promise<MarineData> {
+export async function fetchMarineData(
+  lat: number,
+  lng: number,
+  options?: OpenMeteoFetchOptions
+): Promise<MarineData> {
+  const forecastDays = Math.max(1, Math.min(7, Math.round(options?.forecastDays ?? 4)));
+  const maxHours = forecastDays * 24;
   const gridLat = Math.round(lat * 100) / 100;
   const gridLng = Math.round(lng * 100) / 100;
-  const cacheKey = `exfish_marine_v4_${gridLat.toFixed(2)}_${gridLng.toFixed(2)}`;
+  const daysSuffix = forecastDays === 4 ? '' : `_d${forecastDays}`;
+  const cacheKey = `exfish_marine_v4_${gridLat.toFixed(2)}_${gridLng.toFixed(2)}${daysSuffix}`;
 
   // 1. 메모리 캐시 검사
   const mem = memoryMarineCache.get(cacheKey);
@@ -371,7 +437,7 @@ export async function fetchMarineData(lat: number, lng: number): Promise<MarineD
     const baseUrl = getOpenMeteoEndpointUrl('marine');
     const qLat = snapOpenMeteoCoord(lat);
     const qLng = snapOpenMeteoCoord(lng);
-    const url = `${baseUrl}?latitude=${qLat}&longitude=${qLng}&current=wave_height,wave_direction,wave_period,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&hourly=wave_height,wave_period,sea_surface_temperature,ocean_current_velocity,ocean_current_direction&forecast_days=4&timezone=Asia%2FSeoul`;
+    const url = `${baseUrl}?latitude=${qLat}&longitude=${qLng}&current=wave_height,wave_direction,wave_period,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&hourly=wave_height,wave_period,sea_surface_temperature,ocean_current_velocity,ocean_current_direction&forecast_days=${forecastDays}&timezone=auto`;
 
     const nearest = findNearestKhoaStation(lat, lng);
     const khoaTempPromise = isOverseasCoordinate(lat, lng) ? Promise.resolve(null) : getCachedKhoaWaterTemp(nearest.station.code).catch(() => null);
@@ -417,7 +483,7 @@ export async function fetchMarineData(lat: number, lng: number): Promise<MarineD
       }
 
       // hourly currentVelocity도 km/h -> m/s로 일관되게 정규화
-      const hourlyCurrentVel = (hourly?.ocean_current_velocity?.slice(0, 96) || []).map(
+      const hourlyCurrentVel = (hourly?.ocean_current_velocity?.slice(0, maxHours) || []).map(
         (kmh: number | null) => (kmh != null ? Math.round((kmh / 3.6) * 100) / 100 : 0.25)
       );
 
@@ -428,16 +494,17 @@ export async function fetchMarineData(lat: number, lng: number): Promise<MarineD
         wavePeriod: current.wave_period != null ? Math.round(current.wave_period) : 5,
         currentVelocity: finalCurrentVel,
         currentDirection: finalCurrentDir,
+        utcOffsetSeconds: typeof data.utc_offset_seconds === 'number' ? data.utc_offset_seconds : undefined,
         isObservedTemp,
         observedTempStationName,
         isRomsCurrent,
         hourly: {
-          time: hourly?.time?.slice(0, 96) || [],
-          seaSurfaceTemp: hourly?.sea_surface_temperature?.slice(0, 96) || [],
-          waveHeight: hourly?.wave_height?.slice(0, 96) || [],
-          wavePeriod: hourly?.wave_period?.slice(0, 96) || [],
+          time: hourly?.time?.slice(0, maxHours) || [],
+          seaSurfaceTemp: hourly?.sea_surface_temperature?.slice(0, maxHours) || [],
+          waveHeight: hourly?.wave_height?.slice(0, maxHours) || [],
+          wavePeriod: hourly?.wave_period?.slice(0, maxHours) || [],
           currentVelocity: hourlyCurrentVel,
-          currentDirection: hourly?.ocean_current_direction?.slice(0, 96) || [],
+          currentDirection: hourly?.ocean_current_direction?.slice(0, maxHours) || [],
         },
       };
 
@@ -495,12 +562,14 @@ export function getWindyWebUrl(lat: number, lng: number): string {
 }
 
 /** 단위 변환 헬퍼 */
-export function formatWindSpeed(valMs: number, unit: 'ms' | 'knot' | 'kmh'): string {
+export function formatWindSpeed(valMs: number, unit: 'ms' | 'knot' | 'kmh' | 'mph'): string {
   switch (unit) {
     case 'knot':
       return `${(valMs * 1.94384).toFixed(1)} kt`;
     case 'kmh':
       return `${(valMs * 3.6).toFixed(1)} km/h`;
+    case 'mph':
+      return `${(valMs * 2.23694).toFixed(1)} mph`;
     case 'ms':
     default:
       return `${valMs.toFixed(1)} m/s`;
@@ -582,8 +651,8 @@ export async function fetchHistoricalWeatherAndMarine(
   const qLat = snapOpenMeteoCoord(lat);
   const qLng = snapOpenMeteoCoord(lng);
 
-  const weatherUrl = `${getOpenMeteoEndpointUrl('forecast')}?latitude=${qLat}&longitude=${qLng}&hourly=temperature_2m,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&start_date=${dateStr}&end_date=${dateStr}&timezone=Asia%2FSeoul`;
-  const marineUrl = `${getOpenMeteoEndpointUrl('marine')}?latitude=${qLat}&longitude=${qLng}&hourly=wave_height,wave_period,sea_surface_temperature,ocean_current_velocity,ocean_current_direction&start_date=${dateStr}&end_date=${dateStr}&timezone=Asia%2FSeoul`;
+  const weatherUrl = `${getOpenMeteoEndpointUrl('forecast')}?latitude=${qLat}&longitude=${qLng}&hourly=temperature_2m,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&start_date=${dateStr}&end_date=${dateStr}&timezone=auto`;
+  const marineUrl = `${getOpenMeteoEndpointUrl('marine')}?latitude=${qLat}&longitude=${qLng}&hourly=wave_height,wave_period,sea_surface_temperature,ocean_current_velocity,ocean_current_direction&start_date=${dateStr}&end_date=${dateStr}&timezone=auto`;
 
   const [wRes, mRes] = await Promise.allSettled([
     fetchOpenMeteoWithGuard('forecast', weatherUrl),

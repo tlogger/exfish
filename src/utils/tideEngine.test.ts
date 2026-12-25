@@ -2,9 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   calculateTideDay,
   findNearestHarbor,
+  formatJapanTideName,
   getDistanceKm,
   getMoonAge,
   getMulInfo,
+  updateTideCursor,
 } from './tideEngine';
 
 describe('tideEngine astronomical and tidal calculations', () => {
@@ -267,5 +269,37 @@ describe('tideEngine astronomical and tidal calculations', () => {
     expect(states.has('들물')).toBe(true);
     expect(states.has('날물')).toBe(true);
     expect(sokchoTide.hourlyCurve.some((c) => typeof c.normalizedSlope === 'number')).toBe(true);
+  });
+
+  it('updateTideCursor moves isCurrent without overwriting cached overseas tide heights and detects local date rollover', () => {
+    const baseDate = new Date('2026-11-11T10:00:00+09:00');
+    const cached = calculateTideDay(35.61, 139.77, baseDate);
+    // Inject synthetic overseas height at hour 14 to verify it is preserved untouched
+    const customCurve = cached.hourlyCurve.map((p) => (p.hour === 14 ? { ...p, height: 999 } : p));
+    const seeded = { ...cached, hourlyCurve: customCurve };
+
+    // Same local day at 14:15 JST (+9h = 32400s)
+    const sameDayRes = updateTideCursor(seeded, new Date('2026-11-11T14:15:00+09:00').getTime(), 32400);
+    expect(sameDayRes.needsDateRefresh).toBe(false);
+    const h14 = sameDayRes.tideDayInfo.hourlyCurve.find((p) => p.hour === 14);
+    const h10 = sameDayRes.tideDayInfo.hourlyCurve.find((p) => p.hour === 10);
+    expect(h14?.height).toBe(999);
+    expect(h14?.isCurrent).toBe(true);
+    expect(h10?.isCurrent).toBe(false);
+
+    // Next local day 00:05 JST -> needsDateRefresh = true
+    const nextDayRes = updateTideCursor(seeded, new Date('2026-11-12T00:05:00+09:00').getTime(), 32400);
+    expect(nextDayRes.needsDateRefresh).toBe(true);
+  });
+
+  it('formatJapanTideName maps lunar day (1..30) to standard Japanese 5-stage 潮名', () => {
+    expect(formatJapanTideName(1)).toBe('大潮');
+    expect(formatJapanTideName(4)).toBe('中潮');
+    expect(formatJapanTideName(8)).toBe('小潮');
+    expect(formatJapanTideName(10)).toBe('長潮');
+    expect(formatJapanTideName(11)).toBe('若潮');
+    expect(formatJapanTideName(15)).toBe('大潮');
+    expect(formatJapanTideName(25)).toBe('長潮');
+    expect(formatJapanTideName(26)).toBe('若潮');
   });
 });

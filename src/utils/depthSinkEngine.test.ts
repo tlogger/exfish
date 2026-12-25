@@ -85,4 +85,51 @@ describe('depthSinkEngine depth datum calibration and sink times', () => {
     expect(cross.sinkSeconds).toBeGreaterThan(oncoming.sinkSeconds);
     expect(cross.recommendedMinWeightG).toBeGreaterThan(2);
   });
+
+  it('uses latitude-compensated longitude scaling (cos(lat)) instead of fixed 88800m', () => {
+    // At 60°N, cos(60°) = 0.5 -> 0.001° longitude is ~55.7m (NOT ~88.8m)
+    const highLat = resolveUnifiedWaterDepth({
+      spotLat: 60.0,
+      spotLng: 10.0,
+      targetLat: 60.0,
+      targetLng: 10.001,
+      spotType: 'ROCK',
+      khoaDpwt: 5.0,
+      datumZ0: 1.0,
+      tideHeightCm: 100,
+    });
+    expect(highLat.castDistanceM).toBeGreaterThanOrEqual(54);
+    expect(highLat.castDistanceM).toBeLessThanOrEqual(58);
+  });
+
+  it('does not apply Korean East-Sea/Jeju deep slope bonus to overseas coordinates (Tokyo/Okinawa)', () => {
+    // Tokyo Bay (35.61, 139.77) has lng > 129.0, Okinawa (26.21, 127.68) has lat < 33.8
+    // Compare with KR West coast reference (36.5, 126.4) under identical inputs
+    const krWest = resolveUnifiedWaterDepth({
+      spotLat: 36.5,
+      spotLng: 126.4,
+      spotType: 'ROCK',
+      khoaDpwt: null,
+      datumZ0: 2.0,
+      tideHeightCm: 200,
+    });
+    const tokyo = resolveUnifiedWaterDepth({
+      spotLat: 35.61,
+      spotLng: 139.77,
+      spotType: 'ROCK',
+      khoaDpwt: null,
+      datumZ0: 2.0,
+      tideHeightCm: 200,
+    });
+    const okinawa = resolveUnifiedWaterDepth({
+      spotLat: 26.21,
+      spotLng: 127.68,
+      spotType: 'ROCK',
+      khoaDpwt: null,
+      datumZ0: 2.0,
+      tideHeightCm: 200,
+    });
+    expect(tokyo.realDepthM).toBe(krWest.realDepthM);
+    expect(okinawa.realDepthM).toBe(krWest.realDepthM);
+  });
 });

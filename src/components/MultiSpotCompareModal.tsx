@@ -15,6 +15,7 @@ interface MultiSpotCompareModalProps {
   onClose: () => void;
   allSpots: FishingSpot[];
   selectedSpotIds: string[];
+  favoriteSpotIds?: string[];
   onChangeSpotIds: (ids: string[]) => void;
   onSelectSpot?: (spot: FishingSpot) => void;
 }
@@ -33,6 +34,7 @@ export const MultiSpotCompareModal: React.FC<MultiSpotCompareModalProps> = ({
   onClose,
   allSpots,
   selectedSpotIds,
+  favoriteSpotIds = [],
   onChangeSpotIds,
   onSelectSpot,
 }) => {
@@ -53,8 +55,13 @@ export const MultiSpotCompareModal: React.FC<MultiSpotCompareModalProps> = ({
     return allSpots
       .filter((s) => !selectedSpotIds.includes(s.id))
       .filter((s) => !q || s.name.toLowerCase().includes(q) || s.target_species.some((sp) => sp.toLowerCase().includes(q)))
-      .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  }, [allSpots, selectedSpotIds, spotSearch]);
+      .sort((a, b) => {
+        const aFav = favoriteSpotIds.includes(a.id);
+        const bFav = favoriteSpotIds.includes(b.id);
+        if (aFav !== bFav) return aFav ? -1 : 1;
+        return a.name.localeCompare(b.name, 'ko');
+      });
+  }, [allSpots, favoriteSpotIds, selectedSpotIds, spotSearch]);
 
   // 후보 포인트 진입 시 1회 병렬 로드 (Promise.allSettled — 이후 시점 변경은 0-API)
   useEffect(() => {
@@ -213,7 +220,9 @@ export const MultiSpotCompareModal: React.FC<MultiSpotCompareModalProps> = ({
               >
                 <option value="">후보지 추가</option>
                 {availableToAdd.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
+                  <option key={s.id} value={s.id}>
+                    {favoriteSpotIds.includes(s.id) ? `★ ${s.name}` : s.name}
+                  </option>
                 ))}
               </select>
             </div>

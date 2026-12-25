@@ -1,14 +1,11 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckSquare,
   Square,
-  Shield,
-  Fish,
-  Sun,
   Share2,
   RotateCcw,
   X,
-  CheckCircle2,
 } from 'lucide-react';
 
 interface ChecklistItem {
@@ -20,7 +17,6 @@ interface ChecklistItem {
 }
 
 const DEFAULT_CHECKLIST: ChecklistItem[] = [
-  // 1. 생명 안전 & 방재
   {
     id: 'safe-1',
     category: 'SAFETY',
@@ -49,8 +45,6 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
     detail: '밑걸림 시 빠른 합사 커팅 및 고기 입술 바늘 안전 제거',
     essential: false,
   },
-
-  // 2. 태클 & 채비
   {
     id: 'tackle-1',
     category: 'TACKLE',
@@ -79,8 +73,6 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
     detail: '손 씻기 및 바닷물 취수, 안전한 물고기 제압',
     essential: false,
   },
-
-  // 3. 편의 & 위생 & 환경보호
   {
     id: 'comf-1',
     category: 'COMFORT',
@@ -121,257 +113,173 @@ interface ChecklistModalProps {
 export const ChecklistModal: React.FC<ChecklistModalProps> = ({
   isOpen,
   onClose,
-  spotName = '출조 포인트',
-  mulText = '물때 확인 요망',
+  spotName,
+  mulText,
 }) => {
   const [checkedIds, setCheckedIds] = React.useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem('exfish_checklist_v1');
-      return saved ? JSON.parse(saved) : ['safe-1', 'safe-2'];
+      const saved = localStorage.getItem('exfish_checklist_checked');
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      return ['safe-1', 'safe-2'];
+      return [];
     }
   });
 
-  const [copied, setCopied] = React.useState(false);
-
-  // 로컬스토리지 자동 영구 저장
-  const toggleItem = (id: string) => {
-    setCheckedIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id];
-      try {
-        localStorage.setItem('exfish_checklist_v1', JSON.stringify(next));
-      } catch (e) {
-        console.error(e);
-      }
-      return next;
-    });
-  };
-
-  const handleReset = () => {
-    if (confirm('체크리스트를 초기화하시겠습니까?')) {
-      setCheckedIds([]);
-      try {
-        localStorage.removeItem('exfish_checklist_v1');
-      } catch (e) {
-        console.error(e);
-      }
-    }
-  };
-
-  const totalCount = DEFAULT_CHECKLIST.length;
-  const completedCount = checkedIds.length;
-  const percent = Math.round((completedCount / totalCount) * 100);
-
-  // 동행 출조자 공유 메시지 생성
-  const handleShare = async () => {
-    const uncompleted = DEFAULT_CHECKLIST.filter((i) => !checkedIds.includes(i.id));
-    const text = `[ExFish 🎒 출조 준비 & 안전 체크리스트]
-📍 출조지: ${spotName} (${mulText})
-📊 준비 완료도: ${completedCount}/${totalCount} (${percent}%)
-${uncompleted.length > 0 ? `\n⚠️ 아직 챙기지 않은 품목:\n${uncompleted.map((u) => `· ${u.text}`).join('\n')}` : '\n🎉 모든 출조 준비가 완벽히 끝났습니다!'}
-\n🦺 구명조끼와 갯바위 펠트화는 안전을 위해 필수입니다! 안전하고 즐거운 손맛 되세요!`;
-
+  React.useEffect(() => {
     try {
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
-      } else {
-        alert(text);
-      }
-    } catch {
-      alert(text);
-    }
-  };
+      localStorage.setItem('exfish_checklist_checked', JSON.stringify(checkedIds));
+    } catch {}
+  }, [checkedIds]);
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg max-h-[90vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
-        {/* 헤더 */}
-        <div className="p-4 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center">
-              🎒
-            </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-1.5">
-                <span>출조 필수품 & 안전 점검표</span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
-                  {spotName}
-                </span>
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                출조 전 누락된 장비와 생명 안전 물품을 꼼꼼히 점검하세요.
-              </p>
-            </div>
+  const toggleItem = (id: string) => {
+    setCheckedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const resetChecklist = () => {
+    if (confirm('체크리스트 선택을 모두 초기화하시겠습니까?')) {
+      setCheckedIds([]);
+    }
+  };
+
+  const progress = Math.round((checkedIds.length / DEFAULT_CHECKLIST.length) * 100);
+
+  const shareChecklist = () => {
+    const title = `🎣 [ExFish 출조 준비 점검] ${spotName ? `(${spotName}${mulText ? ` / ${mulText}` : ''})` : ''}`;
+    const listText = DEFAULT_CHECKLIST.map((item) => {
+      const mark = checkedIds.includes(item.id) ? '✅' : '⬜';
+      return `${mark} ${item.text}${item.essential ? ' [필수]' : ''}`;
+    }).join('\n');
+
+    const fullText = `${title}\n준비율: ${checkedIds.length}/${DEFAULT_CHECKLIST.length} (${progress}%)\n\n${listText}`;
+
+    if (navigator.share) {
+      navigator.share({ title: 'ExFish 출조 체크리스트', text: fullText }).catch(() => {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(fullText);
+      alert('출조 체크리스트가 클립보드에 복사되었습니다!');
+    }
+  };
+
+  const categories = [
+    { key: 'SAFETY', title: '1. 안전 & 방재 장비 (최우선)' },
+    { key: 'TACKLE', title: '2. 로드 · 릴 & 채비 점검' },
+    { key: 'COMFORT', title: '3. 편의 · 선도 유지 & 에티켓' },
+  ] as const;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
+      <div className="bg-[#0F172A] border border-slate-700/60 rounded-[16px] w-full max-w-3xl text-slate-100 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+        {/* 상단 헤더 */}
+        <div className="px-4 sm:px-6 py-3.5 bg-[#0F172A] border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold text-white truncate">낚시 전 체크 리스트</h2>
+            <p className="text-xs sm:text-[13px] text-slate-400 mt-0.5 truncate">
+              {spotName ? `${spotName} 출조 준비 (${mulText || ''})` : '현장 출발 전 안전·채비 필수 점검'} · {checkedIds.length}/{DEFAULT_CHECKLIST.length} ({progress}%)
+            </p>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-          >
-            <X size={18} />
-          </button>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={shareChecklist}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs flex items-center gap-1 transition cursor-pointer"
+              title="체크리스트 공유/복사"
+            >
+              <Share2 size={13} /> 공유
+            </button>
+            <button
+              type="button"
+              onClick={resetChecklist}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer"
+              title="초기화"
+            >
+              <RotateCcw size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/60 text-xs font-semibold transition cursor-pointer shrink-0 flex items-center gap-1"
+              aria-label="닫기"
+            >
+              <X size={14} />
+              <span>닫기</span>
+            </button>
+          </div>
         </div>
 
         {/* 진행률 바 */}
-        <div className="px-4 py-3 bg-slate-850 border-b border-slate-800/80 space-y-1.5">
-          <div className="flex justify-between items-center text-xs">
-            <span className="font-semibold text-slate-300 flex items-center gap-1">
-              <CheckCircle2 size={13} className="text-cyan-400" /> 준비 진행률
-            </span>
-            <span className="font-mono font-bold text-cyan-300">
-              {completedCount} / {totalCount} ({percent}%)
-            </span>
-          </div>
-          <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-300 rounded-full"
-              style={{ width: `${percent}%` }}
-            />
-          </div>
+        <div className="w-full h-1 bg-slate-800 shrink-0">
+          <div
+            className="h-full bg-emerald-400 transition-all duration-300"
+            style={{ width: `${progress}%` }}
+          />
         </div>
 
-        {/* 체크리스트 본문 (스크롤) */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
-          {/* 섹션 1: 생명 안전 */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-1.5 font-bold text-rose-400 text-xs">
-              <Shield size={14} />
-              <span>1. 연안 안전 & 생명 보호 (필수)</span>
-            </div>
-            <div className="space-y-1.5">
-              {DEFAULT_CHECKLIST.filter((i) => i.category === 'SAFETY').map((item) => {
-                const isChecked = checkedIds.includes(item.id);
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => toggleItem(item.id)}
-                    className={`p-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition select-none ${
-                      isChecked
-                        ? 'bg-slate-800/40 border-slate-700/60 opacity-60'
-                        : 'bg-slate-800/90 border-slate-700 hover:border-cyan-500/60 shadow-sm'
-                    }`}
-                  >
-                    <button type="button" className="pt-0.5 text-cyan-400 shrink-0">
-                      {isChecked ? <CheckSquare size={17} /> : <Square size={17} className="text-slate-500" />}
-                    </button>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`font-bold ${isChecked ? 'line-through text-slate-400' : 'text-slate-100'}`}>
-                          {item.text}
-                        </span>
-                        {item.essential && (
-                          <span className="px-1 py-0.2 rounded bg-rose-500/20 text-rose-300 text-[9px] font-bold border border-rose-500/40">
-                            필수
+        {/* 단일 문서형 불렛 리스트 본문 (카드 뷰 제거) */}
+        <div className="px-4 sm:px-5 py-4 overflow-y-auto divide-y divide-slate-800/80 text-[14px] leading-relaxed">
+          {categories.map((cat, idx) => {
+            const items = DEFAULT_CHECKLIST.filter((i) => i.category === cat.key);
+            return (
+              <section key={cat.key} className={idx === 0 ? 'pb-4' : 'py-4'}>
+                <h3 className="text-[15px] font-bold text-sky-300 mb-2.5">{cat.title}</h3>
+                <ul className="space-y-2.5">
+                  {items.map((item) => {
+                    const isChecked = checkedIds.includes(item.id);
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => toggleItem(item.id)}
+                          className="w-full text-left flex items-start gap-2.5 py-1 group cursor-pointer"
+                        >
+                          <span className="mt-0.5 shrink-0">
+                            {isChecked ? (
+                              <CheckSquare size={18} className="text-emerald-400" />
+                            ) : (
+                              <Square size={18} className="text-slate-500 group-hover:text-slate-300" />
+                            )}
                           </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-slate-400 pt-0.5 leading-tight">{item.detail}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 섹션 2: 태클 & 채비 */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-1.5 font-bold text-cyan-400 text-xs">
-              <Fish size={14} />
-              <span>2. 낚시 장비 & 채비 준비</span>
-            </div>
-            <div className="space-y-1.5">
-              {DEFAULT_CHECKLIST.filter((i) => i.category === 'TACKLE').map((item) => {
-                const isChecked = checkedIds.includes(item.id);
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => toggleItem(item.id)}
-                    className={`p-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition select-none ${
-                      isChecked
-                        ? 'bg-slate-800/40 border-slate-700/60 opacity-60'
-                        : 'bg-slate-800/90 border-slate-700 hover:border-cyan-500/60 shadow-sm'
-                    }`}
-                  >
-                    <button type="button" className="pt-0.5 text-cyan-400 shrink-0">
-                      {isChecked ? <CheckSquare size={17} /> : <Square size={17} className="text-slate-500" />}
-                    </button>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`font-bold ${isChecked ? 'line-through text-slate-400' : 'text-slate-100'}`}>
-                          {item.text}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 pt-0.5 leading-tight">{item.detail}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 섹션 3: 편의 & 보관 & LNT */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-1.5 font-bold text-emerald-400 text-xs">
-              <Sun size={14} />
-              <span>3. 보관, 편의 & 환경 보호 (LNT)</span>
-            </div>
-            <div className="space-y-1.5">
-              {DEFAULT_CHECKLIST.filter((i) => i.category === 'COMFORT').map((item) => {
-                const isChecked = checkedIds.includes(item.id);
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => toggleItem(item.id)}
-                    className={`p-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition select-none ${
-                      isChecked
-                        ? 'bg-slate-800/40 border-slate-700/60 opacity-60'
-                        : 'bg-slate-800/90 border-slate-700 hover:border-cyan-500/60 shadow-sm'
-                    }`}
-                  >
-                    <button type="button" className="pt-0.5 text-cyan-400 shrink-0">
-                      {isChecked ? <CheckSquare size={17} /> : <Square size={17} className="text-slate-500" />}
-                    </button>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`font-bold ${isChecked ? 'line-through text-slate-400' : 'text-slate-100'}`}>
-                          {item.text}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 pt-0.5 leading-tight">{item.detail}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+                          <span className="flex-1 min-w-0">
+                            <span className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`font-semibold ${isChecked ? 'line-through text-slate-500' : 'text-slate-100'}`}>
+                                {item.text}
+                              </span>
+                              {item.essential && (
+                                <span className="text-[11px] font-bold text-rose-400">
+                                  [필수]
+                                </span>
+                              )}
+                            </span>
+                            <span className={`block text-[13px] mt-0.5 ${isChecked ? 'text-slate-600' : 'text-slate-400'}`}>
+                              • {item.detail}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
         </div>
 
-        {/* 푸터 액션 버튼 */}
-        <div className="p-3 border-t border-slate-800 bg-slate-950 flex items-center justify-between gap-2">
+        {/* 하단 확인 버튼 */}
+        <div className="px-4 sm:px-5 py-3 border-t border-slate-800 bg-[#0F172A] flex justify-end shrink-0">
           <button
-            onClick={handleReset}
-            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1 transition"
+            type="button"
+            onClick={onClose}
+            className="w-full sm:w-auto px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer"
           >
-            <RotateCcw size={12} /> 초기화
-          </button>
-
-          <button
-            onClick={handleShare}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-lg ${
-              copied
-                ? 'bg-emerald-600 text-white'
-                : 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-cyan-600/20'
-            }`}
-          >
-            <Share2 size={13} />
-            <span>{copied ? '📋 체크리스트가 복사되었습니다!' : '동행자에게 체크리스트 공유'}</span>
+            점검 완료 ({progress}%)
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

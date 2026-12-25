@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, Filter, List, Loader2, LogIn, Map as MapIcon, Moon, Satellite, Search, Sliders, Star, Sun, User, X } from 'lucide-react';
+import { Download, Filter, List, Loader2, LogIn, Map as MapIcon, Moon, Satellite, Search, Settings, Sliders, Star, Sun, User, X } from 'lucide-react';
 import { MapView, type MapMode } from './components/MapView';
 import { SpotDetailPanel } from './components/SpotDetailPanel';
 import { SpotFormModal } from './components/SpotFormModal';
@@ -12,6 +12,11 @@ import { SpotListModal, type SpotRealtimeSummary } from './components/SpotListMo
 import { BiteScoreHelpModal } from './components/BiteScoreHelpModal';
 import { ChecklistModal } from './components/ChecklistModal';
 import { SplashScreen } from './components/SplashScreen';
+import { CountryOnboardingModal } from './components/CountryOnboardingModal';
+import { ConfigModal } from './components/ConfigModal';
+import { loadAppConfig, saveAppConfig } from './core/config/appConfigStore';
+import { COUNTRY_MANIFESTS, type AppConfigV2 } from './core/config/countryManifest';
+import { t } from './i18n';
 import type {
   BiteScoreBreakdown,
   CatchLog,
@@ -27,12 +32,13 @@ import type {
   WeatherData,
   WindUnit
 } from './types';
-import { calculateTideDay, getDistanceKm } from './utils/tideEngine';
+import { calculateTideDay, getDistanceKm, updateTideCursor } from './utils/tideEngine';
 import { getKhoaTideForecast } from './utils/tideService';
 import type { KhoaSwtcWeeklyResult } from './utils/khoaSwtcApi';
 import { fetchMarineData, fetchWeatherData } from './utils/weatherApi';
 import { syncTackleWithUserCookie } from './utils/tackleCalibration';
 import { calculateBiteScore } from './utils/biteScore';
+import { calculateEnvironmentScore, calculateFishingCondition } from './utils/fishingCondition';
 import { extractExifFromImage } from './utils/exifExtractor';
 import { searchPoi, type PoiSearchResult } from './utils/poiSearch';
 import {
@@ -79,6 +85,49 @@ export function App() {
     }
     return false;
   });
+
+  // 글로벌 멀티국가 앱 설정 (기존 KR 사용자는 1회성 마이그레이션으로 onboarded=true 자동 유지)
+  const [appConfig, setAppConfig] = React.useState<AppConfigV2>(() => loadAppConfig());
+  const [isConfigModalOpen, setIsConfigModalOpen] = React.useState(false);
+
+  const handleUpdateAppConfig = React.useCallback((next: AppConfigV2) => {
+    const prevRegion = appConfig.homeRegion;
+    const saved = saveAppConfig(next);
+    setAppConfig(saved);
+    setMapProvider(saved.mapProvider);
+    setMapSecondaryLang(saved.mapSecondaryLang);
+    const manifest = COUNTRY_MANIFESTS[saved.homeRegion];
+    setWindUnit(saved.unitOverrides?.windUnit ?? manifest.unitPreset.windUnit);
+    setCurrentUnit(saved.unitOverrides?.currentUnit ?? manifest.unitPreset.currentUnit);
+    if (saved.homeRegion !== prevRegion) {
+      setSelectedSpot(null);
+      setRecenterTarget({
+        lat: manifest.defaultViewport.lat,
+        lng: manifest.defaultViewport.lng,
+        zoom: manifest.defaultViewport.zoom,
+      });
+    }
+  }, [appConfig.homeRegion]);
+
+  // 일본 권역 선택 시 25개 공공 랜드마크 레퍼런스 포인트 동적 청크 로드
+  React.useEffect(() => {
+    if (appConfig.homeRegion !== 'JP') return;
+    let cancelled = false;
+    import('./data/jpReferenceSpots.json')
+      .then((mod) => {
+        if (cancelled) return;
+        const jpRefs = (mod.default || []) as FishingSpot[];
+        setSpots((prev) => {
+          const existingIds = new Set(prev.map((s) => s.id));
+          const additions = jpRefs.filter((r) => !existingIds.has(r.id));
+          return additions.length > 0 ? [...prev, ...additions] : prev;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [appConfig.homeRegion]);
 
   // 로그인 상태 관리 (소셜 로그인 및 30일 세션 유지)
   const [currentUser, setCurrentUser] = React.useState<AuthUser | null>(() => getSavedAuthUser());
@@ -681,36 +730,49 @@ export function App() {
       const nowMs = now.getTime();
       const currentHour = now.getHours();
       const SUMMARY_TTL_MS = 15 * 60 * 1000;
-      const MAX_LIST_SUMMARY_SPOTS = 15;
+      const favSet = new Set(favoriteSpotIds);
 
-      const sortedSpots = userLocation
-        ? [...spots].sort(
-            (a, b) =>
-              getDistanceKm(userLocation.lat, userLocation.lng, a.lat, a.lng) -
-              getDistanceKm(userLocation.lat, userLocation.lng, b.lat, b.lng)
-          )
-        : spots;
+      const sortedSpots = [...spots].sort((a, b) => {
+        const aFav = favSet.has(a.id) ? 1 : 0;
+        const bFav = favSet.has(b.id) ? 1 : 0;
+        if (aFav !== bFav) return bFav - aFav;
+        if (userLocation) {
+          return (
+            getDistanceKm(userLocation.lat, userLocation.lng, a.lat, a.lng) -
+            getDistanceKm(userLocation.lat, userLocation.lng, b.lat, b.lng)
+          );
+        }
+        return 0;
+      });
 
-      const targetSpots = sortedSpots
-        .slice(0, MAX_LIST_SUMMARY_SPOTS)
-        .filter((s) => nowMs - (summaryFetchedAtRef.current[s.id] || 0) >= SUMMARY_TTL_MS);
+      const staleSpots = sortedSpots.filter(
+        (s) => nowMs - (summaryFetchedAtRef.current[s.id] || 0) >= SUMMARY_TTL_MS
+      );
+      const favStale = staleSpots.filter((s) => favoriteSpotIds.includes(s.id));
+      const nearbyStale = staleSpots
+        .filter((s) => !favoriteSpotIds.includes(s.id))
+        .filter((s) => !userLocation || getDistanceKm(userLocation.lat, userLocation.lng, s.lat, s.lng) <= 50)
+        .slice(0, 15);
+      const targetSpots = [...favStale, ...nearbyStale];
 
       if (targetSpots.length === 0) return;
 
-      // 동일 0.01° 기상 격자 내 인접 포인트는 하나의 요청만 공유하여 Open-Meteo 분당 한도 보호
+      // 동일 0.02° (~2.2km) 연안 격자 내 인접 포인트는 하나의 1일 경량 요청만 공유
       const gridDataPromises = new Map<string, Promise<[WeatherData, MarineData]>>();
       const getGridWeatherMarine = (lat: number, lng: number) => {
-        const gKey = `${(Math.round(lat * 100) / 100).toFixed(2)}_${(Math.round(lng * 100) / 100).toFixed(2)}`;
+        const gKey = `${(Math.round(lat * 50) / 50).toFixed(2)}_${(Math.round(lng * 50) / 50).toFixed(2)}`;
         let p = gridDataPromises.get(gKey);
         if (!p) {
-          p = Promise.all([fetchWeatherData(lat, lng), fetchMarineData(lat, lng)]);
+          p = Promise.all([
+            fetchWeatherData(lat, lng, { forecastDays: 1 }),
+            fetchMarineData(lat, lng, { forecastDays: 1 }),
+          ]);
           gridDataPromises.set(gKey, p);
         }
         return p;
       };
 
-      const entries: (readonly [string, SpotRealtimeSummary] | null)[] = [];
-      const BATCH_SIZE = 4;
+      const BATCH_SIZE = 6;
       for (let i = 0; i < targetSpots.length; i += BATCH_SIZE) {
         if (!isMounted) break;
         const chunk = targetSpots.slice(i, i + BATCH_SIZE);
@@ -723,6 +785,8 @@ export function App() {
               const [w, m] = await getGridWeatherMarine(spot.lat, spot.lng);
 
               const bScore = calculateBiteScore(spot, w, m, tideData, currentUser?.favoriteSpecies);
+              const envScore = calculateEnvironmentScore(spot, w, m);
+              const condScore = calculateFishingCondition(envScore, bScore, windUnit, currentUnit);
               const dist = userLocation
                 ? getDistanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng)
                 : undefined;
@@ -740,6 +804,7 @@ export function App() {
                 mulText: tideData.mulText,
                 tideHeight: currentTide?.height ?? 0,
                 biteScore: bScore.totalScore,
+                conditionScore: condScore.conditionScore,
                 distanceKm: dist,
               };
               return [spot.id, summary] as const;
@@ -748,18 +813,14 @@ export function App() {
             }
           })
         );
-        entries.push(...chunkResults);
-      }
-
-      if (isMounted) {
-        const nextMap: Record<string, SpotRealtimeSummary> = {};
-        for (const item of entries) {
-          if (item) {
-            nextMap[item[0]] = item[1];
+        if (isMounted) {
+          const batchMap: Record<string, SpotRealtimeSummary> = {};
+          for (const item of chunkResults) {
+            if (item) batchMap[item[0]] = item[1];
           }
-        }
-        if (Object.keys(nextMap).length > 0) {
-          setEnvironmentMap((prev) => ({ ...prev, ...nextMap }));
+          if (Object.keys(batchMap).length > 0) {
+            setEnvironmentMap((prev) => ({ ...prev, ...batchMap }));
+          }
         }
       }
     };
@@ -787,17 +848,30 @@ export function App() {
     };
   }, [reloadData]);
 
-  // 선택된 포인트의 실시간 물때 곡선 및 입질 지수 10초 주기 로컬 갱신 (원격 API 호출 배제, 배터리 절약, KHOA 공식 데이터 보존)
+  // 선택된 포인트의 실시간 물때 커서 및 입질 지수 10초 주기 로컬 갱신 (해외 Open-Meteo 조위 캐시 보존)
   React.useEffect(() => {
     if (!selectedSpot) return;
 
     const intervalId = setInterval(() => {
       try {
-        const now = new Date();
-        // 원격 API 호출 없이 로컬 시계열 재연산 (조위/입질지수/피딩타임 실시간 정밀 동기화, KHOA 공식 SWTC 캐시 보존)
-        const tideData = calculateTideDay(selectedSpot.lat, selectedSpot.lng, now, {
-          swtcWeekly: activeSwtcWeeklyRef.current,
-        });
+        const nowMs = Date.now();
+        let tideData = tideRef.current;
+
+        if (tideData) {
+          const cursorRes = updateTideCursor(tideData, nowMs, weather?.utcOffsetSeconds ?? 9 * 3600);
+          if (cursorRes.needsDateRefresh) {
+            tideData = calculateTideDay(selectedSpot.lat, selectedSpot.lng, new Date(nowMs), {
+              swtcWeekly: activeSwtcWeeklyRef.current,
+            });
+          } else {
+            tideData = cursorRes.tideDayInfo;
+          }
+        } else {
+          tideData = calculateTideDay(selectedSpot.lat, selectedSpot.lng, new Date(nowMs), {
+            swtcWeekly: activeSwtcWeeklyRef.current,
+          });
+        }
+
         tideRef.current = tideData;
         setTide(tideData);
 
@@ -1210,7 +1284,7 @@ export function App() {
               ExFish
             </span>
             <span className="hidden md:inline-block text-[10px] text-slate-400 font-medium tracking-tight mt-0.5">
-              ex-gf, ex-wife, and ex-fish. 떠나버린 물고기를 기리며...
+              Ex-gf, ex-wife, and ex-fish... Leaving karma behind, waiting for a fresh bite.
             </span>
           </div>
         </button>
@@ -1221,7 +1295,7 @@ export function App() {
             <Search className="absolute left-3 top-2.5 text-slate-400" size={14} />
             <input
               type="text"
-              placeholder="포인트, 어종, 강릉시청 등 지명·항구 검색 (Enter)..."
+              placeholder={t('nav.searchPlaceholder', undefined, appConfig.uiLocale)}
               value={searchQuery}
               onChange={(e) => {
                 const val = e.target.value;
@@ -1365,8 +1439,16 @@ export function App() {
             )}
         </div>
 
-        {/* 툴바: PC 웹 로그인 / 회원 정보 버튼 */}
+        {/* 툴바: 환경 설정 + PC 웹 로그인 / 회원 정보 버튼 (국가 선택은 Config 내부 전용) */}
         <div className="flex items-center gap-1.5 shrink-0 text-xs">
+          <button
+            onClick={() => setIsConfigModalOpen(true)}
+            className="flex items-center justify-center p-2 rounded-lg border border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700 hover:text-white text-xs font-semibold transition"
+            title={t('nav.settings', undefined, appConfig.uiLocale)}
+            aria-label={t('nav.settings', undefined, appConfig.uiLocale)}
+          >
+            <Settings size={15} className="text-cyan-400" />
+          </button>
           <button
             onClick={() => setIsLoginModalOpen(true)}
             className={`hidden md:flex items-center justify-center p-2 rounded-lg border text-xs font-semibold transition ${
@@ -1374,8 +1456,8 @@ export function App() {
                 ? 'bg-slate-800/90 border-slate-700 text-cyan-300 hover:bg-slate-700 hover:text-white'
                 : 'bg-gradient-to-r from-cyan-600/30 to-blue-600/30 border-cyan-500/50 text-cyan-300 hover:bg-cyan-600/40 hover:text-white shadow-sm'
             }`}
-            title={currentUser ? `계정 정보: ${currentUser.id}` : '로그인하기 (Email & ID)'}
-            aria-label={currentUser ? `계정 정보: ${currentUser.id}` : '로그인하기'}
+            title={currentUser ? `${t('nav.account', undefined, appConfig.uiLocale)}: ${currentUser.id}` : t('nav.login', undefined, appConfig.uiLocale)}
+            aria-label={currentUser ? t('nav.account', undefined, appConfig.uiLocale) : t('nav.login', undefined, appConfig.uiLocale)}
           >
             {currentUser ? <User size={16} className="text-cyan-400" /> : <LogIn size={16} className="text-cyan-400" />}
           </button>
@@ -1387,13 +1469,13 @@ export function App() {
         {/* PC 화면 전용 장르 필터 (모바일에서는 완전히 숨김) */}
         <div className="hidden md:flex items-center gap-1.5 shrink-0">
           <span className="text-slate-400 flex items-center gap-1 mr-1">
-            <Filter size={12} /> 장르:
+            <Filter size={12} /> {t('nav.genre', undefined, appConfig.uiLocale)}:
           </span>
           {[
-            { id: 'ALL', label: '전체' },
-            { id: 'LURE', label: '🎣 루어' },
-            { id: 'SURF', label: '⚓ 원투' },
-            { id: 'FLOAT', label: '🔴 찌낚시' },
+            { id: 'ALL', label: t('nav.genreAll', undefined, appConfig.uiLocale) },
+            { id: 'LURE', label: `🎣 ${t('nav.genreLure', undefined, appConfig.uiLocale)}` },
+            { id: 'SURF', label: `⚓ ${t('nav.genreSurf', undefined, appConfig.uiLocale)}` },
+            { id: 'FLOAT', label: `🔴 ${t('nav.genreFloat', undefined, appConfig.uiLocale)}` },
           ].map((item) => (
             <button
               key={item.id}
@@ -1421,7 +1503,7 @@ export function App() {
               }`}
             >
               <User size={13} />
-              <span>내 포인트</span>
+              <span>{t('nav.spotList', undefined, appConfig.uiLocale)}</span>
             </button>
 
             <button
@@ -1431,8 +1513,8 @@ export function App() {
                   ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
                   : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
               }`}
-              title={viewOnlyFavorites ? '전체 포인트 보기' : '내가 찜한 포인트만 보기'}
-              aria-label="찜한 포인트 필터"
+              title={t('nav.genreFav', undefined, appConfig.uiLocale)}
+              aria-label={t('nav.genreFav', undefined, appConfig.uiLocale)}
             >
               <Star size={13} className={viewOnlyFavorites ? 'fill-amber-400 text-amber-400' : ''} />
             </button>
@@ -1444,8 +1526,8 @@ export function App() {
                   ? 'bg-cyan-600 border-cyan-500 text-white'
                   : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
               }`}
-              title="채비 비거리 예측 (루어 무게 & PE 라인 호수 설정)"
-              aria-label="채비 설정"
+              title={t('tackle.title', undefined, appConfig.uiLocale)}
+              aria-label={t('nav.tackle', undefined, appConfig.uiLocale)}
             >
               <Sliders size={13} />
             </button>
@@ -1575,6 +1657,8 @@ export function App() {
             isTacklePopoverOpen={isTacklePopoverOpen}
             onToggleTacklePopover={setIsTacklePopoverOpen}
             userCoords={userLocation}
+            uiMode={appConfig.uiMode}
+            uiLocale={appConfig.uiLocale}
           />
         </div>
 
@@ -1610,6 +1694,16 @@ export function App() {
               allSpots={spots}
               onSelectSpot={(sp) => handleSelectSpot(sp, true, true)}
               onOpenCompare={handleOpenCompareWithSpots}
+              uiMode={appConfig.uiMode}
+              uiLocale={appConfig.uiLocale}
+              onUpdateSpotCalibration={(spotId, calib) => {
+                setSpots((prev) =>
+                  prev.map((s) => (s.id === spotId ? { ...s, depth_calibration: calib } : s))
+                );
+                setSelectedSpot((prev) =>
+                  prev && prev.id === spotId ? { ...prev, depth_calibration: calib } : prev
+                );
+              }}
             />
           </aside>
         )}
@@ -1663,6 +1757,16 @@ export function App() {
               allSpots={spots}
               onSelectSpot={(sp) => handleSelectSpot(sp, true, true)}
               onOpenCompare={handleOpenCompareWithSpots}
+              uiMode={appConfig.uiMode}
+              uiLocale={appConfig.uiLocale}
+              onUpdateSpotCalibration={(spotId, calib) => {
+                setSpots((prev) =>
+                  prev.map((s) => (s.id === spotId ? { ...s, depth_calibration: calib } : s))
+                );
+                setSelectedSpot((prev) =>
+                  prev && prev.id === spotId ? { ...prev, depth_calibration: calib } : prev
+                );
+              }}
             />
           </div>
         )}
@@ -1746,6 +1850,7 @@ export function App() {
         onClose={() => setIsCompareModalOpen(false)}
         allSpots={spots}
         selectedSpotIds={compareSpotIds}
+        favoriteSpotIds={favoriteSpotIds}
         onChangeSpotIds={(ids) => {
           setCompareSpotIds(ids);
           try { localStorage.setItem('exfish_compare_spot_ids_v1', JSON.stringify(ids)); } catch {}
@@ -1780,6 +1885,11 @@ export function App() {
         onChangeMapProvider={handleChangeMapProvider}
         mapSecondaryLang={mapSecondaryLang}
         onChangeMapSecondaryLang={handleChangeMapSecondaryLang}
+        uiLocale={appConfig.uiLocale}
+        onOpenConfig={() => {
+          setIsLoginModalOpen(false);
+          setIsConfigModalOpen(true);
+        }}
       />
 
       {/* 입질 종합 지수 평가 기준 설명 헬프 모달 */}
@@ -1809,6 +1919,21 @@ export function App() {
         onClose={() => setIsChecklistModalOpen(false)}
         spotName={selectedSpot?.name || '전국 포인트'}
         mulText={tide?.mulText}
+      />
+
+      {/* 글로벌 신규 설치 온보딩 모달 (기존 KR 사용자는 자동 스킵) */}
+      <CountryOnboardingModal
+        isOpen={!appConfig.onboarded}
+        initialConfig={appConfig}
+        onComplete={handleUpdateAppConfig}
+      />
+
+      {/* 글로벌 환경 설정 모달 (Basic/Expert, 국가/언어, .exfish 백업, 데이터 출처) */}
+      <ConfigModal
+        isOpen={isConfigModalOpen}
+        config={appConfig}
+        onChangeConfig={handleUpdateAppConfig}
+        onClose={() => setIsConfigModalOpen(false)}
       />
     </div>
   );

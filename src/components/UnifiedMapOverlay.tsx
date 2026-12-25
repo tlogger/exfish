@@ -367,7 +367,6 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
         castBearingDeg: bearing,
         currentDirectionDeg: marine?.currentDirection,
         peLineSize: tackleConfig.peLineSize,
-        honorFloatLayer: true,
       }
     );
 
@@ -384,6 +383,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
       windBadgePt: { x: number; y: number } | null;
       windDirection: number;
       windSpeed: number;
+      flightTimeSec?: number;
       targetArcAttr: string;
       orangeArcAttr: string;
       driftOffsets: Array<{ from: { x: number; y: number } | null; to: { x: number; y: number } | null }>;
@@ -414,6 +414,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
         driftAngleDeg: number;
       }> = [];
 
+      let midFlightSec: number | undefined;
       if (hasCasting) {
         const midDeg = (startDeg + span / 2) % 360;
         const driftStart = calculateAerodynamicCastingDrift(
@@ -422,6 +423,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
         const driftMid = calculateAerodynamicCastingDrift(
           midDeg, baseDist, weather.windSpeed, weather.windDirection, rigWeight, peLine, wormLenInches, tackleConfig.baitConfig
         );
+        midFlightSec = driftMid.flightTimeSec;
         const driftEnd = calculateAerodynamicCastingDrift(
           endDeg, baseDist, weather.windSpeed, weather.windDirection, rigWeight, peLine, wormLenInches, tackleConfig.baitConfig
         );
@@ -468,6 +470,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
         windBadgePt: project(windBadgeLL[0], windBadgeLL[1]),
         windDirection: weather.windDirection,
         windSpeed: weather.windSpeed,
+        flightTimeSec: midFlightSec,
         targetArcAttr: toPointsAttr(targetArcPts),
         orangeArcAttr: toPointsAttr(orangeArcPts),
         driftOffsets,
@@ -996,7 +999,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                     zIndex: 35,
                   }}
                 >
-                  <div style={counterScaleStyle} className="select-none max-w-[260px] sm:max-w-none">
+                  <div style={counterScaleStyle} className="select-none max-w-[320px] sm:max-w-none">
                     <div className="px-2.5 py-1 rounded-xl bg-slate-950/95 text-cyan-300 border border-cyan-500/80 text-[9px] sm:text-[10px] font-mono font-bold shadow-lg flex flex-col items-center justify-center leading-tight gap-0.5 whitespace-nowrap">
                       <div className="flex items-center gap-1">
                         <span className="text-sky-200">{getTackleShortLabel(tackleConfig)}</span>
@@ -1012,6 +1015,9 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                         )}
                       </div>
                       <div className="flex items-center gap-1.5">
+                        <span className="text-sky-300">
+                          착수 {tacticalHudData.windData?.flightTimeSec ?? tackleConfig.flightTimeSec}초
+                        </span>
                         <span className="text-amber-300">안착 {tacticalHudData.sinkPhysics.fallTimeSec}초</span>
                         <span className="text-cyan-200">
                           하강 {Math.round(tacticalHudData.sinkPhysics.effSinkSpeedMps * 100)}cm/s

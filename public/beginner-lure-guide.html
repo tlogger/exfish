@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>처음 시작하는 루어낚시 액션 입문 가이드</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Balanced · Beginner Teaching Workbook · Friendly ocean-blue & seafoam palette · Noto Sans KR + IBM Plex Sans + JetBrains Mono · Crisp White / Cool Sky Surface · 7 beginner-focused responsive inline SVGs + plain-language glossary + open tables + intuitive formulas */
+        :root {
+      --paper: #0F172A;
+      --surface: #1E293B;
+      --surface-warm: rgba(245, 158, 11, 0.12);
+      --surface-rose: rgba(244, 63, 94, 0.12);
+      --ink: #F8FAFC;
+      --ink2: #CBD5E1;
+      --mute: #94A3B8;
+      --hair: #334155;
+      --hair-strong: #475569;
+      --accent: #38BDF8;
+      --accent-text: #7DD3FC;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --teal: #34D399;
+      --teal-text: #6EE7B7;
+      --teal-soft: rgba(52, 211, 153, 0.16);
+      --amber: #F59E0B;
+      --amber-text: #FCD34D;
+      --amber-soft: rgba(245, 158, 11, 0.18);
+      --risk: #FB7185;
+      --risk-text: #FDA4AF;
+      --risk-soft: rgba(244, 63, 94, 0.18);
+      --ff-sans: 'Noto Sans KR', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --ff-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--ff-sans);
+      font-size: 16px;
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      padding: 52px clamp(18px, 6.5vw, 88px) 84px;
+      background: var(--paper);
+    }
+
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(30px, 4.2vw, 46px);
+      font-weight: 700;
+      line-height: 1.24;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    .deck {
+      margin: 0 0 22px;
+      max-width: 66ch;
+      font-size: 17px;
+      color: var(--ink2);
+    }
+
+    .meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+      font-size: 13px;
+      color: var(--mute);
+      padding-bottom: 18px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      padding: 16px 0 18px;
+      border-bottom: 1px solid var(--hair);
+      margin-bottom: 44px;
+    }
+
+    .toc a {
+      color: var(--accent-text);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .toc a:hover { text-decoration: underline; }
+
+    section {
+      padding: 46px 0 0;
+      margin-top: 46px;
+      border-top: 1px solid var(--hair);
+    }
+
+    section:first-of-type {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: clamp(22px, 2.5vw, 29px);
+      font-weight: 700;
+      line-height: 1.32;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    h3 {
+      margin: 28px 0 10px;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 14px;
+      max-width: 68ch;
+      color: var(--ink2);
+    }
+
+    strong { color: var(--ink); font-weight: 600; }
+
+    /* Callout strips (open hairline style, no heavy boxes) */
+    .tip-strip {
+      margin: 18px 0 24px;
+      padding: 14px 18px;
+      border-left: 3.5px solid var(--accent);
+      background: var(--surface);
+      max-width: 72ch;
+    }
+
+    .tip-strip strong { color: var(--accent-text); }
+
+    .mistake-strip {
+      margin: 18px 0 24px;
+      padding: 14px 18px;
+      border-left: 3.5px solid var(--risk);
+      background: var(--surface-rose);
+      max-width: 72ch;
+    }
+
+    .mistake-strip strong { color: var(--risk-text); }
+
+    /* Intuitive Formula Blocks */
+    .formula-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin: 20px 0 26px;
+    }
+
+    .formula-block {
+      padding: 16px 18px;
+      background: var(--surface);
+      border-top: 2.5px solid var(--accent);
+    }
+
+    .formula-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-text);
+      margin-bottom: 6px;
+    }
+
+    .formula-eq {
+      font-family: var(--ff-mono);
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 8px;
+      line-height: 1.5;
+      overflow-x: auto;
+    }
+
+    .formula-note {
+      font-size: 13.5px;
+      color: var(--ink2);
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    /* Figures & Responsive SVGs */
+    figure {
+      margin: 24px 0 28px;
+      padding: 0;
+    }
+
+    .fig-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0 0 10px;
+    }
+
+    figure svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: var(--surface);
+      border-top: 1px solid var(--hair);
+      border-bottom: 1px solid var(--hair);
+    }
+
+    figcaption {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--mute);
+      line-height: 1.55;
+    }
+
+    /* Open hairline tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 14px 0 24px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    thead th {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--mute);
+      background: var(--surface);
+      padding: 10px 12px;
+      border-top: 1.5px solid var(--ink);
+      border-bottom: 1px solid var(--hair-strong);
+      white-space: nowrap;
+    }
+
+    tbody th {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--hair);
+      color: var(--ink);
+      font-weight: 600;
+      white-space: nowrap;
+      vertical-align: top;
+    }
+
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--hair);
+      color: var(--ink2);
+      vertical-align: top;
+    }
+
+    .num {
+      font-family: var(--ff-mono);
+      font-size: 13px;
+      white-space: nowrap;
+      color: var(--ink);
+    }
+
+    .c-blue { color: var(--accent-text); font-weight: 600; }
+    .c-teal { color: var(--teal-text); font-weight: 600; }
+    .c-warn { color: var(--amber-text); font-weight: 600; }
+    .c-risk { color: var(--risk-text); font-weight: 600; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 28px;
+      align-items: start;
+    }
+
+    /* 2x2 Quadrant Matrix */
+    .quad-grid {
+      display: grid;
+      grid-template-columns: 96px repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--hair);
+      border-top: 1.5px solid var(--ink);
+      border-bottom: 1.5px solid var(--ink);
+      margin: 18px 0 24px;
+    }
+
+    .quad-head {
+      background: var(--surface);
+      padding: 12px 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .quad-cell {
+      background: var(--paper);
+      padding: 16px 18px;
+    }
+
+    .quad-cell-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .quad-cell p {
+      font-size: 13.5px;
+      margin: 0;
+    }
+
+    footer {
+      margin-top: 60px;
+      padding-top: 22px;
+      border-top: 2px solid var(--ink);
+      font-size: 13px;
+      color: var(--mute);
+    }
+
+    footer p {
+      max-width: 100%;
+      font-size: 13px;
+      color: var(--mute);
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 760px) {
+      body { padding: 34px 16px 60px; }
+      .two-col { grid-template-columns: 1fr; gap: 16px; }
+      .quad-grid { grid-template-columns: 74px repeat(2, minmax(0, 1fr)); }
+      .quad-cell { padding: 12px; }
+    }
+
+    @media print {
+      body { padding: 0; }
+      .toc { display: none; }
+      section { break-inside: avoid; }
+    }
+    /* Mobile responsive stacked cards for tables + ExFish dark theme polish */
+    body { padding-left: 16px; padding-right: 16px; }
+    @media (max-width: 680px) {
+      body { padding: 18px 14px 40px; font-size: 14.5px; line-height: 1.72; }
+      .table-wrap { overflow-x: visible; }
+      table, tbody { display: block; width: 100%; }
+      thead { display: none; }
+      tbody tr {
+        display: block;
+        border: 1px solid var(--hair);
+        border-radius: 12px;
+        background: var(--surface);
+        padding: 10px 12px;
+        margin-bottom: 10px;
+      }
+      tbody th, tbody td {
+        display: block;
+        width: 100% !important;
+        padding: 5px 0 !important;
+        border: none !important;
+        border-bottom: 1px dashed rgba(148, 163, 184, 0.2) !important;
+        text-align: left !important;
+        white-space: normal !important;
+        word-break: keep-all;
+      }
+      tbody tr > :last-child {
+        border-bottom: none !important;
+        padding-bottom: 0 !important;
+      }
+      tbody th::before, tbody td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--accent-text);
+        margin-bottom: 2px;
+        letter-spacing: 0.01em;
+      }
+      tbody tr > :first-child {
+        font-size: 15px;
+        color: var(--ink);
+        padding-top: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>처음 시작하는 루어낚시 액션 입문 가이드</h1>
+      <p class="deck">
+        낚싯대를 처음 잡아보는 분도 현장에서 바로 따라 할 수 있도록 만든 실전 교과서입니다. 어려운 용어를 외우기보다 <strong>“왜 이렇게 움직여야 물고기가 무는지”</strong>를 쉬운 그림과 간단한 계산식으로 풀어냈습니다.
+      </p>
+      <nav class="toc" aria-label="입문 가이드 목차">
+        <a href="#ch0">0. 1분 용어·채비</a>
+        <a href="#ch1">1. 낚싯대 각도 원리</a>
+        <a href="#ch2">2. 던지기·물살 대응</a>
+        <a href="#ch3">3. 무게 고르기</a>
+        <a href="#ch4">4. 필수 액션 익히기</a>
+        <a href="#ch5">5. 수심 세기(카운팅)</a>
+        <a href="#ch6">6. 상황별 4분면</a>
+        <a href="#ch7">7. 물고기 숨는 곳</a>
+        <a href="#ch8">8. 밑걸림 탈출</a>
+        <a href="#ch9">9. 현장 7단계</a>
+      </nav>
+    </header>
+
+    <!-- 0. 출발 전 1분 용어 & 채비 구조 -->
+    <section id="ch0">
+      <h2>0. 출발 전 1분 준비 — 꼭 알아야 할 용어와 줄 연결 순서</h2>
+      <p>
+        루어낚시는 살아있는 지렁이나 새우 대신 <strong>가짜 미끼(루어)</strong>를 물고기가 먹이로 착각하게 움직여(<strong>액션</strong>) 잡는 낚시입니다. 딱 아래 7개 단어만 알면 나머지 내용이 술술 읽힙니다.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>용어</th><th>쉬운 뜻</th><th>현장에서 기억할 포인트</th></tr>
+          </thead>
+          <tbody>
+            <tr><th data-label="용어">로드 / 초릿대</th><td data-label="쉬운 뜻">낚싯대 / 낚싯대의 가장 가느다란 맨 끝부분</td><td data-label="현장에서 기억할 포인트">물고기 입질과 바닥 닿는 느낌을 보여주는 안테나</td></tr>
+            <tr><th data-label="용어">원줄 (합사·PE)</th><td data-label="쉬운 뜻">릴에 감겨 있는 가늘고 튼튼한 주 줄</td><td data-label="현장에서 기억할 포인트">늘어나지 않아 감도가 좋지만 돌에 쓸리면 쉽게 끊어짐</td></tr>
+            <tr><th data-label="용어">쇼크리더</th><td data-label="쉬운 뜻">원줄 끝에 이어 붙이는 투명한 굵은 줄(카본)</td><td data-label="현장에서 기억할 포인트">바위·돌에 쓸려 줄이 끊어지는 걸 막아주는 보호대</td></tr>
+            <tr><th data-label="용어">착수</th><td data-label="쉬운 뜻">던진 미끼가 바다 수면에 닿아 가라앉기 시작하는 순간</td><td data-label="현장에서 기억할 포인트">수심 카운트(초 세기)를 시작하는 정확한 기준 시점</td></tr>
+            <tr><th data-label="용어">착저</th><td data-label="쉬운 뜻">던진 미끼가 바다 바닥에 닿는 순간</td><td data-label="현장에서 기억할 포인트">바닥 물고기(광어·우럭·쭈꾸미)를 잡는 출발 신호</td></tr>
+            <tr><th data-label="용어">슬랙라인</th><td data-label="쉬운 뜻">팽팽하지 않고 느슨하게 처져 있는 낚싯줄</td><td data-label="현장에서 기억할 포인트">줄이 처져 있으면 물고기가 물어도 손에 느낌이 안 옴</td></tr>
+            <tr><th data-label="용어">브레이크라인</th><td data-label="쉬운 뜻">돌비탈(석축)이 끝나고 모래·뻘이 시작되는 경계선</td><td data-label="현장에서 기억할 포인트">먹이와 숨을 곳이 겹쳐 물고기가 가장 많이 몰리는 자리</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <div class="fig-title">줄 연결의 핵심: 바늘 쪽(스냅)을 일부러 가장 약하게 묶어 채비 손실을 줄입니다</div>
+        <svg viewBox="0 0 720 170" width="100%" role="img" aria-label="초보자를 위한 원줄, FG노트, 쇼크리더, 스냅 연결 순서와 파단 우선순위">
+          <!-- Step boxes -->
+          <rect x="20" y="34" width="128" height="58" rx="10" fill="#0C4A6E" stroke="#38BDF8" stroke-width="1.5"/>
+          <text x="84" y="57" text-anchor="middle" font-size="13.5" fill="#7DD3FC" font-weight="700">1. 원줄 (합사)</text>
+          <text x="84" y="77" text-anchor="middle" font-size="12" fill="#CBD5E1">가늘고 튼튼 (0.6~0.8호)</text>
+
+          <line x1="148" y1="63" x2="184" y2="63" stroke="#F1F5F9" stroke-width="2"/>
+
+          <rect x="184" y="34" width="136" height="58" rx="10" fill="#134E4A" stroke="#34D399" stroke-width="1.5"/>
+          <text x="252" y="57" text-anchor="middle" font-size="13.5" fill="#5EEAD4" font-weight="700">2. FG 노트 매듭</text>
+          <text x="252" y="77" text-anchor="middle" font-size="12" fill="#5EEAD4">가장 튼튼하게 묶기</text>
+
+          <line x1="320" y1="63" x2="356" y2="63" stroke="#F1F5F9" stroke-width="2"/>
+
+          <rect x="356" y="34" width="154" height="58" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.5"/>
+          <text x="433" y="57" text-anchor="middle" font-size="13.5" fill="#F1F5F9" font-weight="700">3. 쇼크리더 (보호줄)</text>
+          <text x="433" y="77" text-anchor="middle" font-size="12" fill="#94A3B8">카본 2.5~4호 · 1~2.5 m</text>
+
+          <line x1="510" y1="63" x2="546" y2="63" stroke="#FB7185" stroke-width="2.2" stroke-dasharray="4 3"/>
+
+          <rect x="546" y="34" width="154" height="58" rx="10" fill="#4C0519" stroke="#FB7185" stroke-width="1.8"/>
+          <text x="623" y="57" text-anchor="middle" font-size="13.5" fill="#FDA4AF" font-weight="700">4. 스냅 · 미끼</text>
+          <text x="623" y="77" text-anchor="middle" font-size="12" fill="#FDA4AF">일부러 가장 약하게!</text>
+
+          <!-- Bottom explanation arrow -->
+          <line x1="84" y1="120" x2="623" y2="120" stroke="#94A3B8" stroke-width="1.5"/>
+          <path d="M 614 114 L 626 120 L 614 126" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+          <text x="354" y="144" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="600">바닥에 걸려 어쩔 수 없이 끊을 때 → 스냅만 끊어지고 쇼크리더는 살아남아 바로 다시 묶을 수 있습니다</text>
+        </svg>
+        <figcaption>쇼크리더 길이 선정: 모래 바닥 1.0~1.5 m, 돌·석축 지형 1.5~2.5 m가 기본입니다. 단, 쇼크리더가 낚싯대의 절반 이상으로 길면 캐스팅 시 원줄·쇼크리더 매듭이 낚싯대 가이드 링 안으로 들어가 걸리며 줄 방출이 매끄럽지 않을 수 있으므로, 비거리를 우선하거나 링 걸림을 피하려면 밑걸림을 감수하고라도 매듭이 링 밖에 위치하도록 짧게(30~80 cm) 씁니다.</figcaption>
+      </figure>
+
+      <div class="tip-strip">
+        <strong>쇼크리더 강도 선정 원칙 (항상 합사보다 1단계 낮게!):</strong><br>
+        쇼크리더의 파운드(LB) 강도는 반드시 <strong>원줄(합사)보다 1단계 낮은 값</strong>으로 맞춥니다(예: 합사 0.8호 약 14~16LB → 카본 쇼크리더 2.5~3호 약 10~12LB). 밑걸림으로 줄을 끊어야 할 때 원줄인 합사 중간이 터지면 수십 미터의 합사를 잃어 낚시를 망치고 바다 오염도 심해지지만, 쇼크리더가 원줄보다 약하면 <strong>쇼크리더나 스냅 쪽만 끊어져 원줄을 온전히 지킬 수 있습니다.</strong>
+      </div>
+    </section>
+
+    <!-- 1. 낚싯대 각도 원리 -->
+    <section id="ch1">
+      <h2>1. 낚싯대 각도 — 세우면 미끼가 뜨고, 낮추면 바닥에 붙습니다</h2>
+      <p>
+        초보자가 가장 많이 헷갈리는 질문이 <strong>“낚싯대를 들고 감아야 하나요, 내려서 감아야 하나요?”</strong>입니다. 답은 단 하나, <strong>내가 노리는 물고기 높이</strong>에 맞춰 정합니다.
+      </p>
+
+      <figure>
+        <div class="fig-title">하늘을 향해 세우면 미끼가 위로 뜨고, 수면을 향해 낮추면 바닥을 훑습니다</div>
+        <svg viewBox="0 0 720 264" width="100%" role="img" aria-label="초보자를 위한 낚싯대 각도와 미끼 높이 비교 그림">
+          <!-- Water surface -->
+          <line x1="24" y1="78" x2="696" y2="78" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="34" y="68" font-size="13" fill="#7DD3FC" font-weight="700">수면</text>
+
+          <!-- Seabed -->
+          <rect x="24" y="222" width="672" height="26" fill="#334155"/>
+          <line x1="24" y1="222" x2="696" y2="222" stroke="#94A3B8" stroke-width="2"/>
+          <text x="34" y="240" font-size="12.5" fill="#CBD5E1">바다 바닥 (돌 · 모래 · 뻘)</text>
+
+          <!-- Bank / Angler -->
+          <rect x="24" y="134" width="82" height="88" fill="#334155"/>
+          <text x="65" y="182" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700">나 (방파제)</text>
+
+          <!-- High rod -->
+          <line x1="106" y1="140" x2="206" y2="34" stroke="#38BDF8" stroke-width="3.8" stroke-linecap="round"/>
+          <line x1="206" y1="34" x2="340" y2="152" stroke="#38BDF8" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <circle cx="340" cy="152" r="7.5" fill="#38BDF8"/>
+          <line x1="340" y1="136" x2="340" y2="108" stroke="#38BDF8" stroke-width="2.2"/>
+          <path d="M 334 115 L 340 104 L 346 115" fill="none" stroke="#38BDF8" stroke-width="2.2"/>
+          <text x="216" y="34" font-size="13.5" fill="#7DD3FC" font-weight="700">세우기 (60° 이상)</text>
+          <text x="358" y="134" font-size="13.5" fill="#7DD3FC" font-weight="700">미끼가 위로 뜹니다</text>
+          <text x="358" y="154" font-size="12.5" fill="#94A3B8">→ 수면·중층 물고기(삼치·농어)용</text>
+
+          <!-- Low rod -->
+          <line x1="106" y1="148" x2="254" y2="118" stroke="#34D399" stroke-width="3.8" stroke-linecap="round"/>
+          <line x1="254" y1="118" x2="554" y2="213" stroke="#34D399" stroke-width="1.8"/>
+          <circle cx="554" cy="213" r="7.5" fill="#34D399"/>
+          <line x1="444" y1="220" x2="554" y2="220" stroke="#FB7185" stroke-width="4.5"/>
+          <text x="260" y="110" font-size="13.5" fill="#5EEAD4" font-weight="700">낮추기 (15~30°)</text>
+          <text x="554" y="194" text-anchor="middle" font-size="13.5" fill="#5EEAD4" font-weight="700">바닥에 딱 붙습니다</text>
+          <text x="500" y="240" text-anchor="middle" font-size="12.5" fill="#FDA4AF" font-weight="700">돌 쓸림 주의 → 쇼크리더 필수</text>
+        </svg>
+        <figcaption>바람이나 옆 물살이 세게 불 때도 낚싯대 끝을 수면 가까이 낮춰야 줄이 바람에 날리지 않습니다.</figcaption>
+      </figure>
+
+      <h3>미끼가 바닥에 닿았는지(착저) 알아채는 3가지 신호</h3>
+      <p>바닥에 사는 광어·우럭·쭈꾸미를 잡으려면 미끼가 바닥에 닿은 순간을 느껴야 합니다. 눈과 손으로 아래 3가지를 확인해 보세요.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>확인 방법</th><th>바닥에 닿았을 때 나타나는 모습</th><th>초보자 연습 팁</th></tr>
+          </thead>
+          <tbody>
+            <tr><th data-label="확인 방법">1. 눈으로 줄 보기</th><td data-label="바닥에 닿았을 때 나타나는 모습">팽팽하게 풀려나가던 줄이 수면 위로 <strong>툭 떨어지며 멈춤</strong></td><td data-label="초보자 연습 팁">가장 확실한 신호! 처음엔 손보다 줄을 눈으로 보세요</td></tr>
+            <tr><th data-label="확인 방법">2. 낚싯대 끝 보기</th><td data-label="바닥에 닿았을 때 나타나는 모습">미끼 무게로 살짝 숙여 있던 초릿대가 <strong>'툭' 하고 펴짐</strong></td><td data-label="초보자 연습 팁">초릿대 끝을 가만히 보고 있으면 바로 보입니다</td></tr>
+            <tr><th data-label="확인 방법">3. 손끝 느낌</th><td data-label="바닥에 닿았을 때 나타나는 모습">돌 바닥은 <strong>'톡' 딱딱한 진동</strong> / 뻘 바닥은 <strong>묵직함이 쑥 사라짐</strong></td><td data-label="초보자 연습 팁">이 느낌으로 바닥이 돌인지 모래인지 구분할 수 있습니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="formula-grid">
+        <div class="formula-block">
+          <div class="formula-title">초보자를 위한 릴 한 바퀴 감각 (2500~3000번 릴)</div>
+          <div class="formula-eq">1바퀴 권사량 = &pi; &times; 스풀 지름 &times; 기어비 &approx; 75 ~ 90 cm</div>
+          <p class="formula-note">
+            릴 손잡이를 한 바퀴 돌리면 줄이 <strong>성인 한 걸음(약 75~90 cm)</strong>만큼 감깁니다. 일반기어(PG, 약 75 cm)는 천천히 바닥을 훑기 좋고, 하이기어(HG/XG, 약 90 cm)는 빠른 물살에서 느슨한 줄을 빨리 걷기에 좋습니다.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 던지기 & 물살 대응 -->
+    <section id="ch2">
+      <h2>2. 던지기(캐스팅)와 옆 물살에 대처하는 법</h2>
+      <p>
+        초보자가 가장 자주 하는 실수는 팔에 힘을 꽉 주고 세게 휘두르는 것입니다. 캐스팅은 <strong>플라스틱 자를 휘었다가 튕기듯</strong>, 뒤로 넘긴 미끼 무게로 낚싯대가 살짝 휘는 순간 앞으로 툭 튕겨내는 타이밍 운동입니다.
+      </p>
+
+      <figure>
+        <div class="fig-title">장소와 바람에 맞춰 3가지 던지기 방법을 골라 씁니다</div>
+        <svg viewBox="0 0 720 236" width="100%" role="img" aria-label="오버헤드, 사이드, 언더핸드 3가지 던지기 방법과 날아가는 궤적">
+          <line x1="28" y1="194" x2="692" y2="194" stroke="#94A3B8" stroke-width="1.5"/>
+          <text x="688" y="214" text-anchor="end" font-size="12.5" fill="#94A3B8">바다 멀리 →</text>
+
+          <path d="M 52 166 Q 335 8 652 192" fill="none" stroke="#38BDF8" stroke-width="2.6"/>
+          <circle cx="652" cy="192" r="5.5" fill="#38BDF8"/>
+          <text x="340" y="64" text-anchor="middle" font-size="13.5" fill="#7DD3FC" font-weight="700">① 오버헤드 (40~45° · 가장 멀리, 기본기)</text>
+
+          <path d="M 52 174 Q 290 106 534 192" fill="none" stroke="#34D399" stroke-width="2.6"/>
+          <circle cx="534" cy="192" r="5.5" fill="#34D399"/>
+          <text x="330" y="130" text-anchor="middle" font-size="13.5" fill="#5EEAD4" font-weight="700">② 사이드 (15~25° · 맞바람 불 때 낮게)</text>
+
+          <path d="M 52 184 Q 162 154 274 192" fill="none" stroke="#F59E0B" stroke-width="2.6"/>
+          <circle cx="274" cy="192" r="5.5" fill="#F59E0B"/>
+          <text x="176" y="162" text-anchor="middle" font-size="13" fill="#FCD34D" font-weight="700">③ 언더핸드 (뒤가 좁을 때 살짝)</text>
+
+          <circle cx="52" cy="174" r="6.5" fill="#F1F5F9"/>
+          <text x="52" y="214" text-anchor="middle" font-size="12.5" fill="#F1F5F9" font-weight="700">줄 놓는 지점</text>
+        </svg>
+        <figcaption>물리 공식 <strong>사거리 R = (v&sup2;/g)&middot;sin(2&theta;)</strong>에 따라 앞쪽 <strong>40~45°</strong>에서 줄을 놓을 때 가장 멀리 날아갑니다. (40°와 45°의 거리 차이는 1.5%에 불과합니다.)</figcaption>
+      </figure>
+
+      <div class="mistake-strip">
+        <strong>초보 단골 실수 — 옆으로 물이 흐를 때 물이 가는 쪽(하류)으로 던지기:</strong> 물살이 왼쪽에서 오른쪽으로 흐르는데 오른쪽으로 던지면, 물살과 내가 감는 힘이 합쳐져 미끼가 <strong>1~2초 만에 발앞 돌틈에 처박힙니다.</strong> 반드시 <strong>물이 오는 쪽(상류 10~11시 또는 1~2시)</strong>으로 비스듬히 던지세요.
+      </div>
+
+      <figure>
+        <div class="fig-title">옆 물살에서는 물이 오는 쪽(상류)으로 던져야 물고기 구역을 오래 지나갑니다</div>
+        <svg viewBox="0 0 720 276" width="100%" role="img" aria-label="옆으로 흐르는 물살에서 상류 45도로 던지는 올바른 방법과 하류로 던졌을 때 실패 비교">
+          <line x1="360" y1="24" x2="360" y2="238" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="4 4"/>
+          <text x="360" y="16" text-anchor="middle" font-size="13" fill="#94A3B8" font-weight="600">정면 12시 (먼바다)</text>
+
+          <!-- Breakline -->
+          <line x1="48" y1="150" x2="672" y2="150" stroke="#34D399" stroke-width="2.5" stroke-dasharray="8 4"/>
+          <text x="668" y="140" text-anchor="end" font-size="13" fill="#5EEAD4" font-weight="700">물고기 구역 (브레이크라인)</text>
+
+          <!-- Current direction -->
+          <line x1="70" y1="62" x2="210" y2="62" stroke="#F59E0B" stroke-width="2.4"/>
+          <path d="M 202 56 L 214 62 L 202 68" fill="none" stroke="#F59E0B" stroke-width="2.4"/>
+          <text x="140" y="50" text-anchor="middle" font-size="13.5" fill="#FCD34D" font-weight="700">물살 방향 (좌 → 우)</text>
+
+          <!-- Correct upstream cast -->
+          <line x1="360" y1="238" x2="168" y2="96" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 3"/>
+          <circle cx="168" cy="96" r="6.5" fill="#38BDF8"/>
+          <text x="158" y="88" text-anchor="end" font-size="13.5" fill="#7DD3FC" font-weight="700">O 정답: 상류 10~11시 투척</text>
+
+          <!-- Drift path -->
+          <path d="M 168 96 L 456 156" fill="none" stroke="#38BDF8" stroke-width="3.2"/>
+          <path d="M 446 148 L 458 156 L 444 162" fill="none" stroke="#38BDF8" stroke-width="2.6"/>
+          <text x="305" y="114" text-anchor="middle" font-size="13" fill="#7DD3FC" font-weight="700">물살을 타고 경계선을 천천히 통과</text>
+
+          <!-- Retrieve limit & wrong downstream -->
+          <line x1="360" y1="238" x2="480" y2="128" stroke="#FB7185" stroke-width="2" stroke-dasharray="4 4"/>
+          <circle cx="456" cy="156" r="6" fill="#FB7185"/>
+          <text x="472" y="176" font-size="13" fill="#FDA4AF" font-weight="700">하류 45°에 오면 바로 감아 회수</text>
+          <text x="472" y="195" font-size="12.5" fill="#94A3B8">X 이쪽(하류)으로 던지면 바로 밑걸림</text>
+
+          <circle cx="360" cy="238" r="7" fill="#F1F5F9"/>
+          <text x="360" y="260" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700">내 위치</text>
+        </svg>
+        <figcaption>원리 공식: <strong>미끼 이동 = 물살 + 내 릴링</strong>. 물살과 반대쪽으로 비스듬히 던지면 두 힘이 균형을 이뤄 미끼가 물고기 앞에 오래 머뭅니다. 바람이 강하면 낚싯대 끝을 물속 10~20 cm 담가 바람 영향을 차단하세요.</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>물살 방향 (떠다니는 부유물로 확인)</th><th>어디로 던질까?</th><th>줄 다루는 법</th></tr>
+          </thead>
+          <tbody>
+            <tr><th data-label="물살 방향 (떠다니는 부유물로 확인)">바다 → 나 (정면으로 밀려옴)</th><td class="num" data-label="어디로 던질까?">정면 12시</td><td data-label="줄 다루는 법">줄이 빨리 느슨해지므로 <strong>1.5~2배 빠르게</strong> 여분 줄 감기</td></tr>
+            <tr><th data-label="물살 방향 (떠다니는 부유물로 확인)">나 → 바다 (뒤에서 밀려감 · 배수 포함)</th><td class="num" data-label="어디로 던질까?">정면 12시</td><td data-label="줄 다루는 법">한 단계 무거운 봉돌을 쓰고 줄을 살짝 풀어주며 흘리기</td></tr>
+            <tr><th data-label="물살 방향 (떠다니는 부유물로 확인)">왼쪽 ↔ 오른쪽 (옆으로 흐름)</th><td class="num c-blue" data-label="어디로 던질까?">물이 오는 쪽 45°</td><td data-label="줄 다루는 법">낚싯대를 낮추고 흘리다가 하류 45°에 오면 미련 없이 회수</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. 채비 무게 고르기 -->
+    <section id="ch3">
+      <h2>3. 미끼 무게 고르기 — “바닥이 느껴지는 가장 가벼운 무게”</h2>
+      <p>
+        무게가 너무 가벼우면 물살에 떠내려가 바닥을 느낄 수 없고, 너무 무거우면 돌틈에 바로 걸리거나 물고기가 입에 넣기 힘들어합니다. 아래 한 문장만 기억하면 무게 선택이 끝납니다.
+      </p>
+
+      <div class="tip-strip">
+        <strong>무게 선택 황금 공식:</strong> 바닥에 닿은 뒤 <strong>2~3번 연속 '톡톡' 느낌이 오고</strong>, 물속으로 들어가는 줄 각도가 <strong>45° 이내</strong>로 유지되는 <strong>가장 가벼운 무게</strong>를 쓰세요.
+      </div>
+
+      <div class="two-col">
+        <div>
+          <h3>광어·우럭용 (지그헤드·프리리그, 합사 0.6~0.8호)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>수심</th><th>물살 약함 (조금)</th><th>보통</th><th>물살 빠름 (사리)</th></tr>
+              </thead>
+              <tbody>
+                <tr><th data-label="수심">3 m 이하</th><td class="num" data-label="물살 약함 (조금)">1.5~3.5 g</td><td class="num" data-label="보통">3.5~5 g</td><td class="num c-warn" data-label="물살 빠름 (사리)">7~10 g</td></tr>
+                <tr><th data-label="수심">3~7 m</th><td class="num" data-label="물살 약함 (조금)">3.5~5 g</td><td class="num" data-label="보통">7~10 g</td><td class="num c-warn" data-label="물살 빠름 (사리)">14~18 g</td></tr>
+                <tr><th data-label="수심">7~12 m</th><td class="num" data-label="물살 약함 (조금)">7~10 g</td><td class="num" data-label="보통">14~21 g</td><td class="num c-warn" data-label="물살 빠름 (사리)">21~28 g</td></tr>
+                <tr><th data-label="수심">12 m 이상</th><td class="num" data-label="물살 약함 (조금)">10~14 g</td><td class="num" data-label="보통">21~28 g</td><td class="num c-warn" data-label="물살 빠름 (사리)">28~40 g</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>쭈꾸미·갑오징어용 (에기·애자 + 봉돌)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>수심</th><th>물살 약함 (조금)</th><th>보통</th><th>물살 빠름 (사리)</th></tr>
+              </thead>
+              <tbody>
+                <tr><th data-label="수심">5 m 이하</th><td class="num" data-label="물살 약함 (조금)">3~5호 (11~19 g)</td><td class="num" data-label="보통">6~8호 (22~30 g)</td><td class="num c-warn" data-label="물살 빠름 (사리)">10~12호 (37~45 g)</td></tr>
+                <tr><th data-label="수심">5~10 m</th><td class="num" data-label="물살 약함 (조금)">6~8호</td><td class="num" data-label="보통">10~14호 (37~52 g)</td><td class="num c-warn" data-label="물살 빠름 (사리)">16~20호 (60~75 g)</td></tr>
+                <tr><th data-label="수심">10~20 m</th><td class="num" data-label="물살 약함 (조금)">10~14호</td><td class="num" data-label="보통">16~20호</td><td class="num c-warn" data-label="물살 빠름 (사리)">25~30호 (94~112 g)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <h3>현장에서 무게가 틀렸는지 바로 아는 4가지 신호</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>지금 겪고 있는 현상</th><th>원인</th><th>바로 바꿀 조치</th></tr>
+          </thead>
+          <tbody>
+            <tr><th data-label="지금 겪고 있는 현상">던지고 15초 넘게 바닥이 안 닿음</th><td data-label="원인">너무 가벼워 물살에 떠내려가는 중</td><td class="c-blue" data-label="바로 바꿀 조치">무게 올리기 (목표: 5~10초 착저)</td></tr>
+            <tr><th data-label="지금 겪고 있는 현상">두 번째 들어 올린 뒤 바닥 느낌이 사라짐</th><td data-label="원인">물살이 미끼를 위로 띄워버림</td><td class="c-blue" data-label="바로 바꿀 조치">1~2단계 올리기 (예: 7g → 10g)</td></tr>
+            <tr><th data-label="지금 겪고 있는 현상">줄이 수면과 30° 이하로 너무 누움</th><td data-label="원인">바닥에 붙지 못하고 떠서 끌려옴</td><td class="c-blue" data-label="바로 바꿀 조치">무게 올리기</td></tr>
+            <tr><th data-label="지금 겪고 있는 현상">던지자마자 쿵 박히고 바로 걸림</th><td data-label="원인">너무 무거움 (과중량)</td><td class="c-risk" data-label="바로 바꿀 조치">1단계 가볍게 내리기</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>보너스 팁:</strong> 합사가 굵거나(0.6호→1.0호) 꼬리가 큰 3인치 이상 웜을 쓰면 물 저항이 커져 <strong>+2~3 g</strong> 더 무겁게 써야 합니다. 봉돌은 동그란 것보다 <strong>길쭉한 슬림형</strong>이 돌틈에 덜 걸립니다.
+      </p>
+    </section>
+
+    <!-- 4. 초보 필수 액션 익히기 -->
+    <section id="ch4">
+      <h2>4. 액션 익히기 — 처음엔 딱 3가지만 마스터하세요</h2>
+      <p>
+        루어낚시 액션은 12가지가 넘지만, 처음 바다에 나갈 때 모두 외울 필요는 없습니다. 아래 지도에서 <strong>굵은 테두리로 표시된 3가지(리트리브 · 호핑 · 리프트 앤 폴)</strong>만 익혀도 대부분의 바다 물고기를 잡을 수 있습니다.
+      </p>
+
+      <figure>
+        <div class="fig-title">물고기가 얌전하면 왼쪽 아래, 활발하면 오른쪽 위 액션을 선택합니다</div>
+        <svg viewBox="0 0 720 344" width="100%" role="img" aria-label="초보 필수 3대 액션이 강조된 루어 액션 스펙트럼 지도">
+          <!-- Axes -->
+          <line x1="80" y1="278" x2="680" y2="278" stroke="#CBD5E1" stroke-width="1.5"/>
+          <line x1="80" y1="30" x2="80" y2="278" stroke="#CBD5E1" stroke-width="1.5"/>
+
+          <!-- Gridlines -->
+          <line x1="80" y1="196" x2="680" y2="196" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+          <line x1="80" y1="114" x2="680" y2="114" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+          <line x1="280" y1="30" x2="280" y2="278" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+          <line x1="480" y1="30" x2="480" y2="278" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+
+          <!-- Axis labels -->
+          <text x="68" y="274" text-anchor="end" font-size="13" fill="#94A3B8">약함</text>
+          <text x="68" y="160" text-anchor="end" font-size="13" fill="#94A3B8">보통</text>
+          <text x="68" y="46" text-anchor="end" font-size="13" fill="#94A3B8">강함</text>
+          <text x="24" y="154" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700" transform="rotate(-90 24 154)">물고기 자극 세기 ↑</text>
+
+          <text x="150" y="300" text-anchor="middle" font-size="13" fill="#94A3B8">제자리</text>
+          <text x="380" y="300" text-anchor="middle" font-size="13" fill="#94A3B8">조금씩 이동</text>
+          <text x="600" y="300" text-anchor="middle" font-size="13" fill="#94A3B8">크게 이동</text>
+          <text x="380" y="324" text-anchor="middle" font-size="13" fill="#F1F5F9" font-weight="700">미끼 이동 거리 →</text>
+
+          <text x="96" y="264" font-size="12.5" fill="#94A3B8">입질 예민 · 수온 낮을 때</text>
+          <text x="668" y="46" text-anchor="end" font-size="12.5" fill="#94A3B8">먹이 활동 활발할 때</text>
+
+          <!-- Beginner must-know highlight halos -->
+          <circle cx="420" cy="184" r="14" fill="#0C4A6E" stroke="#38BDF8" stroke-width="2"/>
+          <circle cx="316" cy="152" r="14" fill="#134E4A" stroke="#34D399" stroke-width="2"/>
+          <circle cx="546" cy="156" r="14" fill="#134E4A" stroke="#34D399" stroke-width="2"/>
+
+          <!-- Series 4: 미세·대기 -->
+          <circle cx="136" cy="238" r="5.5" fill="#94A3B8"/>
+          <text x="136" y="224" text-anchor="middle" font-size="12.5" fill="#CBD5E1">셰이킹</text>
+
+          <circle cx="220" cy="250" r="5.5" fill="#94A3B8"/>
+          <text x="220" y="236" text-anchor="middle" font-size="12.5" fill="#CBD5E1">데드 슬로우</text>
+
+          <circle cx="264" cy="206" r="5.5" fill="#94A3B8"/>
+          <text x="264" y="192" text-anchor="middle" font-size="12.5" fill="#CBD5E1">리프트 앤 스테이</text>
+
+          <!-- Series 1: 수평 탐색 -->
+          <circle cx="420" cy="184" r="6.5" fill="#38BDF8"/>
+          <text x="420" y="164" text-anchor="middle" font-size="13.5" fill="#7DD3FC" font-weight="700">★ 리트리브 (기본)</text>
+
+          <circle cx="390" cy="132" r="5.5" fill="#38BDF8"/>
+          <text x="390" y="118" text-anchor="middle" font-size="12.5" fill="#7DD3FC">스톱 앤 고</text>
+
+          <!-- Series 2: 바닥 공략 -->
+          <circle cx="364" cy="236" r="5.5" fill="#34D399"/>
+          <text x="364" y="222" text-anchor="middle" font-size="12.5" fill="#5EEAD4">드래깅</text>
+
+          <circle cx="316" cy="152" r="6.5" fill="#34D399"/>
+          <text x="316" y="132" text-anchor="middle" font-size="13.5" fill="#5EEAD4" font-weight="700">★ 호핑 (바닥 기본)</text>
+
+          <circle cx="476" cy="116" r="5.5" fill="#34D399"/>
+          <text x="476" y="102" text-anchor="middle" font-size="12.5" fill="#5EEAD4">범핑</text>
+
+          <circle cx="546" cy="156" r="6.5" fill="#34D399"/>
+          <text x="546" y="136" text-anchor="middle" font-size="13.5" fill="#5EEAD4" font-weight="700">★ 리프트 앤 폴</text>
+
+          <!-- Series 3: 강자극 -->
+          <circle cx="430" cy="78" r="5.5" fill="#F59E0B"/>
+          <text x="430" y="64" text-anchor="middle" font-size="12.5" fill="#FCD34D">트위칭</text>
+
+          <circle cx="534" cy="62" r="5.5" fill="#F59E0B"/>
+          <text x="534" y="48" text-anchor="middle" font-size="12.5" fill="#FCD34D">저킹</text>
+
+          <circle cx="622" cy="76" r="5.5" fill="#F59E0B"/>
+          <text x="622" y="62" text-anchor="middle" font-size="12.5" fill="#FCD34D">샤크리 (오징어)</text>
+        </svg>
+        <figcaption>★ 표시된 3가지(리트리브 · 호핑 · 리프트 앤 폴)가 입문 첫날 가장 먼저 익혀야 할 기본 동작입니다.</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>구분</th><th>액션 이름</th><th>초보자를 위한 동작 설명</th><th>어느 물고기에게?</th></tr>
+          </thead>
+          <tbody>
+            <tr><th class="c-blue" data-label="구분">입문 1순위</th><th data-label="액션 이름">리트리브</th><td data-label="초보자를 위한 동작 설명">일정한 속도로 릴만 꾸준히 감기 (가장 쉬움)</td><td data-label="어느 물고기에게?">농어·삼치·광어·배스</td></tr>
+            <tr><th class="c-teal" data-label="구분">입문 1순위</th><th data-label="액션 이름">호핑</th><td data-label="초보자를 위한 동작 설명">바닥에서 낚싯대 끝을 톡톡 짧게 튕기며 이동</td><td data-label="어느 물고기에게?">우럭·볼락·쭈꾸미</td></tr>
+            <tr><th class="c-teal" data-label="구분">입문 1순위</th><th data-label="액션 이름">리프트 앤 폴</th><td data-label="초보자를 위한 동작 설명">낚싯대를 크게 들었다가, 미끼가 가라앉길 기다림</td><td data-label="어느 물고기에게?">광어·우럭·쏘가리</td></tr>
+            <tr><th class="c-blue" data-label="구분">수평 응용</th><th data-label="액션 이름">스톱 앤 고</th><td data-label="초보자를 위한 동작 설명">감다가 1~3초 멈추기를 반복 (멈출 때 입질!)</td><td data-label="어느 물고기에게?">농어·배스</td></tr>
+            <tr><th class="c-teal" data-label="구분">바닥 응용</th><th data-label="액션 이름">드래깅 / 범핑</th><td data-label="초보자를 위한 동작 설명">바닥을 천천히 긁거나(드래깅) 돌에 일부러 톡 부딪힘(범핑)</td><td data-label="어느 물고기에게?">갑오징어·쭈꾸미·광어</td></tr>
+            <tr><th class="c-warn" data-label="구분">강한 자극</th><th data-label="액션 이름">트위칭 / 저킹 / 샤크리</th><td data-label="초보자를 위한 동작 설명">손목 스냅으로 짧게(트위칭), 크게(저킹), 위로 연타(샤크리)</td><td data-label="어느 물고기에게?">농어·삼치·무늬오징어</td></tr>
+            <tr><th data-label="구분">예민할 때</th><th data-label="액션 이름">리프트 앤 스테이 / 셰이킹 / 데드 슬로우</th><td data-label="초보자를 위한 동작 설명">띄우고 가만히 두기 / 제자리 미세 떨림 / 아주 느리게 감기</td><td data-label="어느 물고기에게?">저수온기·야간 예민한 고기</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. 수심 세기 (카운팅) -->
+    <section id="ch5">
+      <h2>5. 물속 수심 세기(카운팅) — 눈을 감고도 미끼 높이 알기</h2>
+      <p>
+        바닷속은 보이지 않지만 <strong>초를 세면(카운팅)</strong> 내 미끼가 지금 몇 미터 아래에 있는지 정확히 알 수 있습니다.
+      </p>
+
+      <div class="formula-grid">
+        <div class="formula-block">
+          <div class="formula-title">3단계 카운팅 공식</div>
+          <div class="formula-eq">수심층 = 바닥 카운트 &times; 비율 (상층 1~2초 / 중층 50% / 바닥 100%)</div>
+          <p class="formula-note">
+            ① 첫 투척 때 물에 닿자마자 <strong>“하나, 둘, 셋...”</strong> 세어 바닥에 닿는 숫자(예: 10)를 기억합니다. ② 다음부터 <strong>5까지만 세고 감으면 정확히 물속 절반(중층)</strong>을 노릴 수 있습니다.
+          </p>
+        </div>
+        <div class="formula-block">
+          <div class="formula-title">지그헤드 가라앉는 속도 (보통 물살 기준)</div>
+          <div class="formula-eq">1.5~2 g &rarr; 약 3초/m &nbsp;|&nbsp; 3~3.5 g &rarr; 약 2.3초/m</div>
+          <p class="formula-note">
+            물리적으로 무게가 1.75배(2g&rarr;3.5g) 무거워지면 가라앉는 속도는 &radic;1.75 &approx; <strong>1.32배</strong> 빨라집니다. 3.5 g 기준으로 <strong>3 m는 6~7초, 5 m는 10~12초</strong>면 바닥에 닿습니다.
+          </p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>노리는 층</th><th>언제 감기 시작?</th><th>릴 감는 속도</th><th>낚싯대 각도</th><th>주요 대상어</th></tr>
+          </thead>
+          <tbody>
+            <tr><th class="c-blue" data-label="노리는 층">상층 (수면~1 m)</th><td data-label="언제 감기 시작?">물에 닿자마자 1~2초</td><td class="num" data-label="릴 감는 속도">빠름 (1초에 1~1.5바퀴)</td><td class="num" data-label="낚싯대 각도">60° 이상 (세움)</td><td data-label="주요 대상어">삼치·고등어·부시리</td></tr>
+            <tr><th class="c-teal" data-label="노리는 층">중층 (수심 절반)</th><td data-label="언제 감기 시작?">바닥 카운트의 절반</td><td class="num" data-label="릴 감는 속도">보통 (1초에 0.7~1바퀴)</td><td class="num" data-label="낚싯대 각도">30~45° (중간)</td><td data-label="주요 대상어">농어·전갱이·볼락</td></tr>
+            <tr><th class="c-warn" data-label="노리는 층">바닥 (맨 아래)</th><td data-label="언제 감기 시작?">완전히 바닥 닿은 뒤</td><td class="num" data-label="릴 감는 속도">느림 (1초에 0.3~0.5바퀴)</td><td class="num" data-label="낚싯대 각도">15~30° (낮춤)</td><td data-label="주요 대상어">광어·우럭·쭈꾸미·갑오징어</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6. 상황별 4분면 -->
+    <section id="ch6">
+      <h2>6. 물살과 수심에 따라 동작 바꾸기 (4분면 처방전)</h2>
+      <p>
+        물속에서는 줄이 물 저항을 받기 때문에 <strong>내가 낚싯대를 100 cm 들어 올려도 실제 미끼는 30~40 cm만 움직입니다</strong>(전달률 30~40%). 반대로 물살이 빠르면 물살 자체가 미끼를 흔들어주므로 내가 크게 움직일 필요가 없습니다.
+      </p>
+
+      <div class="quad-grid" role="grid" aria-label="물살 세기와 수심 깊이에 따른 초보자 액션 처방전">
+        <div class="quad-head">수심 \ 물살</div>
+        <div class="quad-head c-warn">물살 빠름 (사리·급류)</div>
+        <div class="quad-head c-blue">물살 느림 (조금·잔잔함)</div>
+
+        <div class="quad-head">수심 깊음</div>
+        <div class="quad-cell">
+          <div class="quad-cell-title c-warn">동작 줄이고 바닥 찍어 흘리기</div>
+          <p>무거운 채비로 바닥을 찍고 <strong>리프트 앤 스테이</strong>. 크게 들지 말고 느슨해진 줄만 바로 감아주세요.</p>
+        </div>
+        <div class="quad-cell">
+          <div class="quad-cell-title c-blue">동작을 크게 키우기</div>
+          <p>깊은 물 저항을 이기기 위해 <strong>큰 리프트 앤 폴 · 강한 샤크리</strong>로 시원하게 움직이고 줄을 빠르게 걷으세요.</p>
+        </div>
+
+        <div class="quad-head">수심 얕음</div>
+        <div class="quad-cell">
+          <div class="quad-cell-title c-teal">낮고 옆으로 짧게 끌기</div>
+          <p>위로 크게 들면 수면 밖으로 튑니다. <strong>짧은 드래깅 · 가벼운 트위칭</strong>으로 높이를 유지하세요.</p>
+        </div>
+        <div class="quad-cell">
+          <div class="quad-cell-title">물속에 오래 머물게 하기</div>
+          <p><strong>호핑 · 셰이킹 · 스톱 앤 고</strong>로 미끼가 물고기 눈앞에 오래 머물도록 천천히 운영하세요.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. 물고기 숨는 곳 -->
+    <section id="ch7">
+      <h2>7. 물고기 숨는 곳(브레이크라인)과 어종별 챔질 타이밍</h2>
+      <p>
+        방파제나 석축에서 발앞 <strong>10~25 m 앞</strong>을 보면 경사진 돌비탈이 끝나고 평평한 모래·뻘이 시작되는 경계선(<strong>브레이크라인</strong>)이 있습니다. 첫 2~3번은 물고기를 잡으려 하지 말고 바닥을 긁어보며 <strong>“딱딱한 돌이 끝나고 부드러운 모래로 바뀌는 지점(릴 몇 바퀴)”</strong>을 먼저 찾아두세요.
+      </p>
+
+      <figure>
+        <div class="fig-title">경계선보다 3~5 m 더 멀리 던져 어종별 숨은 자리를 훑고 지나갑니다</div>
+        <svg viewBox="0 0 720 276" width="100%" role="img" aria-label="브레이크라인 단면도와 우럭, 갑오징어, 쭈꾸미, 광어 위치 안내">
+          <line x1="24" y1="42" x2="696" y2="42" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="34" y="34" font-size="13" fill="#7DD3FC" font-weight="700">수면</text>
+
+          <polygon points="24,84 120,84 276,226 696,226 696,256 24,256" fill="#334155"/>
+          <polyline points="24,84 120,84 276,226 696,226" fill="none" stroke="#CBD5E1" stroke-width="2.5"/>
+          <text x="148" y="176" font-size="13" fill="#CBD5E1" font-weight="700">돌비탈 (석축)</text>
+          <text x="586" y="246" font-size="13" fill="#CBD5E1" font-weight="700">평평한 모래 · 뻘</text>
+
+          <!-- Breakline -->
+          <line x1="276" y1="42" x2="276" y2="256" stroke="#F59E0B" stroke-width="2.2" stroke-dasharray="5 4"/>
+          <text x="284" y="64" font-size="13.5" fill="#FCD34D" font-weight="700">경계선 (핵심 명당!)</text>
+
+          <!-- Overcast -->
+          <path d="M 560 44 Q 445 74 398 220" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <circle cx="560" cy="44" r="5.5" fill="#38BDF8"/>
+          <text x="560" y="32" text-anchor="middle" font-size="13" fill="#7DD3FC" font-weight="700">경계선 너머 3~5 m에 착수</text>
+
+          <!-- Fish positions -->
+          <circle cx="242" cy="196" r="7" fill="#FB7185"/>
+          <text x="228" y="192" text-anchor="end" font-size="13.5" fill="#FDA4AF" font-weight="700">우럭</text>
+          <text x="228" y="209" text-anchor="end" font-size="12" fill="#94A3B8">돌틈 위 30 cm</text>
+
+          <circle cx="314" cy="180" r="7" fill="#38BDF8"/>
+          <text x="326" y="182" font-size="13.5" fill="#7DD3FC" font-weight="700">갑오징어 (바닥 위 10~30 cm)</text>
+
+          <circle cx="302" cy="218" r="7" fill="#34D399"/>
+          <text x="316" y="218" font-size="13.5" fill="#5EEAD4" font-weight="700">쭈꾸미 (자갈 · 돌틈)</text>
+
+          <circle cx="468" cy="218" r="7" fill="#F59E0B"/>
+          <text x="468" y="202" text-anchor="middle" font-size="13.5" fill="#FCD34D" font-weight="700">광어 (경계선 앞 1~3 m 모래)</text>
+
+          <line x1="24" y1="266" x2="274" y2="266" stroke="#94A3B8" stroke-width="1.2"/>
+          <text x="150" y="262" text-anchor="middle" font-size="12" fill="#CBD5E1">발앞 10~25 m</text>
+        </svg>
+        <figcaption>경계선을 지나 3~4 m 안쪽까지 왔는데 입질이 없다면 돌비탈에 걸리기 전에 바로 걷어 다시 던지세요.</figcaption>
+      </figure>
+
+      <h3>입질이 왔을 때! 어종별로 챔질(바늘 걸기) 방법이 정반대입니다</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>물고기</th><th>입질 느낌</th><th>챔질 타이밍 (핵심!)</th><th>잘 먹히는 액션 &amp; 채비</th></tr>
+          </thead>
+          <tbody>
+            <tr><th data-label="물고기">광어</th><td data-label="입질 느낌">묵직하게 꾹 누름</td><td data-label="챔질 타이밍 (핵심!)"><strong class="c-blue">1초 기다렸다가 강하게!</strong> (삼킬 시간 주기)</td><td data-label="잘 먹히는 액션 &amp; 채비">큰 리프트앤폴 + 2초 멈춤 · 프리리그(10~14 g)</td></tr>
+            <tr><th data-label="물고기">우럭</th><td data-label="입질 느낌">'투둑' 치고 당김</td><td data-label="챔질 타이밍 (핵심!)"><strong class="c-risk">즉시 위로 띄우기!</strong> (돌틈으로 숨기 전에)</td><td data-label="잘 먹히는 액션 &amp; 채비">돌 위 30 cm 띄우고 3~5초 대기 · 지그헤드(5~10 g)</td></tr>
+            <tr><th data-label="물고기">쭈꾸미</th><td data-label="입질 느낌">비닐봉지 걸린 듯 묵직</td><td data-label="챔질 타이밍 (핵심!)"><strong class="c-teal">부드럽게 들어 올리기</strong> (세게 치면 빠짐)</td><td data-label="잘 먹히는 액션 &amp; 채비">짧은 호핑(5~10 cm) + 3~4초 바닥 안착 · 애자</td></tr>
+            <tr><th data-label="물고기">갑오징어</th><td data-label="입질 느낌">초릿대가 펴지거나 묵직</td><td data-label="챔질 타이밍 (핵심!)"><strong class="c-warn">확실하게 강하게 챔질</strong></td><td data-label="잘 먹히는 액션 &amp; 채비">느린 드래깅 후 정지 · 다운샷 + 에기</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 8. 밑걸림 탈출 -->
+    <section id="ch8">
+      <h2>8. 밑걸림(바닥 걸림) 예방법과 탈출 4단계</h2>
+      <p>
+        초보자가 낚시를 포기하게 만드는 1순위 원인이 바로 밑걸림입니다. 걸렸을 때 <strong>절대 같은 방향으로 세게 잡아당기지 마세요.</strong> 돌틈에 더 깊게 박힐 뿐입니다. 핵심은 <strong>방향을 바꾸는 것</strong>입니다.
+      </p>
+
+      <div class="two-col">
+        <div>
+          <h3>안 걸리게 예방하는 5가지 습관</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>습관</th><th>이렇게 하세요</th></tr>
+              </thead>
+              <tbody>
+                <tr><th data-label="습관">1. 바닥 끌기 금지</th><td data-label="이렇게 하세요">바닥에 닿자마자 30~50 cm 띄워 장애물 넘기</td></tr>
+                <tr><th data-label="습관">2. 경계선 미리 들기</th><td data-label="이렇게 하세요">돌비탈 2~3 m 전에 낚싯대를 세워 위로 통과</td></tr>
+                <tr><th data-label="습관">3. 바늘 끝 숨기기</th><td data-label="이렇게 하세요">오프셋 훅을 써서 바늘 끝을 웜 속에 살짝 숨김</td></tr>
+                <tr><th data-label="습관">4. 슬림 봉돌 쓰기</th><td data-label="이렇게 하세요">동그란 봉돌 대신 길쭉한 스틱형 봉돌 사용</td></tr>
+                <tr><th data-label="습관">5. 과한 무게 금지</th><td data-label="이렇게 하세요">바닥이 느껴지는 가장 가벼운 무게 유지</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>이미 걸렸을 때 탈출 4단계</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>순서</th><th>행동</th><th>이유</th></tr>
+              </thead>
+              <tbody>
+                <tr><th class="num" data-label="순서">①</th><td data-label="행동"><strong>줄을 느슨하게 풀기</strong> (베일 열기)</td><td data-label="이유">물살이 반대쪽으로 밀어 빼줌</td></tr>
+                <tr><th class="num" data-label="순서">②</th><td data-label="행동"><strong>낚싯대 끝 톡톡 털기</strong></td><td data-label="이유">느슨한 줄에 진동을 줘서 튕겨냄</td></tr>
+                <tr><th class="num" data-label="순서">③</th><td data-label="행동"><strong>옆으로 5~10 m 이동해 당기기</strong></td><td data-label="이유">돌틈에 들어간 반대 각도로 빼냄</td></tr>
+                <tr><th class="num" data-label="순서">④</th><td data-label="행동"><strong>낚싯대 눕히고 수건으로 줄 감아 당기기</strong></td><td data-label="이유">낚싯대 부러짐 방지 · 스냅만 끊기</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. 현장 7단계 -->
+    <section id="ch9">
+      <h2>9. 바다 도착 후 그대로 따라 하는 7단계 체크리스트</h2>
+      <p>
+        현장에 도착해서 무엇부터 해야 할지 막막할 때, 아래 1번부터 7번 순서대로만 진행해 보세요. 입질이 없으면 6번(액션)과 5번(수심층)만 하나씩 바꿔가며 탐색하면 됩니다.
+      </p>
+
+      <figure>
+        <div class="fig-title">초보자 현장 실전 순서: 물살 보기부터 회수까지 7단계</div>
+        <svg viewBox="0 0 720 202" width="100%" role="img" aria-label="초보 낚시꾼이 바다 도착 후 따라 하는 7단계 순서도">
+          <!-- Row 1 -->
+          <rect x="16" y="18" width="152" height="66" rx="10" fill="#0C4A6E" stroke="#38BDF8" stroke-width="1.6"/>
+          <text x="92" y="44" text-anchor="middle" font-size="13.5" fill="#7DD3FC" font-weight="700">1. 물살 보기</text>
+          <text x="92" y="66" text-anchor="middle" font-size="12" fill="#CBD5E1">부유물로 방향 확인</text>
+
+          <line x1="168" y1="51" x2="194" y2="51" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 188 46 L 196 51 L 188 56" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+
+          <rect x="196" y="18" width="152" height="66" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+          <text x="272" y="44" text-anchor="middle" font-size="13.5" fill="#F1F5F9" font-weight="700">2. 보호줄 묶기</text>
+          <text x="272" y="66" text-anchor="middle" font-size="12" fill="#CBD5E1">쇼크리더 1~2.5 m</text>
+
+          <line x1="348" y1="51" x2="374" y2="51" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 368 46 L 376 51 L 368 56" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+
+          <rect x="376" y="18" width="152" height="66" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+          <text x="452" y="44" text-anchor="middle" font-size="13.5" fill="#F1F5F9" font-weight="700">3. 무게 맞추기</text>
+          <text x="452" y="66" text-anchor="middle" font-size="12" fill="#CBD5E1">5~10초 내 바닥 닿게</text>
+
+          <line x1="528" y1="51" x2="554" y2="51" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 548 46 L 556 51 L 548 56" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+
+          <rect x="556" y="18" width="148" height="66" rx="10" fill="#134E4A" stroke="#34D399" stroke-width="1.6"/>
+          <text x="630" y="44" text-anchor="middle" font-size="13.5" fill="#5EEAD4" font-weight="700">4. 명당 찾기</text>
+          <text x="630" y="66" text-anchor="middle" font-size="12" fill="#CBD5E1">2~3번 던져 경계 기억</text>
+
+          <!-- Connector down -->
+          <path d="M 630 84 L 630 102 L 180 102 L 180 118" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+          <path d="M 175 112 L 180 120 L 185 112" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+
+          <!-- Row 2 -->
+          <rect x="100" y="120" width="160" height="66" rx="10" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+          <text x="180" y="146" text-anchor="middle" font-size="13.5" fill="#F1F5F9" font-weight="700">5. 높이 정하기</text>
+          <text x="180" y="168" text-anchor="middle" font-size="12" fill="#CBD5E1">초 세기 + 낚싯대 각도</text>
+
+          <line x1="260" y1="153" x2="288" y2="153" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 282 148 L 290 153 L 282 158" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+
+          <rect x="290" y="120" width="160" height="66" rx="10" fill="#451A03" stroke="#F59E0B" stroke-width="1.6"/>
+          <text x="370" y="146" text-anchor="middle" font-size="13.5" fill="#FCD34D" font-weight="700">6. 액션 실행</text>
+          <text x="370" y="168" text-anchor="middle" font-size="12" fill="#CBD5E1">리트리브·호핑·리프트</text>
+
+          <line x1="450" y1="153" x2="478" y2="153" stroke="#94A3B8" stroke-width="1.6"/>
+          <path d="M 472 148 L 480 153 L 472 158" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+
+          <rect x="480" y="120" width="160" height="66" rx="10" fill="#4C0519" stroke="#FB7185" stroke-width="1.6"/>
+          <text x="560" y="146" text-anchor="middle" font-size="13.5" fill="#FDA4AF" font-weight="700">7. 빠르게 걷기</text>
+          <text x="560" y="168" text-anchor="middle" font-size="12" fill="#CBD5E1">명당 지나면 회수·재투척</text>
+        </svg>
+        <figcaption>안전 수칙: 테트라포드(삼발이 방파제) 위는 미끄러워 위험하므로 초보자는 평평한 방파제·선착장에서 시작하고, 구명조끼와 미끄럼 방지 신발을 꼭 착용하세요.</figcaption>
+      </figure>
+    </section>
+
+    <footer>
+      <p><strong>현장 팁:</strong> 모든 무게와 카운트 숫자는 <strong>착수 시점(미끼가 수면에 닿아 가라앉기 시작하는 순간)</strong>을 기준으로 삼아 세는 기본값입니다. 그날의 물살과 바람에 맞춰 1~2단계씩 조정하며 나만의 메모를 남겨두면 실력이 가장 빨리 늡니다.</p>
+    </footer>
+  </main>
+</body>
+</html>

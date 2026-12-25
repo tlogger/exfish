@@ -1,0 +1,130 @@
+import type { CurrentUnit, MapProvider, MapSecondaryLang, WindUnit } from '../../types';
+import { isOverseasCoordinate } from '../../utils/tideService';
+
+export type RegionCode = 'KR' | 'JP';
+export type UiLocale = 'ko' | 'ja' | 'en';
+export type UiMode = 'basic' | 'expert';
+export type StorageMode = 'local_only' | 'cloud_sync';
+export type RigId = 'jighead_worm' | 'metal_jig' | 'hardbait' | 'iso_float' | 'bombarda' | 'egi' | 'surf';
+export type SurfProfileId = 'kr_default' | 'jp_nage';
+export type TideProviderKey = 'khoa' | 'jma';
+export type DepthProviderKey = 'khoa_150m' | 'prior_plus_calib';
+export type TideNameScheme = 'kr_mul' | 'jp_5stage';
+export type NavigationApp = 'kakao' | 'tmap' | 'naver' | 'google' | 'apple';
+export type AuthMode = 'kr_social' | 'hidden_local_only';
+
+export type WeightUnit = 'g' | 'oz' | 'gou';
+export type DepthUnit = 'm' | 'ft';
+export type TempUnit = 'C' | 'F';
+
+export interface UnitPreset {
+  windUnit: WindUnit;
+  currentUnit: CurrentUnit;
+  weightUnit: WeightUnit;
+  depthUnit: DepthUnit;
+  tempUnit: TempUnit;
+}
+
+export const DEFAULT_LOCALE_BY_REGION: Record<RegionCode, UiLocale> = {
+  KR: 'ko',
+  JP: 'ja',
+};
+
+export interface AppConfigV2 {
+  onboarded: boolean;
+  uiLocale: UiLocale;
+  uiMode: UiMode;
+  storageMode: StorageMode;
+  unitOverrides?: Partial<UnitPreset>;
+  mapProvider: MapProvider;
+  mapSecondaryLang: MapSecondaryLang;
+  homeRegion: RegionCode;
+}
+
+export interface SpotGeoContext {
+  spotRegion: RegionCode;
+  tideProviderKey: TideProviderKey;
+  depthProviderKey: DepthProviderKey;
+  enableRockEvacTimer: boolean;
+  tideNameScheme: TideNameScheme;
+  navigationApps: NavigationApp[];
+}
+
+export interface CountryManifest {
+  code: RegionCode;
+  allowedMapProviders: MapProvider[];
+  defaultViewport: { lat: number; lng: number; zoom: number };
+  unitPreset: UnitPreset;
+  visibleRigIds: RigId[];
+  defaultSurfProfileId: SurfProfileId;
+  authMode: AuthMode;
+}
+
+export const COUNTRY_MANIFESTS: Record<RegionCode, CountryManifest> = {
+  KR: {
+    code: 'KR',
+    allowedMapProviders: ['vworld', 'kakao', 'google', 'osm'],
+    defaultViewport: { lat: 35.1028, lng: 129.0403, zoom: 11 },
+    unitPreset: {
+      windUnit: 'ms',
+      currentUnit: 'ms',
+      weightUnit: 'g',
+      depthUnit: 'm',
+      tempUnit: 'C',
+    },
+    visibleRigIds: ['jighead_worm', 'metal_jig', 'hardbait', 'iso_float', 'bombarda', 'egi', 'surf'],
+    defaultSurfProfileId: 'kr_default',
+    authMode: 'kr_social',
+  },
+  JP: {
+    code: 'JP',
+    allowedMapProviders: ['osm'],
+    defaultViewport: { lat: 35.6528, lng: 139.7745, zoom: 11 },
+    unitPreset: {
+      windUnit: 'ms',
+      currentUnit: 'knot',
+      weightUnit: 'g',
+      depthUnit: 'm',
+      tempUnit: 'C',
+    },
+    visibleRigIds: ['jighead_worm', 'metal_jig', 'hardbait', 'iso_float', 'bombarda', 'egi', 'surf'],
+    defaultSurfProfileId: 'jp_nage',
+    authMode: 'hidden_local_only',
+  },
+};
+
+/**
+ * 좌표 기반 물리/지역 권역 판별
+ * - 거친 사각형 `isKoreaBounds` 대신 `tideService.ts`의 `isOverseasCoordinate`(KHOA 52개 관측소 35km 컷오프)를 재사용해
+ *   서일본(규슈·하카타·히로시마·대마도)이 `'KR'`로 오분류되는 결함을 방지합니다.
+ */
+export function resolveRegionByCoord(lat: number, lng: number): RegionCode {
+  return isOverseasCoordinate(lat, lng) ? 'JP' : 'KR';
+}
+
+export function resolveSpotGeoContext(lat: number, lng: number): SpotGeoContext {
+  const spotRegion = resolveRegionByCoord(lat, lng);
+  if (spotRegion === 'KR') {
+    return {
+      spotRegion: 'KR',
+      tideProviderKey: 'khoa',
+      depthProviderKey: 'khoa_150m',
+      enableRockEvacTimer: true,
+      tideNameScheme: 'kr_mul',
+      navigationApps: ['kakao', 'tmap', 'naver', 'google'],
+    };
+  }
+  return {
+    spotRegion: 'JP',
+    tideProviderKey: 'jma',
+    depthProviderKey: 'prior_plus_calib',
+    enableRockEvacTimer: false,
+    tideNameScheme: 'jp_5stage',
+    navigationApps: ['google', 'apple'],
+  };
+}
+
+export function enforceMapProviderForRegion(provider: MapProvider, region: RegionCode): MapProvider {
+  const allowed: MapProvider[] = COUNTRY_MANIFESTS[region]?.allowedMapProviders ?? ['osm'];
+  return allowed.includes(provider) ? provider : allowed[0];
+}

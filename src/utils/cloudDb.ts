@@ -136,7 +136,7 @@ function toDbSpotRecord(spot: FishingSpot): Record<string, unknown> {
     id: spot.id,
     user_id: spot.user_id || 'user-me',
     author_name: spot.author_name || '나의 포인트',
-    is_public: spot.is_public ?? true,
+    is_public: spot.is_public ?? false,
     name: spot.name,
     spot_type: spot.spot_type,
     lat: spot.lat,
@@ -207,7 +207,7 @@ function toDbLogRecord(log: CatchLog): Record<string, unknown> {
     memo: memoText,
     session_id: log.session_id ?? null,
     tackle_snapshot: log.tackle_snapshot ?? null,
-    is_public: log.is_public ?? true,
+    is_public: log.is_public ?? false,
     is_deleted: log.is_deleted ?? false,
     updated_at: log.updated_at || new Date().toISOString(),
     created_at: log.created_at || new Date().toISOString(),
@@ -410,7 +410,7 @@ function fromDbLogRecord(record: any): CatchLog {
     current_direction: currentDir,
     session_id: record.session_id ?? null,
     tackle_snapshot: record.tackle_snapshot ?? null,
-    is_public: record.is_public ?? true,
+    is_public: record.is_public ?? false,
     is_deleted: record.is_deleted ?? false,
     updated_at: record.updated_at ?? record.created_at,
   };
@@ -659,7 +659,7 @@ export async function fetchCloudSpotsDelta(sinceIso?: string | null): Promise<De
   // 폴백: Edge CDN 재시도
   const edgeRows = await fetchMasterViaEdgeProxy('fishing_spots');
   if (edgeRows && edgeRows.length > 0) {
-    const activeRecords = edgeRows.filter((r: any) => r.is_deleted !== true);
+    const activeRecords = edgeRows.filter((r: any) => r.is_deleted !== true && r.is_public !== false);
     return {
       rows: applyPendingOverrides('fishing_spots', activeRecords.map(fromDbSpotRecord)),
       deletedIds: [],
@@ -680,13 +680,7 @@ export async function fetchCloudSpotsDelta(sinceIso?: string | null): Promise<De
   }
 
   if (!data || data.length === 0) {
-    const seedRecords = INITIAL_SPOTS.map(toDbSpotRecord);
-    const { error: seedErr } = await client.from('fishing_spots').upsert(seedRecords);
-    if (seedErr) {
-      console.error('Error seeding initial spots to Supabase:', seedErr);
-      return { rows: INITIAL_SPOTS, deletedIds: [], maxUpdatedAt: null, isFullSync: true };
-    }
-    return { rows: INITIAL_SPOTS, deletedIds: [], maxUpdatedAt: null, isFullSync: true };
+    return { rows: [], deletedIds: [], maxUpdatedAt: null, isFullSync: true };
   }
 
   const activeRecords = data.filter((r: any) => r.is_deleted !== true);
@@ -779,13 +773,7 @@ export async function fetchCloudLogsDelta(sinceIso?: string | null): Promise<Del
   }
 
   if (!data || data.length === 0) {
-    const seedRecords = INITIAL_CATCH_LOGS.map(toDbLogRecord);
-    const { error: seedErr } = await client.from('catch_logs').upsert(seedRecords);
-    if (seedErr) {
-      console.error('Error seeding initial logs to Supabase:', seedErr);
-      return { rows: INITIAL_CATCH_LOGS, deletedIds: [], maxUpdatedAt: null, isFullSync: true };
-    }
-    return { rows: INITIAL_CATCH_LOGS, deletedIds: [], maxUpdatedAt: null, isFullSync: true };
+    return { rows: [], deletedIds: [], maxUpdatedAt: null, isFullSync: true };
   }
 
   const activeRecords = data.filter((r: any) => r.is_deleted !== true);
@@ -809,10 +797,29 @@ export async function fetchCloudLogs(): Promise<CatchLog[]> {
   return res.rows;
 }
 
+/** 미인증(user-me 또는 세션 토큰 부재) 상태의 클라우드 쓰기 차단 가드 */
+export function canWriteCloudRecord(userId?: string): { ok: boolean; reason?: 'auth_required' } {
+  if (!userId || userId === 'user-me') {
+    return { ok: false, reason: 'auth_required' };
+  }
+  const hasSessionToken =
+    typeof localStorage !== 'undefined' &&
+    Boolean(localStorage.getItem('exfish_user_session_token'));
+  if (!hasSessionToken) {
+    return { ok: false, reason: 'auth_required' };
+  }
+  return { ok: true };
+}
+
 /** 포인트 저장 (local 모드: 로컬 어댑터 / cdn·supabase: DB 저장 + L1 pendingOverrides 등록) */
 export async function saveCloudSpot(spot: FishingSpot): Promise<boolean> {
   if (isLocalDataMode()) {
     return localUpsertSpot(spot);
+  }
+  const authCheck = canWriteCloudRecord(spot.user_id);
+  if (!authCheck.ok) {
+    console.warn('[cloudDb] Blocked unauthenticated saveCloudSpot:', authCheck.reason);
+    return false;
   }
   const client = getSupabase();
   const { error } = await client.from('fishing_spots').upsert(toDbSpotRecord(spot));
@@ -857,6 +864,11 @@ export async function deleteCloudSpot(spotId: string): Promise<boolean> {
 export async function saveCloudCatchLog(log: CatchLog): Promise<boolean> {
   if (isLocalDataMode()) {
     return localUpsertLog(log);
+  }
+  const authCheck = canWriteCloudRecord(log.user_id);
+  if (!authCheck.ok) {
+    console.warn('[cloudDb] Blocked unauthenticated saveCloudCatchLog:', authCheck.reason);
+    return false;
   }
   const client = getSupabase();
   const { error } = await client.from('catch_logs').upsert(toDbLogRecord(log));
@@ -1041,6 +1053,13 @@ export async function fetchCloudMemos(spotId: string): Promise<SpotMemo[]> {
 
 /** 현장 메모 등록 */
 export async function saveCloudMemo(memo: SpotMemo): Promise<boolean> {
+  if (isLocalDataMode()) {
+    const local = getLocalMemos();
+    const updated = [memo, ...local.filter((m) => m.id !== memo.id)];
+    saveLocalMemos(updated);
+    memoCache.delete(memo.spot_id);
+    return true;
+  }
   // 1. Supabase 시도
   try {
     const client = getSupabase();
@@ -1081,11 +1100,13 @@ export async function saveCloudMemo(memo: SpotMemo): Promise<boolean> {
 
 /** 현장 메모 삭제 */
 export async function deleteCloudMemo(memoId: string): Promise<boolean> {
-  try {
-    const client = getSupabase();
-    await client.from('spot_memos').delete().eq('id', memoId);
-  } catch {
-    // ignore
+  if (!isLocalDataMode()) {
+    try {
+      const client = getSupabase();
+      await client.from('spot_memos').delete().eq('id', memoId);
+    } catch {
+      // ignore
+    }
   }
 
   const local = getLocalMemos();
@@ -1233,6 +1254,9 @@ function getAdminShopsApiUrl(): string {
 }
 
 export async function saveCloudShop(shop: FishingShop): Promise<FishingShop> {
+  if (isLocalDataMode()) {
+    return shop;
+  }
   const token = typeof localStorage !== 'undefined' ? localStorage.getItem('exfish_google_access_token') : null;
 
   if (token) {
@@ -1300,6 +1324,9 @@ export async function saveCloudShop(shop: FishingShop): Promise<FishingShop> {
 }
 
 export async function deleteCloudShop(shopId: string): Promise<void> {
+  if (isLocalDataMode()) {
+    return;
+  }
   const token = typeof localStorage !== 'undefined' ? localStorage.getItem('exfish_google_access_token') : null;
 
   if (token) {
@@ -1356,6 +1383,9 @@ function saveLocalShopMemos(memos: ShopMemo[]) {
 }
 
 export async function fetchShopMemos(shopId: string): Promise<ShopMemo[]> {
+  if (isLocalDataMode()) {
+    return getLocalShopMemos().filter((m) => m.shop_id === shopId);
+  }
   const now = Date.now();
   const cached = shopMemoCache.get(shopId);
   if (cached && cached.expiresAt > now) {
@@ -1397,6 +1427,12 @@ export async function fetchShopMemos(shopId: string): Promise<ShopMemo[]> {
 }
 
 export async function saveShopMemo(memo: ShopMemo): Promise<boolean> {
+  if (isLocalDataMode()) {
+    const local = getLocalShopMemos();
+    saveLocalShopMemos([memo, ...local.filter((m) => m.id !== memo.id)]);
+    shopMemoCache.delete(memo.shop_id);
+    return true;
+  }
   try {
     const client = getSupabase();
     const { error } = await client.from('shop_memos').insert({
@@ -1429,11 +1465,13 @@ export async function saveShopMemo(memo: ShopMemo): Promise<boolean> {
 }
 
 export async function deleteShopMemo(memoId: string): Promise<boolean> {
-  try {
-    const client = getSupabase();
-    await client.from('shop_memos').delete().eq('id', memoId);
-  } catch {
-    // ignore
+  if (!isLocalDataMode()) {
+    try {
+      const client = getSupabase();
+      await client.from('shop_memos').delete().eq('id', memoId);
+    } catch {
+      // ignore
+    }
   }
 
   const local = getLocalShopMemos();

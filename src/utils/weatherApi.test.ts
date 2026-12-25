@@ -13,8 +13,11 @@ vi.mock('./nativeBridge', () => ({
 import {
   fetchWeatherData,
   fetchMarineData,
+  fetchHistoricalWeatherAndMarine,
+  formatWindSpeed,
   getOpenMeteoEndpointUrl,
   resetOpenMeteoClientState,
+  snapOpenMeteoCoord,
 } from './weatherApi';
 import { isNativePlatform } from './nativeBridge';
 
@@ -150,5 +153,143 @@ describe('weatherApi Open-Meteo 방어 및 CDN 프록시 라우팅', () => {
     vi.mocked(isNativePlatform).mockReturnValue(true);
     expect(getOpenMeteoEndpointUrl('forecast')).toBe('https://exfish.vercel.app/api-openmeteo/forecast');
     expect(getOpenMeteoEndpointUrl('marine')).toBe('https://exfish.vercel.app/api-openmeteo/marine');
+  });
+
+  it('snapOpenMeteoCoord는 0.02° 격자로 스냅하고 모든 Open-Meteo 요청에 timezone=auto 및 utcOffsetSeconds를 반영한다', async () => {
+    expect(snapOpenMeteoCoord(35.456)).toBe('35.46');
+    expect(snapOpenMeteoCoord(139.771)).toBe('139.78');
+
+    const requestedUrls: string[] = [];
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      requestedUrls.push(String(url));
+      if (String(url).includes('marine')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              utc_offset_seconds: 32400,
+              current: {
+                wave_height: 0.5,
+                wave_direction: 120,
+                wave_period: 6,
+                ocean_current_velocity: 1.08,
+                ocean_current_direction: 45,
+                sea_surface_temperature: 19.2,
+              },
+              hourly: {
+                time: ['2026-11-15T00:00'],
+                wave_height: [0.5],
+                wave_period: [6],
+                sea_surface_temperature: [19.2],
+                ocean_current_velocity: [1.08],
+                ocean_current_direction: [45],
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            utc_offset_seconds: 32400,
+            current: {
+              temperature_2m: 18,
+              relative_humidity_2m: 55,
+              apparent_temperature: 17,
+              weather_code: 1,
+              wind_speed_10m: 3.0,
+              wind_direction_10m: 90,
+              wind_gusts_10m: 4.5,
+              surface_pressure: 1014,
+            },
+            hourly: {
+              time: ['2026-11-15T00:00'],
+              temperature_2m: [18],
+              precipitation_probability: [10],
+              weather_code: [1],
+              wind_speed_10m: [3.0],
+              wind_direction_10m: [90],
+              wind_gusts_10m: [4.5],
+              surface_pressure: [1014],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const w1 = await fetchWeatherData(35.61, 139.77, { forecastDays: 1 });
+    const w4 = await fetchWeatherData(35.61, 139.77);
+    const m = await fetchMarineData(35.61, 139.77, { forecastDays: 1 });
+    await fetchHistoricalWeatherAndMarine(35.61, 139.77, '2026-11-10', 9);
+
+    expect(w1.utcOffsetSeconds).toBe(32400);
+    expect(w4.utcOffsetSeconds).toBe(32400);
+    expect(m.utcOffsetSeconds).toBe(32400);
+
+    // 모든 요청에 timezone=auto가 포함되고 Asia%2FSeoul은 절대 포함되지 않아야 함
+    expect(requestedUrls.length).toBeGreaterThanOrEqual(5);
+    for (const u of requestedUrls) {
+      expect(u).toContain('timezone=auto');
+      expect(u).not.toContain('Asia%2FSeoul');
+    }
+    // forecastDays=1과 기본(4일)은 캐시 키가 격리되어 각각 호출됨
+    expect(requestedUrls.some((u) => u.includes('forecast_days=1'))).toBe(true);
+    expect(requestedUrls.some((u) => u.includes('forecast_days=4'))).toBe(true);
+
+    // mph 단위 포맷 지원
+    expect(formatWindSpeed(10, 'mph')).toBe('22.4 mph');
+  });
+
+  it('네이티브 환경에서 프록시가 연속 3회 429/5xx 반환 시 5분간 Open-Meteo 직접 호출 폴백 서킷을 활성화한다', async () => {
+    vi.mocked(isNativePlatform).mockReturnValue(true);
+
+    const calledUrls: string[] = [];
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      const u = String(url);
+      calledUrls.push(u);
+      if (u.startsWith('https://exfish.vercel.app/api-openmeteo/')) {
+        return Promise.resolve(new Response('Too Many Requests', { status: 429 }));
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            utc_offset_seconds: 32400,
+            current: {
+              temperature_2m: 20,
+              relative_humidity_2m: 50,
+              apparent_temperature: 19,
+              weather_code: 0,
+              wind_speed_10m: 2.0,
+              wind_direction_10m: 180,
+              wind_gusts_10m: 3.0,
+              surface_pressure: 1013,
+            },
+            hourly: {
+              time: ['2026-11-15T00:00'],
+              temperature_2m: [20],
+              precipitation_probability: [0],
+              weather_code: [0],
+              wind_speed_10m: [2.0],
+              wind_direction_10m: [180],
+              wind_gusts_10m: [3.0],
+              surface_pressure: [1013],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    // 3회 프록시 429 누적 (ecmwf_ifs + fallback으로 2회씩 실패 -> 첫 2개 좌표에서 3회 이상 누적)
+    await fetchWeatherData(35.10, 139.10);
+    await fetchWeatherData(35.20, 139.20);
+
+    // 이후 호출은 프록시를 건너뛰고 Open-Meteo 직접 URL을 호출해야 함
+    const res = await fetchWeatherData(35.30, 139.30);
+    expect(res.temp).toBe(20);
+    expect(calledUrls.some((u) => u.startsWith('https://api.open-meteo.com/v1/forecast'))).toBe(true);
   });
 });

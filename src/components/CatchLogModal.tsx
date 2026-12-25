@@ -343,8 +343,20 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
         );
       }
 
-      // 날짜/시각/좌표 기반 환경 자동 동기화 트리거
-      await handleAutoSyncEnvironment(targetDate, targetTime, targetLat, targetLng);
+      // 날짜/시각/좌표 기반 환경 자동 동기화 트리거 (EXIF 시각 우선, 없으면 시작~종료 중간 시각 사용)
+      const fallbackMidTime = (() => {
+        const [sh, sm] = startTime.split(':').map(Number);
+        const [eh, em] = endTime.split(':').map(Number);
+        if (Number.isFinite(sh) && Number.isFinite(eh)) {
+          const sMin = sh * 60 + (sm || 0);
+          let eMin = eh * 60 + (em || 0);
+          if (eMin < sMin) eMin += 24 * 60;
+          const mid = Math.floor((sMin + eMin) / 2) % (24 * 60);
+          return `${String(Math.floor(mid / 60)).padStart(2, '0')}:${String(mid % 60).padStart(2, '0')}`;
+        }
+        return targetTime;
+      })();
+      await handleAutoSyncEnvironment(targetDate, res.timeStr ? targetTime : fallbackMidTime, targetLat, targetLng);
     } catch {
       setExifNotice('사진 분석 중 오류가 발생했습니다.');
     } finally {
@@ -836,7 +848,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                 <label className="text-slate-400 block mb-0.5">당시 표층 수온 (°C)</label>
                 <input
                   type="number"
-                  step="0.1"
+                  step="any"
                   value={waterTemp}
                   onChange={(e) => setWaterTemp(parseFloat(e.target.value) || 0)}
                   className="w-full bg-slate-850 border border-slate-700 rounded p-1.5 text-white"
@@ -848,7 +860,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                 </label>
                 <input
                   type="number"
-                  step="0.1"
+                  step="any"
                   min="0"
                   max="40"
                   value={windSpeed}
@@ -858,14 +870,14 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
               </div>
               <div className="col-span-2">
                 <label className="text-slate-400 block mb-0.5">
-                  당시 조류 속도 (m/s 기준 입력 · 표시단위 변환값 확인)
+                  당시 조류 속도 (m/s · 시작~종료 평균 또는 EXIF 자동계산)
                 </label>
                 <div className="flex items-center gap-2">
                   <input
                     type="number"
-                    step="0.05"
+                    step="any"
                     min="0"
-                    max="4"
+                    max="10"
                     value={simCurrentVel}
                     onChange={(e) => setSimCurrentVel(parseFloat(e.target.value) || 0)}
                     className="w-full bg-slate-850 border border-slate-700 rounded p-1.5 text-white"

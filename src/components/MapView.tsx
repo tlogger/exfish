@@ -1,8 +1,5 @@
 import React from 'react';
-import { useKakaoLoader } from 'react-kakao-maps-sdk';
-import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Sliders, Ruler, Anchor, Waves } from 'lucide-react';
-import { KakaoBaseMap } from './KakaoBaseMap';
-import { VWorldBaseMap } from './VWorldBaseMap';
+import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Sliders, Ruler } from 'lucide-react';
 import { UnifiedMapOverlay } from './UnifiedMapOverlay';
 import type { BaseMapProps, MapCanvasBridge, MapMode, MeasureSegment, SharedMapCanvasProps } from './mapCanvasTypes';
 import { clampLevelForProvider, computeApproxViewportBounds, normalizeWgs84Center } from '../utils/mapCoordSync';
@@ -11,6 +8,8 @@ import { findZoneHitsAtPoint } from '../utils/zoneSpatial';
 import type { ProhibitedZoneFeature } from '../types/prohibitedZone';
 import type { FishingSpot, FishingShop, WeatherData, MarineData, WindUnit, CurrentUnit, TideDayInfo, SweetSpot, MapProvider, MapSecondaryLang } from '../types';
 
+const KakaoBaseMap = React.lazy(() => import('./KakaoBaseMap'));
+const VWorldBaseMap = React.lazy(() => import('./VWorldBaseMap'));
 const OsmBaseMap = React.lazy(() => import('./OsmBaseMap'));
 const GoogleBaseMap = React.lazy(() => import('./GoogleBaseMap'));
 import type { AuthUser } from './LoginModal';
@@ -21,7 +20,11 @@ import {
 } from '../utils/weatherApi';
 import { resolveUnifiedWaterDepth } from '../utils/depthSinkEngine';
 import { computeCastingLandingPoint, useLandingKhoaDepth } from '../utils/castingLanding';
-import { findNearestKhoaStation } from '../utils/tideService';
+import { findNearestKhoaStation, isOverseasCoordinate } from '../utils/tideService';
+import { loadTacklePresetStore, saveCurrentRigAsPreset, type TacklePresetStore } from '../utils/tacklePresets';
+import { REEL_SPOOL_DIA_MM, type LineMaterial } from '../utils/physicsEngine';
+import type { UiLocale, UiMode } from '../core/config/countryManifest';
+import { t } from '../i18n';
 import {
   getSavedTackleConfig,
   saveTackleConfig,
@@ -50,9 +53,6 @@ import {
   triggerHaptic,
   setupVolumeZoomListener,
 } from '../utils/nativeBridge';
-
-// 카카오 디벨로퍼스 JavaScript 앱 키
-const KAKAO_APP_KEY = import.meta.env.VITE_KAKAO_MAP_API_KEY || '61ebf0b7a0daf24cba357d92677c8d8a';
 
 // 8방위 문자열을 방위각(도) 및 한글 라벨로 변환
 const CASTING_BEARINGS: Record<string, { deg: number; label: string }> = {
@@ -159,6 +159,8 @@ interface MapViewProps {
   isTacklePopoverOpen?: boolean;
   onToggleTacklePopover?: (open: boolean) => void;
   userCoords?: { lat: number; lng: number } | null;
+  uiMode?: UiMode;
+  uiLocale?: UiLocale;
 }
 
 export const MapView: React.FC<MapViewProps> = ({
@@ -197,52 +199,24 @@ export const MapView: React.FC<MapViewProps> = ({
   isTacklePopoverOpen: externalIsTacklePopoverOpen,
   onToggleTacklePopover,
   userCoords = null,
+  uiMode = 'basic',
+  uiLocale = 'ko',
 }) => {
+  const [presetStore, setPresetStore] = React.useState<TacklePresetStore>(() => loadTacklePresetStore());
+  const [lineMaterial, setLineMaterial] = React.useState<LineMaterial>('PE');
+  const [reelSizeKey, setReelSizeKey] = React.useState<string>('2500');
+  const [showExpertTackle, setShowExpertTackle] = React.useState<boolean>(uiMode === 'expert');
+  React.useEffect(() => {
+    setShowExpertTackle(uiMode === 'expert');
+  }, [uiMode]);
   const isAdmin = isUserAdmin(currentUser);
   const isStrictAdmin = isStrictPaedrosAdmin(currentUser);
   const [showHaeroadEnc, setShowHaeroadEnc] = React.useState(false);
-  const [showOpenSeaMap, setShowOpenSeaMap] = React.useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('exfish_show_openseamap');
-      if (saved === 'false') return false;
-    }
-    return true;
-  });
-  const [showBathymetry, setShowBathymetry] = React.useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('exfish_show_bathymetry') === 'true';
-    }
-    return false;
-  });
-  const toggleOpenSeaMap = React.useCallback(() => {
-    setShowOpenSeaMap((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('exfish_show_openseamap', String(next));
-      } catch {}
-      return next;
-    });
-  }, []);
-  const toggleBathymetry = React.useCallback(() => {
-    setShowBathymetry((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('exfish_show_bathymetry', String(next));
-      } catch {}
-      return next;
-    });
-  }, []);
   const [prohibitedZones, setProhibitedZones] = React.useState<ProhibitedZoneFeature[]>([]);
   const [zoneReloadTick, setZoneReloadTick] = React.useState(0);
   const [isDigitizingZones, setIsDigitizingZones] = React.useState(false);
   const [digitizerPoints, setDigitizerPoints] = React.useState<Array<{ lat: number; lng: number }>>([]);
   const prevMapModeBeforeDigitizeRef = React.useRef<MapMode | null>(null);
-
-  // 카카오 지도 SDK 동적 로더
-  const [loading, error] = useKakaoLoader({
-    appkey: KAKAO_APP_KEY,
-    libraries: ['services', 'clusterer'],
-  });
 
   // 지도 중심 및 줌 레벨 (카카오맵: 숫자가 작을수록 확대, 1=20m, 3=50m, 12=전국)
   const [center, setCenter] = React.useState<{ lat: number; lng: number }>({
@@ -269,7 +243,7 @@ export const MapView: React.FC<MapViewProps> = ({
   );
 
   React.useEffect(() => {
-    if (level > 6) {
+    if (level > 6 || isOverseasCoordinate(center.lat, center.lng)) {
       setProhibitedZones([]);
       return;
     }
@@ -794,8 +768,8 @@ export const MapView: React.FC<MapViewProps> = ({
         skipAutoRecenterRef.current = false;
         return;
       }
-      setCenter({ lat: selectedSpot.lat, lng: selectedSpot.lng });
-      setLevel(2); // 포인트 클릭 시 줌 레벨 한 단계 더 확대 (레벨 2)
+      const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768; const castDist = tackleConfig.calibratedDistanceMeters ?? 40; const targetLevel = isMobileViewport ? (castDist <= 45 ? 2 : 3) : (castDist <= 55 ? 3 : 4); const nextLevel = Math.min(level, targetLevel); const mobileLatOffset = isMobileViewport ? (nextLevel <= 2 ? 0.0009 : 0.0018) : 0; setCenter({ lat: selectedSpot.lat - mobileLatOffset, lng: selectedSpot.lng });
+      setLevel((prev) => Math.min(prev, targetLevel));
       setPendingNewSpot(null);
     }
   }, [selectedSpot?.id, microAdjustSpot]);
@@ -819,11 +793,11 @@ export const MapView: React.FC<MapViewProps> = ({
     }
   }, [microAdjustSpot]);
 
-  // 원본 위치 대비 이동 거리(미터) 계산
+  // 원본 위치 대비 이동 거리(미터) 계산 (위도 보정 cos(lat) 적용)
   const distMeters = microAdjustSpot
     ? Math.hypot(
-        (adjustedPos.lat - microAdjustSpot.lat) * 111000,
-        (adjustedPos.lng - microAdjustSpot.lng) * 88800
+        (adjustedPos.lat - microAdjustSpot.lat) * 111320,
+        (adjustedPos.lng - microAdjustSpot.lng) * 111320 * Math.cos((microAdjustSpot.lat * Math.PI) / 180)
       )
     : 0;
 
@@ -834,68 +808,6 @@ export const MapView: React.FC<MapViewProps> = ({
   const displayedSpots = viewOnlyFavorites
     ? spots.filter((s) => favoriteSpotIds.includes(s.id))
     : spots;
-
-  if (loading) {
-    return (
-      <div className="w-full h-full bg-slate-950 flex flex-col items-center justify-center text-slate-300 gap-3">
-        <div className="w-8 h-8 border-3 border-cyan-400 border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm font-semibold">카카오 맵 고해상도 해양 지도를 불러오는 중...</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="w-full h-full bg-slate-950 flex flex-col items-center justify-center p-6 text-center text-rose-300 gap-3">
-        <div className="w-12 h-12 rounded-full bg-red-600 border-2 border-white shadow-xl shadow-red-600/50 flex items-center justify-center text-white font-black text-2xl animate-pulse">
-          !
-        </div>
-        <h3 className="text-base font-bold text-white">카카오 맵 API 활성화 안내</h3>
-        <div className="text-xs text-slate-300 max-w-lg leading-relaxed bg-slate-900 border border-slate-800 p-4 rounded-xl text-left space-y-2 shadow-xl">
-          <p className="font-semibold text-amber-300">
-            ⚠️ 카카오 개발자 콘솔에서 <strong>[지도/로컬]</strong> 서비스 활성화가 필요합니다:
-          </p>
-          <ol className="list-decimal list-inside space-y-1.5 text-slate-300">
-            <li>
-              <a
-                href="https://developers.kakao.com/console/app"
-                target="_blank"
-                rel="noreferrer"
-                className="text-cyan-400 underline font-bold"
-              >
-                developers.kakao.com
-              </a>{' '}
-              접속 → <strong>ExFish</strong> 애플리케이션 선택
-            </li>
-            <li>
-              좌측 사이드바 <strong>[제품 설정] → [지도/로컬]</strong> 메뉴 이동
-            </li>
-            <li>
-              <strong>[활성화 설정]</strong> 토글을 <strong>[ON (활성화)]</strong>으로 켜기
-            </li>
-            <li>
-              <strong>[앱 설정] → [플랫폼] → [Web 플랫폼]</strong> 사이트 도메인에 아래 4개 주소 등록:
-              <div className="mt-1.5 grid grid-cols-1 gap-1 text-[11px] font-mono bg-slate-950 p-2.5 rounded border border-slate-800">
-                <span className="text-amber-200">https://localhost</span>
-                <span className="text-amber-200">http://localhost</span>
-                <span className="text-cyan-300">https://exfish.vercel.app</span>
-                <span className="text-cyan-300">http://localhost:5173</span>
-              </div>
-              <p className="text-[10px] text-slate-400 mt-1">
-                * 안드로이드 앱(웹뷰)은 <code className="text-amber-300">https://localhost</code> 도메인으로 카카오 인증을 요청하므로 필수 등록해야 합니다.
-              </p>
-            </li>
-          </ol>
-        </div>
-        <button
-          onClick={() => window.location.reload()}
-          className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition shadow mt-1"
-        >
-          설정 완료 후 새로고침 (다시 시도)
-        </button>
-      </div>
-    );
-  }
 
   // 실제 카카오 맵 mapTypeId (스카이뷰 또는 하이브리드)
   const kakaoMapTypeId = mapMode === 'HYBRID' ? 'HYBRID' : 'ROADMAP';
@@ -1021,8 +933,21 @@ export const MapView: React.FC<MapViewProps> = ({
           if (contextMenuSpot) {
             setContextMenuSpot(null);
           }
-          if (castingConfigSpot || sweetSpotConfigSpot) {
+          if (pendingNewSpot) {
+            setPendingNewSpot(null);
+          }
+        };
+
+        const handleBaseMapDoubleClick = (lat: number, lng: number) => {
+          if (isMeasuringDistance || isDigitizingZones || castingConfigSpot || sweetSpotConfigSpot) {
             return;
+          }
+          if (prohibitedZones.length > 0 && findZoneHitsAtPoint(lat, lng, prohibitedZones).length > 0) {
+            setPendingNewSpot(null);
+            return;
+          }
+          if (contextMenuSpot) {
+            setContextMenuSpot(null);
           }
           setPendingNewSpot({ lat, lng });
         };
@@ -1036,12 +961,11 @@ export const MapView: React.FC<MapViewProps> = ({
           isStrictAdmin,
           showHaeroadEnc,
           secondaryLang: mapSecondaryLang,
-          showOpenSeaMap,
-          showBathymetry,
           onFallbackProvider: onChangeMapProvider,
           onCenterChange: setCenter,
           onLevelChange: setLevel,
           onMapClick: handleBaseMapClick,
+          onMapDoubleClick: handleBaseMapDoubleClick,
           bridgeRef,
           mapContainerRef,
           isMarkerClickRef,
@@ -1141,25 +1065,23 @@ export const MapView: React.FC<MapViewProps> = ({
               }
             }}
           >
-            {mapProvider === 'vworld' ? (
-              <VWorldBaseMap {...baseMapProps} />
-            ) : mapProvider === 'kakao' ? (
-              <KakaoBaseMap {...baseMapProps} />
-            ) : (
-              <React.Suspense
-                fallback={
-                  <div className="flex h-full w-full items-center justify-center bg-slate-950 text-xs font-medium text-cyan-300">
-                    지도 엔진 로딩 중...
-                  </div>
-                }
-              >
-                {mapProvider === 'osm' ? (
-                  <OsmBaseMap {...baseMapProps} />
-                ) : (
-                  <GoogleBaseMap {...baseMapProps} />
-                )}
-              </React.Suspense>
-            )}
+            <React.Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-slate-950 text-xs font-medium text-cyan-300">
+                  지도 엔진 로딩 중...
+                </div>
+              }
+            >
+              {mapProvider === 'vworld' ? (
+                <VWorldBaseMap {...baseMapProps} />
+              ) : mapProvider === 'kakao' ? (
+                <KakaoBaseMap {...baseMapProps} />
+              ) : mapProvider === 'osm' ? (
+                <OsmBaseMap {...baseMapProps} />
+              ) : (
+                <GoogleBaseMap {...baseMapProps} />
+              )}
+            </React.Suspense>
             <UnifiedMapOverlay mapProvider={mapProvider} {...sharedCanvasProps} />
           </div>
         );
@@ -1215,9 +1137,6 @@ export const MapView: React.FC<MapViewProps> = ({
             <div className="text-[11px] text-slate-300 font-mono">
               위도 {pendingNewSpot.lat.toFixed(4)}, 경도 {pendingNewSpot.lng.toFixed(4)}
             </div>
-            <p className="text-[10px] text-slate-400">
-              이 해안/갯바위 위치를 새 낚시 포인트로 등록하시겠습니까?
-            </p>
             <div className="flex items-center gap-1.5 pt-1">
               <button
                 onClick={(e) => {
@@ -1394,36 +1313,6 @@ export const MapView: React.FC<MapViewProps> = ({
               <PenTool size={15} />
             </button>
 
-            {/* 글로벌 지도 해양표지(OpenSeaMap) & 해저지형(GEBCO) 토글 */}
-            {(mapProvider === 'osm' || mapProvider === 'google') && (
-              <>
-                <button
-                  onClick={toggleOpenSeaMap}
-                  className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
-                    showOpenSeaMap
-                      ? 'bg-sky-600 text-white shadow-md shadow-sky-500/30'
-                      : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
-                  }`}
-                  title="OpenSeaMap 해양표지 (등대·항로·암초)"
-                >
-                  <Anchor size={15} />
-                </button>
-                {mapProvider === 'osm' && (
-                  <button
-                    onClick={toggleBathymetry}
-                    className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
-                      showBathymetry
-                        ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30'
-                        : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
-                    }`}
-                    title="GEBCO 글로벌 해저지형 음영"
-                  >
-                    <Waves size={15} />
-                  </button>
-                )}
-              </>
-            )}
-
             {/* paedros@gmail.com 개인 실험용 해로드 ENC 오버레이 토글 */}
             {isStrictAdmin && (
               <button
@@ -1495,13 +1384,13 @@ export const MapView: React.FC<MapViewProps> = ({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 font-bold text-cyan-300 text-sm sm:text-base">
                   <Sliders size={16} className="text-cyan-400" />
-                  <span>채비 비거리 예측</span>
+                  <span>{t('tackle.title', undefined, uiLocale)}</span>
                 </div>
                 <button
                   onClick={() => setIsTacklePopoverOpen(false)}
                   className="text-slate-400 hover:text-white text-xs px-2.5 py-1 rounded-md bg-slate-800 transition active:scale-95"
                 >
-                  닫기
+                  {t('common.close', undefined, uiLocale)}
                 </button>
               </div>
 
@@ -1544,7 +1433,7 @@ export const MapView: React.FC<MapViewProps> = ({
                     castBearingDeg: bearingDeg,
                     currentDirectionDeg: marine?.currentDirection,
                     peLineSize: tackleConfig.peLineSize,
-                    honorFloatLayer: true,
+                    honorFloatLayer: false,
                   }
                 );
                 const sinkCmPerSec = Math.round(sinkRes.effSinkSpeedMps * 100);
@@ -1552,26 +1441,26 @@ export const MapView: React.FC<MapViewProps> = ({
                   <div className="bg-slate-950/80 rounded-xl px-2.5 py-2 border border-cyan-500/30 space-y-1 text-[11px] font-mono">
                     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                       <span className="text-slate-300">
-                        비거리 <strong className="text-cyan-300 text-xs">{tackleConfig.calibratedDistanceMeters}m</strong>
+                        {t('tackle.cast', undefined, uiLocale)} <strong className="text-cyan-300 text-xs">{tackleConfig.calibratedDistanceMeters}m</strong>
                         <span className="text-slate-500 text-[10px]"> ({tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams}g)</span>
                       </span>
                       <span className="text-slate-300">
-                        수심 <strong className="text-sky-300">{isExposed ? '간출(0m)' : `${depthM.toFixed(1)}m`}</strong>
+                        {t('tackle.depth', undefined, uiLocale)} <strong className="text-sky-300">{isExposed ? '0m' : `${depthM.toFixed(1)}m`}</strong>
                       </span>
                       <span className="text-slate-300">
-                        유속 <strong className="text-emerald-300">{currentVel.toFixed(1)}m/s</strong>
+                        {t('tackle.current', undefined, uiLocale)} <strong className="text-emerald-300">{currentVel.toFixed(1)}m/s</strong>
                       </span>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-1 border-t border-slate-800/80">
+                    <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 pt-1 border-t border-slate-800/80 text-[10.5px] sm:text-[11px]">
                       <span className="text-slate-300">
-                        바닥안착 <strong className="text-amber-300">{sinkRes.fallTimeSec}초</strong>
+                        {t('tackle.splash', undefined, uiLocale)} <strong className="text-sky-300">{tackleConfig.flightTimeSec}s</strong></span><span className="text-slate-300 whitespace-nowrap">{t('tackle.bottom', undefined, uiLocale)} <strong className="text-amber-300">{sinkRes.fallTimeSec}s</strong>
                       </span>
                       <span className="text-slate-300">
-                        하강속도 <strong className="text-cyan-200">{sinkCmPerSec}cm/s</strong>
+                        {t('tackle.sinkRate', undefined, uiLocale)} <strong className="text-cyan-200">{sinkCmPerSec}cm/s</strong>
                       </span>
                       {sinkRes.driftDistanceM > 0.3 && (
                         <span className="text-slate-300">
-                          흘림 <strong className="text-emerald-300">+{sinkRes.driftDistanceM}m</strong>
+                          {t('tackle.drift', undefined, uiLocale)} <strong className="text-emerald-300">+{sinkRes.driftDistanceM}m</strong>
                         </span>
                       )}
                     </div>
@@ -1585,10 +1474,122 @@ export const MapView: React.FC<MapViewProps> = ({
               })()}
             </div>
 
-            {/* [요구사항 2-6-9, 1] 스크롤 가능한 상세 설정 영역 (flex-1 min-h-0으로 상단 고정 헤더 제외 남은 전체 높이 활용 및 하단 여백 확보) */}
+            {/* [요구사항 2-6-9, 1] 스크롤 가능한 상세 설정 영역 (2-Layer 1-Tap 콤보 + 터미널 리그) */}
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 pb-6 space-y-3.5 divide-y divide-slate-800/60">
-              {/* 1. 로드 구분 (루어대 vs 원투대) */}
-              <div className="space-y-1.5 pt-1">
+              {/* Layer 1: 내 1-Tap 콤보 프리셋 (낚싯대 + 릴 + 라인) */}
+              <div className="space-y-2 pt-0.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-cyan-300">
+                    {t('tackle.comboLayer', undefined, uiLocale)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const label = `${tackleConfig.rodPower} · ${reelSizeKey} · ${lineMaterial} ${tackleConfig.peLineSize}`;
+                      const nextStore = saveCurrentRigAsPreset(label, tackleConfig);
+                      setPresetStore(nextStore);
+                    }}
+                    className="rounded-md border border-cyan-500/40 bg-cyan-950/60 hover:bg-cyan-900/70 px-2 py-0.5 text-[10px] font-semibold text-cyan-200"
+                  >
+                    + {t('tackle.saveCombo', undefined, uiLocale)}
+                  </button>
+                </div>
+
+                {/* 1-Tap 기본 3종(Light / Medium / Heavy) + 저장된 내 콤보 슬롯 */}
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'quick-light', label: 'Light (UL · 2000 · PE 0.4)', rodPower: 'UL' as RodPower, rodLengthM: 2.1, peLineSize: 0.4, weightGrams: 3, reel: '2000' },
+                    { id: 'quick-med', label: 'Medium (ML · 2500 · PE 0.8)', rodPower: 'ML' as RodPower, rodLengthM: 2.6, peLineSize: 0.8, weightGrams: 12, reel: '2500' },
+                    { id: 'quick-heavy', label: 'Heavy (MH · 4000 · PE 1.5)', rodPower: 'MH' as RodPower, rodLengthM: 2.9, peLineSize: 1.5, weightGrams: 30, reel: '4000' },
+                  ].map((q) => (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => {
+                        setReelSizeKey(q.reel);
+                        const updated = saveTackleConfig({
+                          ...tackleConfig,
+                          rodPower: q.rodPower,
+                          rodLengthM: q.rodLengthM,
+                          peLineSize: q.peLineSize,
+                          weightGrams: q.weightGrams,
+                        });
+                        setTackleConfig(updated);
+                      }}
+                      className="rounded-lg border border-slate-700 bg-slate-900 hover:border-cyan-400 hover:text-cyan-200 px-2 py-1 text-[10.5px] font-semibold text-slate-200 transition"
+                    >
+                      {q.label}
+                    </button>
+                  ))}
+                  {presetStore.presets.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        const updated = saveTackleConfig(p.rig);
+                        setTackleConfig(updated);
+                      }}
+                      className="rounded-lg border border-emerald-500/40 bg-emerald-950/40 hover:border-emerald-400 px-2 py-1 text-[10.5px] font-semibold text-emerald-200 transition"
+                    >
+                      ★ {p.name}
+                    </button>
+                  ))}
+                </div>
+
+                {/* 라인 재질 (PE / MONO / FLUORO) & 릴 번수 */}
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="space-y-1">
+                    <div className="text-[10px] text-slate-400">{t('tackle.lineMaterial', undefined, uiLocale)}</div>
+                    <div className="flex gap-1">
+                      {(['PE', 'MONO', 'FLUORO'] as LineMaterial[]).map((mat) => (
+                        <button
+                          key={mat}
+                          type="button"
+                          onClick={() => setLineMaterial(mat)}
+                          className={`flex-1 rounded-md border py-1 text-[10px] font-bold ${
+                            lineMaterial === mat
+                              ? 'border-cyan-400 bg-cyan-500/20 text-white'
+                              : 'border-slate-700 bg-slate-900 text-slate-400'
+                          }`}
+                        >
+                          {mat}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-[10px] text-slate-400">
+                      {t('tackle.reelSize', undefined, uiLocale)} ({REEL_SPOOL_DIA_MM[reelSizeKey]}mm)
+                    </div>
+                    <select
+                      value={reelSizeKey}
+                      onChange={(e) => setReelSizeKey(e.target.value)}
+                      className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[10.5px] text-white"
+                    >
+                      {Object.keys(REEL_SPOOL_DIA_MM).map((rk) => (
+                        <option key={rk} value={rk}>
+                          {rk} ({REEL_SPOOL_DIA_MM[rk]}mm)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {uiMode === 'basic' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowExpertTackle((v) => !v)}
+                    className="w-full rounded-lg border border-slate-800 bg-slate-900/70 py-1.5 text-[11px] font-semibold text-slate-300 hover:text-cyan-300"
+                  >
+                    {showExpertTackle ? '▲ ' : '▼ '}{t('tackle.expertControls', undefined, uiLocale)}
+                  </button>
+                )}
+              </div>
+
+              {/* 1. 로드 구분 (루어대 vs 원투대) — Expert 모드 또는 토글 시 노출 */}
+              {showExpertTackle && (
+              <>
+              <div className="space-y-1.5 pt-2">
                 <div className="flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
                   <button
                     type="button"
@@ -1722,7 +1723,7 @@ export const MapView: React.FC<MapViewProps> = ({
                         tackleConfig.baitConfig.castingBallSubMode === 'VARIANT_FLOAT' ? (
                           `구멍찌 ${tackleConfig.baitConfig.castingBallHo ?? 1.0}호(${tackleConfig.baitConfig.castingBallWeightGrams ?? getVariantFloatWeightByHo(tackleConfig.baitConfig.castingBallHo ?? 1.0)}g) + 지그헤드 ${tackleConfig.baitConfig.jigheadWeightGrams ?? 1.0}g`
                         ) : (
-                          `던질찌 ${tackleConfig.baitConfig.castingBallWeightGrams ?? 10.0}g + 지그헤드 ${tackleConfig.baitConfig.jigheadWeightGrams ?? 1.0}g`
+                          `던질찌(${tackleConfig.baitConfig.castingBallSinkType ?? 'F'}) ${tackleConfig.baitConfig.castingBallWeightGrams ?? 10.0}g + 지그헤드 ${tackleConfig.baitConfig.jigheadWeightGrams ?? 1.0}g`
                         )
                       ) : tackleConfig.baitConfig?.type === 'METAL' ? (
                         `메탈 ${tackleConfig.baitConfig.metalWeightGrams ?? 20}g`
@@ -2125,8 +2126,28 @@ export const MapView: React.FC<MapViewProps> = ({
                           </div>
                         </div>
                       ) : (
-                        /* 2.1 던질찌: 버튼 3/5/7/10/20g (호수 미표기) + 슬라이더 1~40g */
-                        <div className="space-y-1.5">
+                        /* 2.1 던질찌: F/SS/S 타입 + 버튼 3/5/7/10/20g + 슬라이더 1~40g */
+                        <div className="space-y-2">
+                          <div className="space-y-1">
+                            <div className="flex justify-between items-center text-xs">
+                              <span className="text-slate-300 font-medium">던질찌 타입:</span>
+                              <span className="font-mono font-bold text-cyan-300">
+                                {(tackleConfig.baitConfig.castingBallSinkType ?? 'F') === 'F' ? 'F (플로팅)' : tackleConfig.baitConfig.castingBallSinkType === 'SS' ? 'SS (슬로우싱킹)' : 'S (싱킹)'}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-1">
+                              {(['F', 'SS', 'S'] as const).map((t) => (
+                                <button
+                                  key={t}
+                                  type="button"
+                                  onClick={() => updateTackle({ castingBallSinkType: t })}
+                                  className={`py-1.5 rounded text-xs font-bold transition text-center ${(tackleConfig.baitConfig?.castingBallSinkType ?? 'F') === t ? 'bg-cyan-500 text-slate-950 shadow' : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'}`}
+                                >
+                                  {t === 'F' ? 'F 플로팅' : t === 'SS' ? 'SS 슬로우' : 'S 싱킹'}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                           <div className="flex justify-between items-center text-xs">
                             <span className="text-slate-300 font-medium">던질찌 무게:</span>
                             <span className="font-mono font-bold text-cyan-300">
@@ -2446,6 +2467,8 @@ export const MapView: React.FC<MapViewProps> = ({
                 </span>
                 <div className="h-6 shrink-0" aria-hidden="true" />
               </div>
+              </>
+              )}
             </div>
           </div>
         )}

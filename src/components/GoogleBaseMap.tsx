@@ -2,14 +2,13 @@ import React from 'react';
 import { getApiBaseUrl } from '../utils/apiBase';
 import { hasGoogleMapsApiKey, loadGoogleMapsApi, resetGoogleMapsLoader } from '../utils/googleMapsLoader';
 import { globalZoomToLevel, levelToGlobalZoom } from '../utils/mapCoordSync';
-import { OPENSEAMAP_SEAMARK_TILES } from '../utils/osmBilingualStyle';
 import { calculateDestinationPoint, type BaseMapProps } from './mapCanvasTypes';
 
 /**
  * Google Maps JavaScript API 베이스 맵 어댑터
  * - ROADMAP / HYBRID / DARK(colorScheme: 'DARK') 지원
  * - OverlayView.getProjection()을 통한 정밀 MapCanvasBridge 구현
- * - OpenSeaMap / 해로드 ENC 선택적 중첩 지원
+ * - 해로드 ENC 선택적 중첩 지원
  */
 export const GoogleBaseMap: React.FC<BaseMapProps> = ({
   center,
@@ -20,11 +19,11 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
   isStrictAdmin,
   showHaeroadEnc,
   secondaryLang = 'ko',
-  showOpenSeaMap = false,
   onFallbackProvider,
   onCenterChange,
   onLevelChange,
   onMapClick,
+  onMapDoubleClick,
   bridgeRef,
   mapContainerRef,
   isMarkerClickRef,
@@ -53,11 +52,13 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
     onCenterChange,
     onLevelChange,
     onMapClick,
+    onMapDoubleClick,
   });
   callbacksRef.current = {
     onCenterChange,
     onLevelChange,
     onMapClick,
+    onMapDoubleClick,
   };
 
   const notifyViewport = React.useCallback(() => {
@@ -90,6 +91,7 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
           minZoom: 2,
           maxZoom: 20,
           disableDefaultUI: true,
+          disableDoubleClickZoom: true,
           scaleControl: true,
           clickableIcons: false,
           gestureHandling: 'greedy',
@@ -146,6 +148,16 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
           const ll = ev?.latLng;
           if (ll) {
             callbacksRef.current.onMapClick(ll.lat(), ll.lng());
+          }
+        });
+        addListener('dblclick', (ev: any) => {
+          if (isMarkerClickRef.current) {
+            isMarkerClickRef.current = false;
+            return;
+          }
+          const ll = ev?.latLng;
+          if (ll) {
+            callbacksRef.current.onMapDoubleClick?.(ll.lat(), ll.lng());
           }
         });
 
@@ -301,18 +313,18 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
     map.setMapTypeId(mapMode === 'HYBRID' ? 'hybrid' : 'roadmap');
   }, [mapMode]);
 
-  // 디지털 줌 상태 시 Google Maps 제스처 비활성화
+  // 디지털 줌 상태 시 Google Maps 제스처 비활성화 (더블클릭 줌은 새 포인트 등록용으로 상시 비활성화)
   React.useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     map.setOptions({
       gestureHandling: digitalZoom > 1.0 ? 'none' : 'greedy',
       scrollwheel: digitalZoom <= 1.0,
-      disableDoubleClickZoom: digitalZoom > 1.0,
+      disableDoubleClickZoom: true,
     });
   }, [digitalZoom]);
 
-  // OpenSeaMap / 해로드 ENC 오버레이 타일 중첩
+  // 해로드 ENC 오버레이 타일 중첩
   React.useEffect(() => {
     const map = mapRef.current;
     const gMaps = googleMapsRef.current;
@@ -335,22 +347,7 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
       });
       map.overlayMapTypes.push(haeroadLayer);
     }
-
-    if (showOpenSeaMap) {
-      const seamarkLayer = new gMaps.ImageMapType({
-        getTileUrl: (coord: { x: number; y: number }, zoom: number) =>
-          OPENSEAMAP_SEAMARK_TILES.replace('{z}', String(zoom))
-            .replace('{x}', String(coord.x))
-            .replace('{y}', String(coord.y)),
-        tileSize: new gMaps.Size(256, 256),
-        opacity: 0.92,
-        maxZoom: 18,
-        minZoom: 2,
-        name: 'OpenSeaMap',
-      });
-      map.overlayMapTypes.push(seamarkLayer);
-    }
-  }, [isReady, showOpenSeaMap, isStrictAdmin, showHaeroadEnc]);
+  }, [isReady, isStrictAdmin, showHaeroadEnc]);
 
   if (loadError) {
     const isMissingKey = loadError === 'MISSING_KEY';

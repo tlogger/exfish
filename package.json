@@ -1,10 +1,11 @@
 {
   "name": "exfish",
   "private": true,
-  "version": "1.06.00",
+  "version": "1.09.02",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "version:sync": "node scripts/sync-version.mjs",
     "build": "tsc -b && vite build",
     "deploy": "npx vercel --prod --yes",
     "deploy:vercel": "vercel --prod",
@@ -13,7 +14,8 @@
     "cap:open": "npx cap open android",
     "build:apk": "npm run build && npx cap sync android && cd android && .\\gradlew.bat assembleRelease && cd ..",
     "publish:apk": "npm run build:apk && git add public/exfish.apk && git commit -m \"chore(release): auto-publish updated apk to homepage\" && git push origin main",
-    "build:release": "npm run build && npx cap sync android && cd android && .\\gradlew.bat assembleRelease && .\\gradlew.bat bundleRelease && cd ..",
+    "version:bump": "node scripts/sync-version.mjs --bump",
+    "build:release": "npm run version:bump && npm run build && npx cap sync android && cd android && .\\gradlew.bat assembleRelease && .\\gradlew.bat bundleRelease && cd ..",
     "sync:apk": "cd android && .\\gradlew.bat copyReleaseApkToWeb && cd ..",
     "lint": "oxlint",
     "test": "vitest run",

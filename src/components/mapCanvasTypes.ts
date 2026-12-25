@@ -50,12 +50,11 @@ export interface BaseMapProps {
   isStrictAdmin: boolean;
   showHaeroadEnc: boolean;
   secondaryLang?: MapSecondaryLang;
-  showOpenSeaMap?: boolean;
-  showBathymetry?: boolean;
   onFallbackProvider?: (provider: MapProvider) => void;
   onCenterChange: (center: { lat: number; lng: number }) => void;
   onLevelChange: (level: number) => void;
   onMapClick: (lat: number, lng: number) => void;
+  onMapDoubleClick?: (lat: number, lng: number) => void;
   bridgeRef: React.MutableRefObject<MapCanvasBridge | null>;
   mapContainerRef: React.RefObject<HTMLDivElement | null>;
   isMarkerClickRef: React.MutableRefObject<boolean>;

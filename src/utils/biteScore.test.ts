@@ -3,7 +3,6 @@ import {
   estimateTargetWaterTemp,
   calculateSmoothTempScore,
   aggregateSpeciesBiteScore,
-  findTopGoldenWindows48h,
   calculateBiteScore,
 } from './biteScore';
 import type { FishingSpot, WeatherData, MarineData, TideDayInfo } from '../types';
@@ -46,101 +45,10 @@ describe('biteScore temperature and ecological scoring', () => {
     expect(frozen.isStress).toBe(true);
   });
 
-  it('attenuates summer bottom cooling in WEST tidal mixing zone and finds Top-3 48h golden windows', () => {
+  it('attenuates summer bottom cooling in WEST tidal mixing zone', () => {
     const eastSummer = estimateTargetWaterTemp(26.0, 'BOTTOM', 18.0, 8, 'EAST');
     const westSummer = estimateTargetWaterTemp(26.0, 'BOTTOM', 18.0, 8, 'WEST');
     expect(westSummer.effectiveTemp).toBeGreaterThan(eastSummer.effectiveTemp);
-
-    const mockSpot: FishingSpot = {
-      id: 'test-spot',
-      user_id: 'u1',
-      author_name: 'tester',
-      is_public: true,
-      name: '테스트 포인트',
-      spot_type: 'ROCK',
-      lat: 36.6,
-      lng: 126.2,
-      directions: '',
-      photo_urls: [],
-      fishing_methods: ['LURE'],
-      target_species: ['우럭', '광어'],
-      created_at: '2026-11-14T00:00:00Z',
-    };
-    const baseTime = new Date('2026-11-14T06:00:00+09:00');
-    const times = Array.from({ length: 48 }, (_, i) => {
-      const d = new Date(baseTime.getTime() + i * 3600 * 1000);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const h = String(d.getHours()).padStart(2, '0');
-      return `${y}-${m}-${day}T${h}:00`;
-    });
-    const mockWeather: WeatherData = {
-      temp: 16,
-      apparentTemp: 15,
-      humidity: 60,
-      weatherCode: 0,
-      weatherText: '맑음',
-      windSpeed: 3.0,
-      windDirection: 180,
-      windGust: 4.0,
-      hourly: {
-        time: times,
-        temp: times.map(() => 16),
-        windSpeed: times.map((_, i) => (i === 10 || i === 22 || i === 34 ? 2.0 : 5.5)),
-        windDirection: times.map(() => 180),
-        windGust: times.map(() => 6.0),
-        pop: times.map(() => 10),
-      },
-    };
-    const mockMarine: MarineData = {
-      seaSurfaceTemp: 16.5,
-      waveHeight: 0.4,
-      waveDirection: 180,
-      wavePeriod: 5,
-      currentVelocity: 0.3,
-      currentDirection: 90,
-      hourly: {
-        time: times,
-        seaSurfaceTemp: times.map(() => 16.5),
-        waveHeight: times.map(() => 0.4),
-        currentVelocity: times.map(() => 0.3),
-        currentDirection: times.map(() => 90),
-      },
-    };
-    const mockTide: TideDayInfo = {
-      lunarDateStr: '음력 5일',
-      mulNumber: 8,
-      mulText: '8물',
-      sunrise: '07:05',
-      sunset: '17:25',
-      dawn: '06:35',
-      dusk: '17:55',
-      highTides: [{ time: '09:00', height: 600 }],
-      lowTides: [{ time: '15:00', height: 150 }],
-      hourlyCurve: times.slice(0, 24).map((_, i) => ({
-        hour: (6 + i) % 24,
-        timeStr: `${String((6 + i) % 24).padStart(2, '0')}:00`,
-        height: 400,
-        stateText: i % 6 === 0 ? '물돌이(정조)' : '들물',
-        normalizedSlope: i % 6 === 0 ? 0.1 : 0.7,
-        isFeedingTime: i === 10,
-      })),
-      hourly72Curve: times.map((_, i) => ({
-        hour: 6 + i,
-        timeStr: `${String((6 + i) % 24).padStart(2, '0')}:00`,
-        height: 400,
-        stateText: i % 6 === 0 ? '물돌이(정조)' : '들물',
-        normalizedSlope: i % 6 === 0 ? 0.1 : 0.7,
-        isFeedingTime: i === 10 || i === 22,
-      })),
-      threeDays: [],
-    };
-
-    const windows = findTopGoldenWindows48h(mockSpot, mockWeather, mockMarine, mockTide, ['우럭'], baseTime);
-    expect(windows.length).toBe(3);
-    expect(windows[0].score).toBeGreaterThanOrEqual(windows[1].score);
-    expect(Math.abs(windows[0].offsetHours - windows[1].offsetHours)).toBeGreaterThanOrEqual(3);
   });
 
   it('caps nocturnal species (우럭) daytime bite score in shallow (<15m) water and allows deep (>=15m) daytime feeding', () => {
@@ -220,7 +128,7 @@ describe('biteScore temperature and ecological scoring', () => {
     expect(deepDay.totalScore).toBeGreaterThan(45);
   });
 
-  it('penalizes headwind, high waves, excessive current, and differentiates turbidity by species', () => {
+  it('separates pure ecological score from angler wind/wave penalties, exposes subFactors, and differentiates turbidity by species', () => {
     const spot: FishingSpot = {
       id: 'arc-spot',
       user_id: 'u1',
@@ -268,14 +176,18 @@ describe('biteScore temperature and ecological scoring', () => {
     };
     const headwindWeather: WeatherData = { ...baseWeather, windDirection: 270 }; // blowing from West -> vector 90 (headwind)
     const calmMarine: MarineData = { seaSurfaceTemp: 19, waveHeight: 0.4, waveDirection: 270, wavePeriod: 5, currentVelocity: 0.25, currentDirection: 180 };
-    const extremeMarine: MarineData = { ...calmMarine, waveHeight: 1.9, currentVelocity: 1.1 };
+    const highWaveMarine: MarineData = { ...calmMarine, waveHeight: 1.9 };
 
     const tailwindRes = calculateBiteScore(spot, baseWeather, calmMarine, calmTide, ['감성돔'], evening);
     const headwindRes = calculateBiteScore(spot, headwindWeather, calmMarine, calmTide, ['감성돔'], evening);
-    expect(headwindRes.totalScore).toBeLessThan(tailwindRes.totalScore);
+    expect(headwindRes.totalScore).toBe(tailwindRes.totalScore);
+    expect(tailwindRes.topSpeciesSubFactors).toBeDefined();
+    expect(tailwindRes.topSpeciesSubFactors?.tempPct).toBeGreaterThanOrEqual(0);
+    expect(tailwindRes.topSpeciesSubFactors?.tempPct).toBeLessThanOrEqual(100);
+    expect(tailwindRes.topSpeciesSubFactors?.isStrictlyInactive).toBe(false);
 
-    const extremeRes = calculateBiteScore(spot, headwindWeather, extremeMarine, calmTide, ['감성돔'], evening);
-    expect(extremeRes.totalScore).toBeLessThan(headwindRes.totalScore - 15);
+    const highWaveRes = calculateBiteScore(spot, headwindWeather, highWaveMarine, calmTide, ['감성돔'], evening);
+    expect(highWaveRes.totalScore).toBe(headwindRes.totalScore);
 
     // Turbidity differentiation: spring tide (8물) vs mid tide (5물) at identical 0.45 m/s current
     const turbidMarine: MarineData = { ...calmMarine, currentVelocity: 0.45 };
@@ -294,5 +206,77 @@ describe('biteScore temperature and ecological scoring', () => {
     expect(aggregateSpeciesBiteScore([90, 80, 15, 15, 15])).toBe(85);
     // 전 어종 비활성일 경우 그대로 낮은 평균 유지 -> 14점
     expect(aggregateSpeciesBiteScore([15, 12])).toBe(14);
+  });
+
+  it('prevents top scores when water temp is outside optimal range (우럭 <10°C, 볼락 15°C vs <12°C)', () => {
+    const nightTime = new Date(2026, 11, 25, 22, 0, 0); // Dec 25, 22:00
+    const eastSpot: FishingSpot = {
+      id: 'spot-east-rock',
+      user_id: 'u1',
+      author_name: 'tester',
+      is_public: true,
+      name: '동해 방파제',
+      lat: 36.05,
+      lng: 129.55,
+      spot_type: 'BREAKWATER',
+      directions: '',
+      photo_urls: [],
+      fishing_methods: ['LURE'],
+      target_species: ['우럭', '볼락'],
+      created_at: '2026-12-25T00:00:00Z',
+    };
+    const weather: WeatherData = {
+      temp: 8,
+      apparentTemp: 6,
+      humidity: 55,
+      pressureHpa: 1018,
+      weatherCode: 0,
+      weatherText: '맑음',
+      windSpeed: 3.0,
+      windDirection: 180,
+      windGust: 4.0,
+      hourly: { time: [], temp: [], windSpeed: [], windDirection: [], windGust: [], pop: [] },
+    };
+    const tide: TideDayInfo = {
+      lunarDateStr: '음력 16일',
+      mulNumber: 8,
+      mulText: '8물',
+      sunrise: '07:20',
+      sunset: '17:15',
+      highTides: [{ time: '03:00', height: 40 }],
+      lowTides: [{ time: '09:30', height: 10 }],
+      hourlyCurve: [],
+      hourly72Curve: [],
+      threeDays: [],
+      dawn: '06:50',
+      dusk: '17:45',
+      feedingTimes: [],
+    };
+    const baseMarine: MarineData = {
+      seaSurfaceTemp: 15.0,
+      waveHeight: 0.3,
+      waveDirection: 90,
+      wavePeriod: 5,
+      currentVelocity: 0.3,
+      currentDirection: 180,
+    };
+
+    // 1. 볼락 at 15°C (East Coast Dec): should be inactive/stress (<= 25)
+    const rockfish15 = calculateBiteScore(eastSpot, weather, baseMarine, tide, ['볼락'], nightTime, 5);
+    expect(rockfish15.speciesScores?.[0].score).toBeLessThanOrEqual(25);
+    expect(rockfish15.speciesScores?.[0].subFactors?.isTempStress).toBe(true);
+
+    // 2. 볼락 at 10°C (< 12°C): should be highly active (>= 85)
+    const rockfish10 = calculateBiteScore(eastSpot, weather, { ...baseMarine, seaSurfaceTemp: 10.0 }, tide, ['볼락'], nightTime, 5);
+    expect(rockfish10.speciesScores?.[0].score).toBeGreaterThanOrEqual(85);
+    expect(rockfish10.speciesScores?.[0].subFactors?.isTempStress).toBe(false);
+
+    // 3. 우럭 at 9.0°C (< 10°C): must NOT be top score (< 75)
+    const blackRock9 = calculateBiteScore(eastSpot, weather, { ...baseMarine, seaSurfaceTemp: 9.0 }, tide, ['우럭'], nightTime, 5);
+    expect(blackRock9.speciesScores?.[0].score).toBeLessThan(75);
+
+    // 4. 우럭 at 14.0°C (optimal): should be top score (>= 85)
+    const blackRock14 = calculateBiteScore(eastSpot, weather, { ...baseMarine, seaSurfaceTemp: 14.0 }, tide, ['우럭'], nightTime, 5);
+    expect(blackRock14.speciesScores?.[0].score).toBeGreaterThanOrEqual(85);
   });
 });

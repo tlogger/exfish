@@ -290,7 +290,7 @@ export const SPECIES_ENCYCLOPEDIA: Record<string, SpeciesEcology> = {
     bottomName: '몰밭/해초대/테트라포드',
     activityPeriod: 'NOCTURNAL',
     activityName: '야행성 (집어등/밤볼락)',
-    tempRange: { min: 8, optMin: 11, optMax: 16, max: 21 },
+    tempRange: { min: 6, optMin: 8, optMax: 12, max: 14.5 },
     peakMonths: [11, 12, 1, 2, 3, 4, 5],
     currentPref: 'MODERATE',
     currentPrefName: '조류 소통지대',

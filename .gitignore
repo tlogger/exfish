@@ -27,18 +27,22 @@ dist-ssr
 .env
 .env*.local
 
-# Android Signing Keys & Large Binaries
+# Android Signing Keys & Large Binaries (hosted on GitHub Releases)
 *.jks
 *.keystore
 *.aab
 *.apk
-!public/exfish.apk
-!public/exfish.aab
-!public/ExFish-release-v1.02.08.aab
+android/local.properties
 update_images.ps1
 convert_assets.ps1
 .gemini/
 .vercel
+
+# Local review reports & one-off backups
+*_report.md
+concepts_brief.md
+design_draft.md
+photo_migration_backup_*.json
 
 
 

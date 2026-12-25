@@ -1,6 +1,7 @@
 // Vercel Serverless CDN 캐싱 프록시 (/api/exfish-master?table=fishing_spots|fishing_shops|catch_logs|spot_memos|shop_memos)
 // 공개·미삭제 행만 서버 측에서 강제 필터링하고 단일 캐시 키(s-maxage=300) + ETag(304)로 공유 Supabase Egress를 억제합니다.
 import crypto from 'node:crypto';
+import { setCorsHeaders } from './_lib/auth';
 
 const DEFAULT_SUPABASE_URL = 'https://johtqemdlprtbpohdkgu.supabase.co';
 const DEFAULT_SUPABASE_KEY = 'sb_publishable_Aj8gNxqXefjkBg6H6zsCxw_icac_-2G';
@@ -76,8 +77,9 @@ function buildUpstreamUrl(supabaseUrl: string, table: string, reqQuery: Record<s
 }
 
 export default async function handler(req: any, res: any) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  if (!setCorsHeaders(res, 'GET, OPTIONS', req)) {
+    return res.status(403).json({ error: 'Forbidden origin' });
+  }
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match');
   res.setHeader('Access-Control-Expose-Headers', 'ETag');
 

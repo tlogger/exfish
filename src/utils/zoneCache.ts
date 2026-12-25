@@ -7,7 +7,11 @@ import type {
   ZonesDeltaResponse,
 } from '../types/prohibitedZone';
 import { getCellsForBounds } from './zoneSpatial';
-import { GOOGLE_ACCESS_TOKEN_STORAGE_KEY } from '../services/oauthService';
+import {
+  getUserSessionToken,
+  GOOGLE_ACCESS_TOKEN_STORAGE_KEY,
+  USER_SESSION_TOKEN_STORAGE_KEY,
+} from '../services/oauthService';
 
 const IDB_NAME = 'exfish_zones_db';
 const IDB_STORE = 'kv';
@@ -90,29 +94,49 @@ async function evictOldVersionCells(currentVersion: string): Promise<void> {
   }
 }
 
+function isValidSessionJwt(token: string | null, expectedUserId?: string): token is string {
+  if (!token) return false;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 2) return false;
+    const payload = JSON.parse(atob(parts[0].replace(/-/g, '+').replace(/_/g, '/')));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!payload?.userId || !payload?.exp || payload.exp <= nowSec + 60) return false;
+    if (expectedUserId && payload.userId !== expectedUserId) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function ensureZoneSessionToken(user: { id: string; provider?: string }): Promise<string | null> {
-  const cached = localStorage.getItem(SESSION_TOKEN_KEY);
-  if (cached) {
-    try {
-      const payload = JSON.parse(atob(cached.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')));
-      if (payload?.userId === user.id && payload?.exp > Math.floor(Date.now() / 1000) + 60) {
-        return cached;
-      }
-    } catch {
-      // fall through and re-issue
-    }
+  // 1. 공통 30일 서명 세션 토큰(exfish_user_session_token) 우선 사용
+  const sharedToken = getUserSessionToken();
+  if (isValidSessionJwt(sharedToken, user.id) || isValidSessionJwt(sharedToken)) {
+    return sharedToken;
   }
 
+  // 2. 기존 zone 전용 캐시 확인
+  const cached = localStorage.getItem(SESSION_TOKEN_KEY);
+  if (isValidSessionJwt(cached, user.id)) {
+    return cached;
+  }
+
+  // 3. 폴백: Google accessToken이 남아 있으면 /api/auth-session으로 정상 교환
   const provider = user.provider || user.id.split('_')[0];
+  const googleToken = provider === 'google' ? localStorage.getItem(GOOGLE_ACCESS_TOKEN_STORAGE_KEY) : null;
+  if (!googleToken) return null;
+
   try {
     const res = await fetch(`${getZonesBaseUrl()}/api/auth-session`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: user.id, provider }),
+      body: JSON.stringify({ provider: 'google', accessToken: googleToken }),
     });
     if (!res.ok) return null;
     const data = (await res.json()) as { token?: string };
     if (data.token) {
+      localStorage.setItem(USER_SESSION_TOKEN_STORAGE_KEY, data.token);
       localStorage.setItem(SESSION_TOKEN_KEY, data.token);
       return data.token;
     }
@@ -347,30 +371,46 @@ export async function adminDeleteProhibitedZone(params: {
   targetType: 'user' | 'public';
   reason?: string;
 }): Promise<{ ok: boolean; error?: string }> {
+  const sessionToken = getUserSessionToken();
   const googleToken = localStorage.getItem(GOOGLE_ACCESS_TOKEN_STORAGE_KEY);
-  if (!googleToken) {
-    return { ok: false, error: '관리자 Google 인증 토큰이 없습니다. 다시 로그인해 주세요.' };
+  const candidateTokens = [sessionToken, googleToken].filter(
+    (t): t is string => Boolean(t && t.trim())
+  );
+  if (candidateTokens.length === 0) {
+    return { ok: false, error: '관리자 인증 토큰이 없습니다. Google 계정으로 다시 로그인해 주세요.' };
   }
+
   try {
-    const res = await fetch(`${getZonesBaseUrl()}/api/admin/zones`, {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${googleToken}`,
-      },
-      body: JSON.stringify(params),
-    });
-    const data = (await res.json()) as { ok?: boolean; committedAt?: string; error?: string };
-    if (!res.ok) {
-      return { ok: false, error: data.error || `삭제 실패 (${res.status})` };
+    let lastError = '삭제 실패';
+    for (const token of candidateTokens) {
+      const res = await fetch(`${getZonesBaseUrl()}/api/admin/zones`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(params),
+      });
+      const data = (await res.json()) as { ok?: boolean; committedAt?: string; error?: string };
+      if (res.ok) {
+        await addPendingMutation({
+          id: `del_${params.zoneId}`,
+          kind: 'delete',
+          committedAt: data.committedAt || new Date().toISOString(),
+          zoneId: params.zoneId,
+        });
+        return { ok: true };
+      }
+      lastError = data.error || `삭제 실패 (${res.status})`;
+      // 401/403 인증 실패 시 다음 후보 토큰으로 재시도, 그 외 오류는 즉시 반환
+      if (res.status !== 401 && res.status !== 403) {
+        return { ok: false, error: lastError };
+      }
     }
-    await addPendingMutation({
-      id: `del_${params.zoneId}`,
-      kind: 'delete',
-      committedAt: data.committedAt || new Date().toISOString(),
-      zoneId: params.zoneId,
-    });
-    return { ok: true };
+    if (lastError.includes('401') || lastError.includes('OAuth') || lastError.includes('expired')) {
+      return { ok: false, error: '관리자 인증이 만료되었습니다. Google 계정으로 다시 로그인한 뒤 시도해 주세요.' };
+    }
+    return { ok: false, error: lastError };
   } catch (err: any) {
     return { ok: false, error: err?.message || '관리자 삭제 요청 실패' };
   }

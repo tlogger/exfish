@@ -20,6 +20,7 @@ export const VWorldBaseMap: React.FC<BaseMapProps> = ({
   onCenterChange,
   onLevelChange,
   onMapClick,
+  onMapDoubleClick,
   bridgeRef,
   mapContainerRef,
   isMarkerClickRef,
@@ -40,11 +41,13 @@ export const VWorldBaseMap: React.FC<BaseMapProps> = ({
     onCenterChange,
     onLevelChange,
     onMapClick,
+    onMapDoubleClick,
   });
   callbacksRef.current = {
     onCenterChange,
     onLevelChange,
     onMapClick,
+    onMapDoubleClick,
   };
 
   // Leaflet 맵 초기화 (1회)
@@ -58,6 +61,7 @@ export const VWorldBaseMap: React.FC<BaseMapProps> = ({
       maxZoom: 19,
       zoomControl: false,
       attributionControl: false,
+      doubleClickZoom: false,
     });
 
     // VWorld 축척 바 (좌하단, 미터법 전용)
@@ -92,6 +96,14 @@ export const VWorldBaseMap: React.FC<BaseMapProps> = ({
         return;
       }
       callbacksRef.current.onMapClick(ev.latlng.lat, ev.latlng.lng);
+    });
+
+    map.on('dblclick', (ev: L.LeafletMouseEvent) => {
+      if (isMarkerClickRef.current) {
+        isMarkerClickRef.current = false;
+        return;
+      }
+      callbacksRef.current.onMapDoubleClick?.(ev.latlng.lat, ev.latlng.lng);
     });
 
     const ro = typeof ResizeObserver !== 'undefined'
@@ -218,18 +230,17 @@ export const VWorldBaseMap: React.FC<BaseMapProps> = ({
     }
   }, [center.lat, center.lng, level, notifyViewport]);
 
-  // 디지털 줌 상태 시 Leaflet 네이티브 드래그/휠 줌 비활성화
+  // 디지털 줌 상태 시 Leaflet 네이티브 드래그/휠 줌 비활성화 (더블클릭 줌은 새 포인트 등록용으로 상시 비활성화)
   React.useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
+    map.doubleClickZoom.disable();
     if (digitalZoom > 1.0) {
       map.dragging.disable();
       map.scrollWheelZoom.disable();
-      map.doubleClickZoom.disable();
     } else {
       map.dragging.enable();
       map.scrollWheelZoom.enable();
-      map.doubleClickZoom.enable();
     }
   }, [digitalZoom]);
 
@@ -295,3 +306,5 @@ export const VWorldBaseMap: React.FC<BaseMapProps> = ({
     </div>
   );
 };
+
+export default VWorldBaseMap;
