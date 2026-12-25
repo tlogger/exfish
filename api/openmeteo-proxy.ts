@@ -177,6 +177,8 @@ export default async function handler(req: any, res: any) {
     return res.status(403).json({ error: 'Forbidden Open-Meteo API path' });
   }
 
+const MAX_BATCH_COORDS = 100;
+
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(req.query || {})) {
     // Vercel rewrite("/api-openmeteo/:path*" -> "?__path=:path*")는 내부 캡처 파라미터 `path`를 함께 주입하므로 제외
@@ -184,7 +186,14 @@ export default async function handler(req: any, res: any) {
     if (!ALLOWED_QUERY_PARAMS.has(k)) {
       return res.status(400).json({ error: `Disallowed query parameter: ${k}` });
     }
-    params.set(k, Array.isArray(v) ? String(v[0]) : String(v));
+    const strVal = Array.isArray(v) ? String(v[0]) : String(v);
+    if (k === 'latitude' || k === 'longitude') {
+      const coordCount = strVal.split(',').filter(Boolean).length;
+      if (coordCount === 0 || coordCount > MAX_BATCH_COORDS) {
+        return res.status(400).json({ error: `Coordinate batch size out of range (1..${MAX_BATCH_COORDS})` });
+      }
+    }
+    params.set(k, strVal);
   }
 
   const targetUrl = `${upstreamBase}?${params.toString()}`;

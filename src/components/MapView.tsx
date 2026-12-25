@@ -1,6 +1,7 @@
 import React from 'react';
-import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Sliders, Ruler, Timer, X } from 'lucide-react';
+import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Sliders, Ruler, Timer, Wind, X } from 'lucide-react';
 import { UnifiedMapOverlay } from './UnifiedMapOverlay';
+import { WindFlowCanvasOverlay } from './WindFlowCanvasOverlay';
 import type { BaseMapProps, MapCanvasBridge, MapMode, MeasureSegment, SharedMapCanvasProps } from './mapCanvasTypes';
 import { clampLevelForProvider, computeApproxViewportBounds, normalizeWgs84Center } from '../utils/mapCoordSync';
 import { loadZonesForBounds } from '../utils/zoneCache';
@@ -231,6 +232,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const isAdmin = isUserAdmin(currentUser);
   const isStrictAdmin = isStrictPaedrosAdmin(currentUser);
   const [showHaeroadEnc, setShowHaeroadEnc] = React.useState(false);
+  const [showWindFlow, setShowWindFlow] = React.useState(false);
   const [prohibitedZones, setProhibitedZones] = React.useState<ProhibitedZoneFeature[]>([]);
   const [zoneReloadTick, setZoneReloadTick] = React.useState(0);
   const [isDigitizingZones, setIsDigitizingZones] = React.useState(false);
@@ -1107,6 +1109,28 @@ export const MapView: React.FC<MapViewProps> = ({
         );
       })()}
 
+      {/* Windy.com 스타일 전역 바람 흐름 오버레이 (토글 ON 시에만 마운트, 4개 지도 공통 지원) */}
+      {showWindFlow && (
+        <WindFlowCanvasOverlay
+          bridgeRef={bridgeRef}
+          center={center}
+          level={level}
+          windUnit={windUnit}
+          uiLocale={uiLocale}
+          localAnchor={
+            selectedSpot && weather
+              ? {
+                  lat: selectedSpot.lat,
+                  lng: selectedSpot.lng,
+                  speedMs: weather.windSpeed,
+                  directionDeg: weather.windDirection,
+                }
+              : null
+          }
+          onClose={() => setShowWindFlow(false)}
+        />
+      )}
+
       {selectedSpot && selectedSpotZoneHits.length > 0 && (
         <div className="fixed left-1/2 top-16 z-[55] w-[calc(100%-24px)] max-w-md -translate-x-1/2 rounded-xl border border-red-500/50 bg-red-950/90 px-3.5 py-2.5 text-xs text-red-100 shadow-xl backdrop-blur-md">
           <div className="flex items-start gap-2">
@@ -1305,6 +1329,25 @@ export const MapView: React.FC<MapViewProps> = ({
         {/* 보조 액션 단일 머티리얼 툴바 패널 (순수 지도 관련 아이콘만 유지) */}
         <div className="flex items-center bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-0.5 shadow-2xl divide-x divide-slate-800/80">
           <div className="flex items-center gap-0 pr-0.5">
+            {/* 바람 흐름 오버레이 토글 (Windy 스타일 유선 파티클, 기본 OFF) */}
+            <button
+              onClick={() => setShowWindFlow((v) => !v)}
+              className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
+                showWindFlow
+                  ? 'bg-sky-500 text-slate-950 shadow-md shadow-sky-500/30'
+                  : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
+              }`}
+              title={
+                showWindFlow
+                  ? (uiLocale === 'ja' ? '風の流れオーバーレイをオフ' : uiLocale === 'en' ? 'Hide Wind Flow Overlay' : '바람 흐름 오버레이 끄기')
+                  : (uiLocale === 'ja' ? '風の流れオーバーレイを表示 (Windy風)' : uiLocale === 'en' ? 'Show Wind Flow Overlay' : '전역 바람 흐름 보기 (Windy 스타일)')
+              }
+              aria-label={uiLocale === 'ja' ? '風の流れ' : uiLocale === 'en' ? 'Wind Flow' : '바람 흐름'}
+              aria-pressed={showWindFlow}
+            >
+              <Wind size={15} />
+            </button>
+
             {/* 거리 측정 (자 아이콘: 두 지점 연결 다중 측정, 재클릭 시 전체 제거) */}
             <button
               onClick={handleToggleMeasureDistance}
