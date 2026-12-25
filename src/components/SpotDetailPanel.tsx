@@ -38,7 +38,7 @@ import type {
   WeatherData,
   WindUnit
 } from '../types';
-import { calculateBiteScore, calculateSingleSpeciesScore } from '../utils/biteScore';
+import { calculateBiteScore, calculateSingleSpeciesScore, getKrRegionalSpeciesNames } from '../utils/biteScore';
 import { classifyRelativeWind, getRelativeWindLabel, resolveCastCenterDeg } from '../utils/spotComparison';
 import { calculateTideDay, localizeTideState } from '../utils/tideEngine';
 const ChecklistModal = React.lazy(() =>
@@ -635,7 +635,11 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
           ? Array.from(new Set([...combinedSpecies, ...regionalNames])).slice(0, 8)
           : regionalNames;
     } else {
-      availableSpeciesList = combinedSpecies.length > 0 ? combinedSpecies : ['우럭', '광어', '감성돔', '농어'];
+      const regionalKr = getKrRegionalSpeciesNames(spot.lat, spot.lng);
+      availableSpeciesList =
+        combinedSpecies.length > 0
+          ? Array.from(new Set([...combinedSpecies, ...regionalKr])).slice(0, 10)
+          : regionalKr;
     }
 
     const userFavorites =

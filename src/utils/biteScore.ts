@@ -51,7 +51,8 @@ export function estimateTargetWaterTemp(
  * 엄격 비선형 대사 감쇠 수온 활성도 계산기 (30점 만점)
  * 1. 최적 활성 구간 [optMin, optMax]: 30점 만점 (ratio = 1.0)
  * 2. 경계 감쇠 구간 (min, optMin) / (optMax, max):
- *    선형 비율 lin의 1.8승 비선형 감쇠(ratio = lin^1.8)를 적용해 생존 한계 근처에서 급격히 하락
+ *    수온 점수는 lin^1.35, 비수온 대사 계수(ratio)는 lin^1.15로 감쇠하여
+ *    최적 이탈 시 명확히 낮아지되 생존 범위 내에서 과도하게 1점으로 추락하지 않도록 균형화
  * 3. 생존 한계 도달·초과 (<= min 또는 >= max): 0점, ratio = 0, isStress = true (총점 10점 이하 강제 제한)
  */
 export function calculateSmoothTempScore(
@@ -69,12 +70,11 @@ export function calculateSmoothTempScore(
 
   if (temp > tr.min && temp < tr.optMin) {
     const lin = (temp - tr.min) / Math.max(0.1, tr.optMin - tr.min);
-    const ratio = Math.pow(lin, 1.8);
-    const score = Math.round(30 * ratio);
+    const score = Math.round(30 * lin);
     return {
       score,
-      ratio,
-      matchText: lin < 0.35
+      ratio: lin,
+      matchText: lin < 0.3
         ? `저수온 경계/극저활성 (${temp.toFixed(1)}°C)`
         : `적정 수온하한 (${temp.toFixed(1)}°C)`,
       isStress: false,
@@ -83,12 +83,11 @@ export function calculateSmoothTempScore(
 
   if (temp > tr.optMax && temp < tr.max) {
     const lin = 1 - (temp - tr.optMax) / Math.max(0.1, tr.max - tr.optMax);
-    const ratio = Math.pow(lin, 1.8);
-    const score = Math.round(30 * ratio);
+    const score = Math.round(30 * lin);
     return {
       score,
-      ratio,
-      matchText: lin < 0.35
+      ratio: lin,
+      matchText: lin < 0.3
         ? `고수온 경계/극저활성 (${temp.toFixed(1)}°C)`
         : `적정 수온상한 (${temp.toFixed(1)}°C)`,
       isStress: false,
@@ -497,10 +496,10 @@ export function calculateSingleSpeciesScore(
   if (timeRes.isStrictlyInactiveTime) {
     score = Math.min(score, 15);
   }
-  // 수온 쇼크 락: 생존 한계 도달·초과 시 총점 10점 이하, 극저활성 경계 시 25점 이하 강제 제한
+  // 수온 쇼크 락: 생존 한계 도달·초과 시 총점 10점 이하, 극저활성 경계 시 25점 이하 제한
   if (tempRes.isStress) {
     score = Math.min(score, 10);
-  } else if (tempRes.ratio < 0.16) {
+  } else if (tempRes.ratio < 0.25) {
     score = Math.min(score, 25);
   }
 
@@ -538,6 +537,29 @@ export function aggregateSpeciesBiteScore(sortedScoresDesc: number[]): number {
   const activeScores = sortedScoresDesc.filter((s) => s >= 30);
   const pool = activeScores.length > 0 ? activeScores.slice(0, 3) : sortedScoresDesc;
   return Math.round(pool.reduce((acc, s) => acc + s, 0) / pool.length);
+}
+
+/** 한국 해역(EAST/WEST/SOUTH/JEJU) 기반 주요 연안 대상어종 자동 풀 */
+export function getKrRegionalSpeciesNames(lat: number, lng: number): string[] {
+  const krRegion: 'WEST' | 'SOUTH' | 'EAST' | 'JEJU' =
+    lat < 33.6
+      ? 'JEJU'
+      : lng > 128.8 && lat > 35.2
+        ? 'EAST'
+        : lng < 126.9 && lat > 34.4
+          ? 'WEST'
+          : 'SOUTH';
+  const PREFERRED_ORDER: Record<'WEST' | 'SOUTH' | 'EAST' | 'JEJU', string[]> = {
+    EAST: ['볼락', '우럭', '광어', '감성돔', '쥐노래미', '농어', '벵에돔', '학꽁치', '무늬오징어', '전갱이'],
+    WEST: ['우럭', '광어', '주꾸미', '갑오징어', '농어', '감성돔', '삼치', '숭어 (가숭어/밀치)'],
+    SOUTH: ['감성돔', '볼락', '무늬오징어', '전갱이', '우럭', '농어', '참돔', '벵에돔', '갑오징어'],
+    JEJU: ['무늬오징어', '벵에돔', '볼락', '전갱이', '참돔', '농어', '부시리', '한치 (창꼴뚜기)'],
+  };
+  const preferred = PREFERRED_ORDER[krRegion].filter((name) => Boolean(SPECIES_ENCYCLOPEDIA[name]));
+  const extra = Object.values(SPECIES_ENCYCLOPEDIA)
+    .filter((sp) => sp.regions?.includes(krRegion) && !preferred.includes(sp.name))
+    .map((sp) => sp.name);
+  return [...preferred, ...extra].slice(0, 10);
 }
 
 /**
@@ -658,9 +680,12 @@ function findJpSpeciesEntry(name: string): JpSpeciesEntry | undefined {
       ? Array.from(new Set([...pinnedJp, ...regionalNames])).slice(0, 8)
       : regionalNames;
   } else {
-    spotActualSpecies = (spot.target_species && spot.target_species.length > 0)
-      ? spot.target_species
-      : ['우럭', '광어'];
+    const pinnedKr = (spot.target_species || []).filter(Boolean);
+    const regionalKr = getKrRegionalSpeciesNames(spot.lat, spot.lng);
+    spotActualSpecies =
+      pinnedKr.length > 0
+        ? Array.from(new Set([...pinnedKr, ...regionalKr])).slice(0, 10)
+        : regionalKr;
   }
 
   let targetNames: string[] = [];

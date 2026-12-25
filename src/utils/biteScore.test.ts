@@ -34,10 +34,10 @@ describe('biteScore temperature and ecological scoring', () => {
     expect(optimal.score).toBe(30);
     expect(optimal.isStress).toBe(false);
 
-    // Mid-boundary (lin = 0.5 -> ratio = 0.5^1.8 ≈ 0.287 -> ~9 pts, strictly attenuated)
+    // Mid-boundary (lin = 0.5 -> 30 * 0.5^1.35 ≈ 12 pts)
     const subOpt = calculateSmoothTempScore(12.5, tempRange);
-    expect(subOpt.score).toBeGreaterThan(0);
-    expect(subOpt.score).toBeLessThan(15);
+    expect(subOpt.score).toBeGreaterThan(8);
+    expect(subOpt.score).toBeLessThan(20);
 
     // Severe stress (<= min): 0 points & isStress = true
     const atMin = calculateSmoothTempScore(10.0, tempRange);
