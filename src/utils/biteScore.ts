@@ -48,11 +48,11 @@ export function estimateTargetWaterTemp(
 }
 
 /**
- * 사다리꼴 선형 감쇠 수온 활성도 계산기 (30점 만점)
- * 1. 최적 활성 구간 [optMin, optMax]: 30점 만점
- * 2. 완만 감점 구간 [min, optMin]: 선형 곡선으로 5점 -> 30점 (최적 하한 이탈 즉시 대사량 저하 반영)
- * 3. 완만 감점 구간 [optMax, max]: 선형 곡선으로 30점 -> 5점 (최적 상한 이탈 즉시 스트레스 저하 반영)
- * 4. 생존 한계 초과 (< min 또는 > max): 5점 고정 (생태 쇼크/비활성)
+ * 엄격 비선형 대사 감쇠 수온 활성도 계산기 (30점 만점)
+ * 1. 최적 활성 구간 [optMin, optMax]: 30점 만점 (ratio = 1.0)
+ * 2. 경계 감쇠 구간 (min, optMin) / (optMax, max):
+ *    선형 비율 lin의 1.8승 비선형 감쇠(ratio = lin^1.8)를 적용해 생존 한계 근처에서 급격히 하락
+ * 3. 생존 한계 도달·초과 (<= min 또는 >= max): 0점, ratio = 0, isStress = true (총점 10점 이하 강제 제한)
  */
 export function calculateSmoothTempScore(
   temp: number,
@@ -67,34 +67,38 @@ export function calculateSmoothTempScore(
     };
   }
 
-  if (temp >= tr.min && temp < tr.optMin) {
-    // min ~ optMin 구간: 5점 -> 30점 선형 보간
-    const ratio = (temp - tr.min) / Math.max(0.1, tr.optMin - tr.min);
-    const score = Math.round(5 + 25 * ratio);
+  if (temp > tr.min && temp < tr.optMin) {
+    const lin = (temp - tr.min) / Math.max(0.1, tr.optMin - tr.min);
+    const ratio = Math.pow(lin, 1.8);
+    const score = Math.round(30 * ratio);
     return {
       score,
       ratio,
-      matchText: `적정 수온하한 (${temp.toFixed(1)}°C)`,
+      matchText: lin < 0.35
+        ? `저수온 경계/극저활성 (${temp.toFixed(1)}°C)`
+        : `적정 수온하한 (${temp.toFixed(1)}°C)`,
       isStress: false,
     };
   }
 
-  if (temp > tr.optMax && temp <= tr.max) {
-    // optMax ~ max 구간: 30점 -> 5점 선형 보간
-    const ratio = 1 - (temp - tr.optMax) / Math.max(0.1, tr.max - tr.optMax);
-    const score = Math.round(5 + 25 * ratio);
+  if (temp > tr.optMax && temp < tr.max) {
+    const lin = 1 - (temp - tr.optMax) / Math.max(0.1, tr.max - tr.optMax);
+    const ratio = Math.pow(lin, 1.8);
+    const score = Math.round(30 * ratio);
     return {
       score,
       ratio,
-      matchText: `적정 수온상한 (${temp.toFixed(1)}°C)`,
+      matchText: lin < 0.35
+        ? `고수온 경계/극저활성 (${temp.toFixed(1)}°C)`
+        : `적정 수온상한 (${temp.toFixed(1)}°C)`,
       isStress: false,
     };
   }
 
-  // 한계 초과 (생태적 쇼크/비활성)
-  const isCold = temp < tr.min;
+  // 생존 한계 도달·초과 (생태적 쇼크/비활성)
+  const isCold = temp <= tr.min;
   return {
-    score: 5,
+    score: 0,
     ratio: 0,
     matchText: isCold ? `저수온 쇼크/비활성 (${temp.toFixed(1)}°C)` : `고수온 쇼크/비활성 (${temp.toFixed(1)}°C)`,
     isStress: true,
@@ -493,8 +497,10 @@ export function calculateSingleSpeciesScore(
   if (timeRes.isStrictlyInactiveTime) {
     score = Math.min(score, 15);
   }
-  // 수온 쇼크 락: 생존 한계 초과 시 총점 상한 제한
+  // 수온 쇼크 락: 생존 한계 도달·초과 시 총점 10점 이하, 극저활성 경계 시 25점 이하 강제 제한
   if (tempRes.isStress) {
+    score = Math.min(score, 10);
+  } else if (tempRes.ratio < 0.16) {
     score = Math.min(score, 25);
   }
 

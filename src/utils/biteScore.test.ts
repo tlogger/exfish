@@ -26,7 +26,7 @@ describe('biteScore temperature and ecological scoring', () => {
     expect(pelagic.effectiveTemp).toBe(22.0);
   });
 
-  it('calculates smooth trapezoidal cosine temperature score', () => {
+  it('calculates strict non-linear metabolic temperature score and hard-caps survival limits', () => {
     const tempRange = { min: 10, optMin: 15, optMax: 20, max: 25 };
 
     // Optimal zone: 30 points
@@ -34,14 +34,18 @@ describe('biteScore temperature and ecological scoring', () => {
     expect(optimal.score).toBe(30);
     expect(optimal.isStress).toBe(false);
 
-    // Below optimal but above min: between 10 and 30 points
+    // Mid-boundary (lin = 0.5 -> ratio = 0.5^1.8 ≈ 0.287 -> ~9 pts, strictly attenuated)
     const subOpt = calculateSmoothTempScore(12.5, tempRange);
-    expect(subOpt.score).toBeGreaterThan(10);
-    expect(subOpt.score).toBeLessThan(30);
+    expect(subOpt.score).toBeGreaterThan(0);
+    expect(subOpt.score).toBeLessThan(15);
 
-    // Severe stress (< min): 5 points
+    // Severe stress (<= min): 0 points & isStress = true
+    const atMin = calculateSmoothTempScore(10.0, tempRange);
+    expect(atMin.score).toBe(0);
+    expect(atMin.isStress).toBe(true);
+
     const frozen = calculateSmoothTempScore(5.0, tempRange);
-    expect(frozen.score).toBe(5);
+    expect(frozen.score).toBe(0);
     expect(frozen.isStress).toBe(true);
   });
 

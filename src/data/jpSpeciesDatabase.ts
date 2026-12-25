@@ -87,7 +87,7 @@ export const JP_SPECIES_DATABASE: JpSpeciesEntry[] = [
     bottomType: 'ROCK_REEF',
     activityPeriod: 'CREPUSCULAR',
     waterLayer: 'BOTTOM',
-    tempRange: { min: 15, optMin: 19, optMax: 26, max: 30 },
+    tempRange: { min: 16, optMin: 20, optMax: 25, max: 28 },
     peakMonths: [4, 5, 6, 9, 10, 11],
     currentPref: 'MODERATE',
     recommendedRig: 'Egi 2.5-3.5号 (Shallow / Normal)',

@@ -678,7 +678,7 @@ export const SPECIES_ENCYCLOPEDIA: Record<string, SpeciesEcology> = {
     bottomName: '잘피밭/수중여/갯바위',
     activityPeriod: 'CREPUSCULAR',
     activityName: '해질녘~야간 피딩',
-    tempRange: { min: 15, optMin: 19, optMax: 24, max: 27 },
+    tempRange: { min: 16, optMin: 20, optMax: 25, max: 28 },
     peakMonths: [5, 6, 9, 10, 11],
     currentPref: 'MODERATE',
     currentPrefName: '적당한 조류',

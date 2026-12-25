@@ -91,11 +91,11 @@ export function App() {
   const [isConfigModalOpen, setIsConfigModalOpen] = React.useState(false);
   const activeFavoriteSpecies = React.useMemo(() => getActiveFavoriteSpecies(appConfig), [appConfig]);
 
-  // 한반도(+제주·울릉·독도) 판별 헬퍼 (강릉 주문진 등 KHOA 35km 경계 구간 국내 포인트가 해외로 오분류되는 현상 차단)
+  // 한반도(+제주·울릉·독도) 판별 헬퍼 (후포항 129.46°E, 호미곶 129.58°E 등 동해안 동단 포함)
   const isKoreanSpot = React.useCallback((s: FishingSpot): boolean => {
     if (s.country_code === 'JP') return false;
     if (s.country_code === 'KR') return true;
-    const inMainlandOrJeju = s.lat >= 33.0 && s.lat <= 38.7 && s.lng >= 124.4 && s.lng <= 129.45;
+    const inMainlandOrJeju = s.lat >= 33.0 && s.lat <= 38.7 && s.lng >= 124.4 && s.lng <= 129.65;
     const inUlleungDokdo = s.lat >= 37.1 && s.lat <= 37.65 && s.lng >= 130.7 && s.lng <= 132.0;
     return inMainlandOrJeju || inUlleungDokdo;
   }, []);

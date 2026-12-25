@@ -2079,24 +2079,49 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         }}
                       />
 
-                      {/* 현재 시각 세로 점선 표시 (isCurrent === true) */}
+                      {/* 현재 시각 및 실시간 환경 슬라이더(+Xh) 연동 세로 가이드라인 */}
                       {(() => {
-                        const curPoint = (tide.curve36 || []).find((c) => c.isCurrent);
-                        if (!curPoint) return null;
+                        const curve = tide.curve36 || tide.hourly72Curve || tide.hourlyCurve || [];
+                        const curIdx = curve.findIndex((c) => c.isCurrent);
+                        const curPoint = curIdx >= 0 ? curve[curIdx] : null;
+                        const simIdx =
+                          timelineOffsetHours > 0 && curIdx >= 0
+                            ? Math.min(curve.length - 1, curIdx + timelineOffsetHours)
+                            : -1;
+                        const simPoint = simIdx >= 0 && simIdx !== curIdx ? curve[simIdx] : null;
                         return (
-                          <ReferenceLine
-                            x={curPoint.displayTime}
-                            stroke="#34d399"
-                            strokeWidth={2}
-                            strokeDasharray="3 3"
-                            label={{
-                              value: `${uiLocale === 'ja' ? '現在' : uiLocale === 'en' ? 'Now' : '현재'} (${curPoint.height}cm)`,
-                              position: 'top',
-                              fill: '#34d399',
-                              fontSize: 10,
-                              fontWeight: 'bold',
-                            }}
-                          />
+                          <>
+                            {curPoint && (
+                              <ReferenceLine
+                                x={curPoint.displayTime}
+                                stroke="#34d399"
+                                strokeWidth={timelineOffsetHours === 0 ? 2 : 1.5}
+                                strokeDasharray="3 3"
+                                label={{
+                                  value: `${uiLocale === 'ja' ? '現在' : uiLocale === 'en' ? 'Now' : '현재'} (${curPoint.height}cm)`,
+                                  position: 'top',
+                                  fill: '#34d399',
+                                  fontSize: 10,
+                                  fontWeight: 'bold',
+                                }}
+                              />
+                            )}
+                            {simPoint && (
+                              <ReferenceLine
+                                x={simPoint.displayTime}
+                                stroke="#fbbf24"
+                                strokeWidth={2.2}
+                                strokeDasharray="4 2"
+                                label={{
+                                  value: `+${timelineOffsetHours}h (${simPoint.height}cm)`,
+                                  position: 'insideTopRight',
+                                  fill: '#fcd34d',
+                                  fontSize: 10,
+                                  fontWeight: 'bold',
+                                }}
+                              />
+                            )}
+                          </>
                         );
                       })()}
 
