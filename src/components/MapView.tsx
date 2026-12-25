@@ -1627,7 +1627,7 @@ export const MapView: React.FC<MapViewProps> = ({
                         : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    🎣 루어대
+                    🎣 {uiLocale === 'ja' ? 'ルアーロッド' : uiLocale === 'en' ? 'Lure Rod' : '루어대'}
                   </button>
                   <button
                     type="button"
@@ -1647,7 +1647,7 @@ export const MapView: React.FC<MapViewProps> = ({
                         : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    🌊 원투대
+                    🌊 {uiLocale === 'ja' ? '投げ竿' : uiLocale === 'en' ? 'Surf Rod' : '원투대'}
                   </button>
                 </div>
 
@@ -1674,7 +1674,9 @@ export const MapView: React.FC<MapViewProps> = ({
                     {/* 루어대 전장 버튼 (m 단위) */}
                     <div className="space-y-1.5 pt-1.5 border-t border-slate-800/80">
                       <div className="flex justify-between items-center text-xs sm:text-sm">
-                        <span className="text-slate-300">루어대 전장:</span>
+                        <span className="text-slate-300">
+                          {uiLocale === 'ja' ? 'ロッド全長:' : uiLocale === 'en' ? 'Rod Length:' : '루어대 전장:'}
+                        </span>
                         <span className="font-mono font-bold text-cyan-300">
                           {tackleConfig.rodLengthM.toFixed(1)}m
                         </span>
@@ -1735,7 +1737,9 @@ export const MapView: React.FC<MapViewProps> = ({
               {tackleConfig.rodType === 'LURE' ? (
                 <div className="space-y-3 pt-3">
                   <div className="flex justify-between items-center text-xs sm:text-sm">
-                    <span className="text-slate-300 font-medium">미끼 종류:</span>
+                    <span className="text-slate-300 font-medium">
+                      {uiLocale === 'ja' ? 'ルアー・仕掛け:' : uiLocale === 'en' ? 'Bait / Rig:' : '미끼 종류:'}
+                    </span>
                     <span className="font-mono text-cyan-300 text-xs font-semibold">
                       {tackleConfig.baitConfig?.type === 'CASTING_BALL' ? (
                         tackleConfig.baitConfig.castingBallSubMode === 'VARIANT_FLOAT' ? (
@@ -2514,28 +2518,30 @@ export const MapView: React.FC<MapViewProps> = ({
               onConfirmMicroAdjust?.(microAdjustSpot.id, adjustedPos.lat, adjustedPos.lng);
             }}
             className="py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-500/20 transition active:scale-95 flex items-center gap-1 cursor-pointer"
-            title="조정 위치 저장"
+            title={uiLocale === 'ja' ? '調整位置を保存' : uiLocale === 'en' ? 'Save Pin Position' : '조정 위치 저장'}
           >
             <Check size={14} />
-            <span>저장</span>
+            <span>{uiLocale === 'ja' ? '保存' : uiLocale === 'en' ? 'Save' : '저장'}</span>
           </button>
           <button
             type="button"
             onClick={onCancelMicroAdjust}
             className="py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs transition cursor-pointer"
-            title="조정 취소"
+            title={uiLocale === 'ja' ? 'キャンセル' : uiLocale === 'en' ? 'Cancel' : '조정 취소'}
           >
-            취소
+            {uiLocale === 'ja' ? 'キャンセル' : uiLocale === 'en' ? 'Cancel' : '취소'}
           </button>
         </div>
       )}
 
-      {/* [요구사항 2-3-1] 캐스팅 방향 실시간 지도 설정 바텀 메뉴 (포인트 이름 제거, '보기'로 변경) */}
+      {/* 캐스팅 방향 실시간 지도 설정 바텀 메뉴 */}
       {castingConfigSpot && (
         <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 backdrop-blur-md border border-cyan-500/60 rounded-2xl shadow-2xl p-4 w-[92vw] max-w-lg text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200">
           <div className="flex items-center justify-between pb-2 border-b border-slate-800">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-cyan-400">🎯 캐스팅 방향 설정</span>
+              <span className="text-sm font-bold text-cyan-400">
+                🎯 {uiLocale === 'ja' ? 'キャスト方向設定' : uiLocale === 'en' ? 'Casting Direction' : '캐스팅 방향 설정'}
+              </span>
             </div>
             <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
               <input
@@ -2544,14 +2550,16 @@ export const MapView: React.FC<MapViewProps> = ({
                 onChange={(e) => setTempCastingEnabled(e.target.checked)}
                 className="w-4 h-4 rounded text-cyan-500 bg-slate-800 border-slate-700 focus:ring-cyan-500"
               />
-              <span>보기</span>
+              <span>{uiLocale === 'ja' ? '表示' : uiLocale === 'en' ? 'Show' : '보기'}</span>
             </label>
           </div>
 
           {tempCastingEnabled ? (
             <div className="space-y-2 py-2.5">
               <div className="flex items-center gap-2 text-xs">
-                <span className="w-8 shrink-0 text-slate-300 font-medium">시작</span>
+                <span className="w-10 shrink-0 text-slate-300 font-medium">
+                  {uiLocale === 'ja' ? '開始' : uiLocale === 'en' ? 'Start' : '시작'}
+                </span>
                 <input
                   type="range"
                   min="0"
@@ -2563,7 +2571,9 @@ export const MapView: React.FC<MapViewProps> = ({
                 <span className="w-10 text-right font-mono font-bold text-cyan-400 shrink-0">{Math.round(tempStartDeg)}°</span>
               </div>
               <div className="flex items-center gap-2 text-xs">
-                <span className="w-8 shrink-0 text-slate-300 font-medium">끝</span>
+                <span className="w-10 shrink-0 text-slate-300 font-medium">
+                  {uiLocale === 'ja' ? '終了' : uiLocale === 'en' ? 'End' : '끝'}
+                </span>
                 <input
                   type="range"
                   min="0"
@@ -2577,7 +2587,11 @@ export const MapView: React.FC<MapViewProps> = ({
             </div>
           ) : (
             <div className="py-4 text-center text-xs text-slate-400">
-              캐스팅 방향 보기가 꺼져 있습니다. (전방위 캐스팅)
+              {uiLocale === 'ja'
+                ? 'キャスト方向表示がオフです。(全方位キャスト)'
+                : uiLocale === 'en'
+                  ? 'Casting arc is hidden (360° open casting).'
+                  : '캐스팅 방향 보기가 꺼져 있습니다. (전방위 캐스팅)'}
             </div>
           )}
 
@@ -2587,27 +2601,29 @@ export const MapView: React.FC<MapViewProps> = ({
               onClick={() => setCastingConfigSpot(null)}
               className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition active:scale-95"
             >
-              취소
+              {uiLocale === 'ja' ? 'キャンセル' : uiLocale === 'en' ? 'Cancel' : '취소'}
             </button>
             <button
               type="button"
               onClick={handleSaveCastingConfig}
               className="flex-1 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition active:scale-95 shadow-lg shadow-cyan-600/30"
             >
-              저장
+              {uiLocale === 'ja' ? '保存' : uiLocale === 'en' ? 'Save' : '저장'}
             </button>
           </div>
         </div>
       )}
 
-      {/* [요구사항 2-1] 스윗 스폿 실시간 지도 설정 바텀 메뉴 (포인트명 제거, '보기' 표기, 취소/저장 대신 '닫기', 스팟 추가 시 노트+반지름+위치+취소+추가) */}
+      {/* 스윗 스폿 실시간 지도 설정 바텀 메뉴 */}
       {sweetSpotConfigSpot && (
         <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 backdrop-blur-md border border-amber-500/60 rounded-2xl shadow-2xl p-4 w-[92vw] max-w-lg text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200">
           <div className="flex items-center justify-between pb-2 border-b border-slate-800">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-amber-400">🎯 스윗 스팟 설정</span>
+              <span className="text-sm font-bold text-amber-400">
+                🎯 {uiLocale === 'ja' ? 'スイートスポット設定' : uiLocale === 'en' ? 'Sweet Spots' : '스윗 스팟 설정'}
+              </span>
               <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
-                {tempSweetSpots.length}/3개
+                {tempSweetSpots.length}/3
               </span>
             </div>
             <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
@@ -2617,7 +2633,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 onChange={(e) => persistSweetSpots(tempSweetSpots, e.target.checked)}
                 className="w-4 h-4 rounded text-amber-500 bg-slate-800 border-slate-700 focus:ring-amber-500"
               />
-              <span>보기</span>
+              <span>{uiLocale === 'ja' ? '表示' : uiLocale === 'en' ? 'Show' : '보기'}</span>
             </label>
           </div>
 
@@ -2625,27 +2641,33 @@ export const MapView: React.FC<MapViewProps> = ({
             {isAddingSweetSpot ? (
               <div className="p-3 bg-amber-950/40 border border-amber-500/50 rounded-xl space-y-2.5">
                 <div className="text-xs text-amber-300 font-bold flex items-center justify-between">
-                  <span>지도 클릭하여 입질 위치 지정</span>
+                  <span>
+                    {uiLocale === 'ja' ? '地図をタップしてヒット地点を指定' : uiLocale === 'en' ? 'Tap map to mark strike zone' : '지도 클릭하여 입질 위치 지정'}
+                  </span>
                   {draftSweetPos && (
                     <span className="text-[10px] text-emerald-400 font-mono">
-                      선택됨 ({calculateDistanceAndBearing(sweetSpotConfigSpot.lat, sweetSpotConfigSpot.lng, draftSweetPos.lat, draftSweetPos.lng).distance}m)
+                      {uiLocale === 'ja' ? '選択済' : uiLocale === 'en' ? 'Selected' : '선택됨'} ({formatDistanceSi(calculateDistanceAndBearing(sweetSpotConfigSpot.lat, sweetSpotConfigSpot.lng, draftSweetPos.lat, draftSweetPos.lng).distance)})
                     </span>
                   )}
                 </div>
 
-                {/* [요구사항 2-1-1] 노트 입력 */}
                 <div>
                   <input
                     type="text"
                     value={draftSweetNote}
                     onChange={(e) => setDraftSweetNote(e.target.value)}
-                    placeholder="노트 입력 (예: 간출여 입질, 수중 턱 등)"
+                    placeholder={
+                      uiLocale === 'ja'
+                        ? 'メモ入力 (例: シモリ際、ブレイクライン等)'
+                        : uiLocale === 'en'
+                          ? 'Note (e.g. drop-off, submerged rock)'
+                          : '노트 입력 (예: 간출여 입질, 수중 턱 등)'
+                    }
                     className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
                     maxLength={30}
                   />
                 </div>
 
-                {/* [요구사항 10.6] 반지름 선택 (반지름 문구 삭제) */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     {[10, 15, 20].map((r) => (
@@ -2659,19 +2681,18 @@ export const MapView: React.FC<MapViewProps> = ({
                             : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                         }`}
                       >
-                        {r}m
+                        {formatDistanceSi(r)}
                       </button>
                     ))}
                   </div>
 
-                  {/* [요구사항 2-1-6] 취소 / 추가 버튼 */}
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={handleCancelAddSweetSpot}
                       className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition"
                     >
-                      취소
+                      {uiLocale === 'ja' ? 'キャンセル' : uiLocale === 'en' ? 'Cancel' : '취소'}
                     </button>
                     <button
                       type="button"
@@ -2683,7 +2704,7 @@ export const MapView: React.FC<MapViewProps> = ({
                           : 'bg-slate-800 text-slate-600 cursor-not-allowed'
                       }`}
                     >
-                      추가
+                      {uiLocale === 'ja' ? '追加' : uiLocale === 'en' ? 'Add' : '추가'}
                     </button>
                   </div>
                 </div>
@@ -2692,8 +2713,8 @@ export const MapView: React.FC<MapViewProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-400">
                   {tempSweetSpots.length >= 3
-                    ? '최대 개수(3개)에 도달했습니다. 핀의 삭제를 눌러 교체하세요.'
-                    : '스팟 추가를 누른 후 지도를 클릭하여 입질 스팟을 등록하세요.'}
+                    ? (uiLocale === 'ja' ? '最大数(3件)に達しました。ピン削除で入替えできます。' : uiLocale === 'en' ? 'Max 3 sweet spots reached. Delete a pin to replace.' : '최대 개수(3개)에 도달했습니다. 핀의 삭제를 눌러 교체하세요.')
+                    : (uiLocale === 'ja' ? '「+ 追加」を押して地図上でヒット地点をタップしてください。' : uiLocale === 'en' ? 'Tap "+ Add Spot" then click the map to mark a sweet spot.' : '스팟 추가를 누른 후 지도를 클릭하여 입질 스팟을 등록하세요.')}
                 </span>
                 <button
                   type="button"
@@ -2705,34 +2726,33 @@ export const MapView: React.FC<MapViewProps> = ({
                       : 'bg-amber-500 hover:bg-amber-400 text-slate-950 font-black active:scale-95 shadow-md shadow-amber-500/20'
                   }`}
                 >
-                  + 스팟 추가
+                  {uiLocale === 'ja' ? '+ 追加' : uiLocale === 'en' ? '+ Add Spot' : '+ 스팟 추가'}
                 </button>
               </div>
             )}
           </div>
 
-          {/* [요구사항 2-1-2] 취소, 저장 제거하고 '닫기' 버튼만 배치 */}
           <div className="pt-2 border-t border-slate-800 flex justify-end">
             <button
               type="button"
               onClick={handleCloseSweetSpotConfig}
               className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition active:scale-95"
             >
-              닫기
+              {uiLocale === 'ja' ? '閉じる' : uiLocale === 'en' ? 'Close' : '닫기'}
             </button>
           </div>
         </div>
       )}
 
-      {/* [요구사항 2-1-5] 인앱 커스텀 스윗 스팟 삭제 확인 모달 (네이티브 alert/confirm 중복 및 localhost 도메인 표기 제거) */}
+      {/* 인앱 커스텀 스윗 스팟 삭제 확인 모달 */}
       {pendingDeleteSweetIdx !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
           <div className="bg-slate-900 border border-slate-700 rounded-2xl p-4 max-w-xs w-full shadow-2xl text-center space-y-3">
             <div className="text-sm font-bold text-slate-100">
-              스윗 스팟 삭제
+              {uiLocale === 'ja' ? 'スイートスポット削除' : uiLocale === 'en' ? 'Delete Sweet Spot' : '스윗 스팟 삭제'}
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              선택한 스윗 스팟을 삭제하시겠습니까?
+              {uiLocale === 'ja' ? '選択したスイートスポットを削除しますか？' : uiLocale === 'en' ? 'Delete the selected sweet spot?' : '선택한 스윗 스팟을 삭제하시겠습니까?'}
             </p>
             <div className="flex gap-2 pt-1">
               <button
@@ -2740,14 +2760,14 @@ export const MapView: React.FC<MapViewProps> = ({
                 onClick={() => setPendingDeleteSweetIdx(null)}
                 className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition active:scale-95"
               >
-                취소
+                {uiLocale === 'ja' ? 'キャンセル' : uiLocale === 'en' ? 'Cancel' : '취소'}
               </button>
               <button
                 type="button"
                 onClick={() => handleDeleteTempSweetSpot(pendingDeleteSweetIdx)}
                 className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition active:scale-95 shadow-lg shadow-rose-600/30"
               >
-                삭제
+                {uiLocale === 'ja' ? '削除' : uiLocale === 'en' ? 'Delete' : '삭제'}
               </button>
             </div>
           </div>

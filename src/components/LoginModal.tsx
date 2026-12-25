@@ -325,6 +325,61 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     onClose();
   };
 
+  const LL =
+    uiLocale === 'ja'
+      ? {
+          settingsTitle: 'アカウント・プロフィール',
+          loginTitle: 'ソーシャルログイン',
+          save: '保存',
+          logout: 'ログアウト',
+          close: '閉じる',
+          admin: '👑 管理者',
+          nickLbl: 'ニックネーム (ポイント/釣果の投稿者名)',
+          nickPh: '例: 東京湾シーバス',
+          favTitle: 'お気に入り対象魚 (複数選択)',
+          favCnt: `${selectedSpecies.length}種 選択中`,
+          favDesc: '選択した対象魚に合わせて活性指数をリアルタイム算出します',
+          minOneAlert: '少なくとも1種以上選択してください。',
+          naver: 'Naverで続ける',
+          kakao: 'Kakaoで続ける',
+          google: 'Googleアカウントで続ける',
+        }
+      : uiLocale === 'en'
+        ? {
+            settingsTitle: 'Account & Profile',
+            loginTitle: 'Sign In',
+            save: 'Save',
+            logout: 'Sign Out',
+            close: 'Close',
+            admin: '👑 Admin',
+            nickLbl: 'Display Nickname (Author name on spots/logs)',
+            nickPh: 'e.g. BayAngler',
+            favTitle: 'Favorite Target Species (Multi-select)',
+            favCnt: `${selectedSpecies.length} selected`,
+            favDesc: 'Real-time bite index prioritizes your selected species',
+            minOneAlert: 'Please select at least 1 species.',
+            naver: 'Continue with Naver',
+            kakao: 'Continue with Kakao',
+            google: 'Continue with Google',
+          }
+        : {
+            settingsTitle: '환경 설정',
+            loginTitle: '소셜 로그인',
+            save: '저장',
+            logout: '로그아웃',
+            close: '닫기',
+            admin: '👑 관리자',
+            nickLbl: '활동 닉네임 (포인트/조과 등록자명 수정)',
+            nickPh: '예: 영흥도감성돔',
+            favTitle: '나의 관심 대상어종 (다중 선택)',
+            favCnt: `${selectedSpecies.length}종 선택됨`,
+            favDesc: '선택한 대상 어종에 따라 입질 지수 실시간 계산',
+            minOneAlert: '최소 1개 이상의 관심 대상어를 선택해 주세요.',
+            naver: '네이버로 시작하기',
+            kakao: '카카오로 시작하기',
+            google: 'Google 계정으로 시작하기',
+          };
+
   const currentMonth = getCurrentMonth();
 
   return (
@@ -337,7 +392,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               <UserIcon size={16} />
             </div>
             <h2 className="text-base font-bold text-white truncate">
-              {currentUser ? '환경 설정' : '소셜 로그인'}
+              {currentUser ? LL.settingsTitle : LL.loginTitle}
             </h2>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -348,21 +403,21 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   onClick={handleSaveSettings}
                   className="px-3 py-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold rounded-lg transition shadow"
                 >
-                  저장
+                  {LL.save}
                 </button>
                 <button
                   type="button"
                   onClick={handleLogoutClick}
                   className="px-2.5 py-1.5 bg-rose-950/80 hover:bg-rose-900 border border-rose-800 text-rose-200 text-xs font-bold rounded-lg transition"
                 >
-                  로그아웃
+                  {LL.logout}
                 </button>
               </>
             )}
             <button
               onClick={onClose}
               className="p-1.5 text-slate-400 hover:text-white rounded-lg transition"
-              aria-label="닫기"
+              aria-label={LL.close}
             >
               <X size={18} />
             </button>
@@ -400,7 +455,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                         <span>{currentUser.name || currentUser.id}</span>
                         {isUserAdmin(currentUser) && (
                           <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/60 font-bold flex items-center gap-0.5 shadow-sm">
-                            👑 관리자
+                            {LL.admin}
                           </span>
                         )}
                         {currentUser.provider === 'naver' && (
@@ -424,13 +479,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               {/* 닉네임 수정 */}
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">
-                  활동 닉네임 (포인트/조과 등록자명 수정)
+                  {LL.nickLbl}
                 </label>
                 <input
                   type="text"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
-                  placeholder="예: 영흥도감성돔"
+                  placeholder={LL.nickPh}
                   className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
                 />
               </div>
@@ -594,14 +649,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-cyan-300 flex items-center gap-1.5 text-xs">
                     <Heart size={14} className="text-rose-400 fill-rose-400" />
-                    <span>나의 관심 대상어종 (다중 선택)</span>
+                    <span>{LL.favTitle}</span>
                   </span>
                   <span className="text-[11px] text-cyan-400 font-mono">
-                    {selectedSpecies.length}종 선택됨
+                    {LL.favCnt}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400 leading-snug">
-                  선택한 대상 어종에 따라 입질 지수 실시간 계산
+                  {LL.favDesc}
                 </p>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1 max-h-40 overflow-y-auto">
@@ -654,7 +709,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   <svg className="w-4 h-4 fill-white shrink-0" viewBox="0 0 24 24">
                     <path d="M16.273 12.845L7.37 0H0v24h7.727V11.155L16.63 24H24V0h-7.727v12.845z"/>
                   </svg>
-                  <span>네이버로 시작하기</span>
+                  <span>{LL.naver}</span>
                 </button>
 
                 {/* 카카오 버튼 */}
@@ -666,7 +721,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   <svg className="w-4 h-4 fill-[#191919] shrink-0" viewBox="0 0 24 24">
                     <path d="M12 3c-4.97 0-9 3.185-9 7.115 0 2.557 1.708 4.8 4.27 6.054l-.87 3.23c-.08.3.18.57.46.45l3.87-2.54c.42.05.85.08 1.27.08 4.97 0 9-3.185 9-7.115C21 6.185 16.97 3 12 3z"/>
                   </svg>
-                  <span>카카오로 시작하기</span>
+                  <span>{LL.kakao}</span>
                 </button>
 
                 {/* 구글 버튼 */}
@@ -681,7 +736,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.98 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
                     <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
                   </svg>
-                  <span>Google 계정으로 시작하기</span>
+                  <span>{LL.google}</span>
                 </button>
               </div>
             </div>

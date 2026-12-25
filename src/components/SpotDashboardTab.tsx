@@ -120,11 +120,17 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
         <div className="py-3 space-y-1.5">
           <div className="flex items-center gap-2 text-xs text-amber-300 font-semibold">
             <AlertTriangle size={14} className="shrink-0" />
-            <span>해양/물때 데이터 일시 지연 — 기상·물때 탭에서 재시도</span>
+            <span>
+              {uiLocale === 'ja'
+                ? '海洋・潮汐データが一時遅延中 — 気象・潮汐タブで再試行'
+                : uiLocale === 'en'
+                  ? 'Marine/tide data temporarily delayed — retry in Weather & Tide tab'
+                  : '해양/물때 데이터 일시 지연 — 기상·물때 탭에서 재시도'}
+            </span>
           </div>
           <ul className="space-y-1 text-xs text-slate-300 pl-1">
-            <li>• 기상: {weather.weatherText} · 기온 {formatTempSi(weather.temp)}</li>
-            <li>• 풍속: {formatWindSpeed(weather.windSpeed, windUnit)}</li>
+            <li>• {uiLocale === 'ja' ? '天気' : uiLocale === 'en' ? 'Weather' : '기상'}: {weather.weatherText} · {uiLocale === 'ja' ? '気温' : uiLocale === 'en' ? 'Air' : '기온'} {formatTempSi(weather.temp)}</li>
+            <li>• {uiLocale === 'ja' ? '風速' : uiLocale === 'en' ? 'Wind' : '풍속'}: {formatWindSpeed(weather.windSpeed, windUnit)}</li>
           </ul>
         </div>
         <div className="py-2 flex items-center justify-between text-xs">
@@ -133,7 +139,9 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
             onClick={() => onNavigateTab('WEATHER_TIDE')}
             className="min-h-[44px] flex items-center gap-1 text-emerald-400 font-semibold hover:underline"
           >
-            <span>기상·물때 탭으로 이동</span>
+            <span>
+              {uiLocale === 'ja' ? '気象・潮汐タブへ移動' : uiLocale === 'en' ? 'Open Weather & Tide Tab' : '기상·물때 탭으로 이동'}
+            </span>
             <ChevronRight size={14} />
           </button>
         </div>
@@ -280,7 +288,7 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
           }}
           className="relative h-24 w-full flex items-end gap-[2px] pt-2 select-none touch-pan-y cursor-pointer"
           role="slider"
-          aria-label="향후 24시간 낚시 여건 선택"
+          aria-label={uiLocale === 'ja' ? '今後24時間の釣行条件選択' : uiLocale === 'en' ? 'Select 24h fishing condition' : '향후 24시간 낚시 여건 선택'}
           aria-valuemin={0}
           aria-valuemax={forecast.length - 1}
           aria-valuenow={safeSelectedIdx}
@@ -330,7 +338,7 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
       <section className="py-2.5 space-y-2">
         <div className="pb-1 space-y-2">
           <div className="flex justify-center">
-            <svg viewBox="0 0 220 184" className="w-full max-w-[260px] h-auto" role="img" aria-label="점수 레이더 차트">
+            <svg viewBox="0 0 220 184" className="w-full max-w-[260px] h-auto" role="img" aria-label={uiLocale === 'ja' ? 'スコアレーダーチャート' : uiLocale === 'en' ? 'Score radar chart' : '점수 레이더 차트'}>
                 {/* 동심 6각형 격자 (33%, 66%, 100%) */}
                 {[33, 66, 100].map((ring) => {
                   const pts = RADAR_AXES.map((_, i) => {

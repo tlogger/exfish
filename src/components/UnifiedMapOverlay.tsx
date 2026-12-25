@@ -1540,7 +1540,15 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
       </div>
 
       {/* 금지구역 클릭 상세 모달 카드 (VWorld·카카오맵 공통) */}
-      {selectedZone && (
+      {selectedZone && (() => {
+        const uiLoc = getCachedAppConfig().uiLocale ?? 'ko';
+        const scopeMap: Record<string, string> =
+          uiLoc === 'ja'
+            ? { all_year: '通年制限', seasonal: '季節・期間限定', night_only: '夜間制限' }
+            : uiLoc === 'en'
+              ? { all_year: 'Year-round', seasonal: 'Seasonal', night_only: 'Night-only' }
+              : SCOPE_LABELS;
+        return (
         <div
           className="fixed inset-x-0 bottom-20 z-[65] mx-auto w-[calc(100%-24px)] max-w-md rounded-2xl border border-slate-700 bg-slate-900/95 p-4 text-slate-100 shadow-2xl backdrop-blur-md pointer-events-auto"
           onClick={(e) => e.stopPropagation()}
@@ -1568,13 +1576,13 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                     }`}
                   >
                     {selectedZone.properties.tier === 'confirmed_polygon'
-                      ? '공공 고시'
+                      ? (uiLoc === 'ja' ? '公式告示' : uiLoc === 'en' ? 'Official Notice' : '공공 고시')
                       : selectedZone.properties.tier === 'community_reported'
-                      ? '사용자 제보 · 공식 고시 미확인'
-                      : '인근 통제고시 주의'}
+                      ? (uiLoc === 'ja' ? 'ユーザー報告 · 未確認' : uiLoc === 'en' ? 'Community Report' : '사용자 제보 · 공식 고시 미확인')
+                      : (uiLoc === 'ja' ? '近隣規制注意' : uiLoc === 'en' ? 'Nearby Restriction' : '인근 통제고시 주의')}
                   </span>
                   <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
-                    {SCOPE_LABELS[selectedZone.properties.restriction_scope] || '연중 제한'}
+                    {scopeMap[selectedZone.properties.restriction_scope] || scopeMap.all_year}
                   </span>
                 </div>
                 <h4 className="mt-1 text-sm font-bold text-white">{selectedZone.properties.zone_name}</h4>
@@ -1591,13 +1599,17 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
 
           <p className="mt-2 text-xs leading-relaxed text-slate-300">{selectedZone.properties.reason}</p>
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400">
-            <span>출처: {selectedZone.properties.source_agency}</span>
+            <span>{uiLoc === 'ja' ? '出典:' : uiLoc === 'en' ? 'Source:' : '출처:'} {selectedZone.properties.source_agency}</span>
             {selectedZone.properties.notice_number && (
-              <span>고시/도호: {selectedZone.properties.notice_number}</span>
+              <span>{uiLoc === 'ja' ? '告示番号:' : uiLoc === 'en' ? 'Notice #:' : '고시/도호:'} {selectedZone.properties.notice_number}</span>
             )}
           </div>
           <p className="mt-2 text-[10px] text-slate-500">
-            * 참고용 안내이며 실제 낚시 가능 여부는 현장 표지판 및 지자체 고시가 우선합니다.
+            {uiLoc === 'ja'
+              ? '* 参考案内です。実際の釣行可否は現地の看板・自治体告示が優先されます。'
+              : uiLoc === 'en'
+                ? '* Reference only. Local posted signs and municipal regulations always take precedence.'
+                : '* 참고용 안내이며 실제 낚시 가능 여부는 현장 표지판 및 지자체 고시가 우선합니다.'}
           </p>
 
           {zoneFeedbackMsg && (
@@ -1615,7 +1627,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                 className="flex items-center gap-1 rounded-lg border border-orange-500/40 bg-orange-500/10 px-2.5 py-1.5 text-xs font-medium text-orange-300 hover:bg-orange-500/20 disabled:opacity-50"
               >
                 <Flag className="h-3.5 w-3.5" />
-                허위/오탐 신고
+                {uiLoc === 'ja' ? '誤報告を通報' : uiLoc === 'en' ? 'Report Inaccuracy' : '허위/오탐 신고'}
               </button>
             )}
             {isAdmin && (
@@ -1626,12 +1638,13 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                 className="flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                금지구역 삭제(비노출)
+                {uiLoc === 'ja' ? '禁止区域を削除' : uiLoc === 'en' ? 'Delete Zone' : '금지구역 삭제(비노출)'}
               </button>
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* 금지구역 작도 컨트롤 */}
       <ZoneDigitizer

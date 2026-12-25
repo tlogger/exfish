@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 import { getApiBaseUrl } from '../utils/apiBase';
 import { hasGoogleMapsApiKey, loadGoogleMapsApi, resetGoogleMapsLoader } from '../utils/googleMapsLoader';
 import { globalZoomToLevel, levelToGlobalZoom } from '../utils/mapCoordSync';
@@ -351,15 +352,22 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
 
   if (loadError) {
     const isMissingKey = loadError === 'MISSING_KEY';
+    const loc = getCachedAppConfig().uiLocale ?? 'ko';
     return (
       <div className="flex h-full w-full items-center justify-center bg-[#0F172A] p-6 text-center text-slate-200">
         <div className="max-w-sm space-y-3 rounded-[16px] border border-slate-700/60 bg-[#1E293B] p-4 shadow-2xl">
           <div className="text-sm font-bold text-amber-300">
-            {isMissingKey ? 'Google Maps API 키 미설정' : 'Google Maps 로드 지연 / 실패'}
+            {isMissingKey
+              ? (loc === 'ja' ? 'Google Maps APIキー未設定' : loc === 'en' ? 'Google Maps API Key Missing' : 'Google Maps API 키 미설정')
+              : (loc === 'ja' ? 'Google Maps 読み込み遅延/失敗' : loc === 'en' ? 'Google Maps Load Failed' : 'Google Maps 로드 지연 / 실패')}
           </div>
           <p className="text-xs leading-relaxed text-slate-300">
             {isMissingKey
-              ? 'Google Maps를 사용하려면 환경변수 VITE_GOOGLE_MAPS_API_KEY가 필요합니다. 키 없이도 무료 OSM 해양도 지도로 해외 포인트를 바로 이용할 수 있습니다.'
+              ? (loc === 'ja'
+                  ? 'Google Mapsには環境変数VITE_GOOGLE_MAPS_API_KEYが必要です。キー不要の無料OSM海図へ切り替えできます。'
+                  : loc === 'en'
+                    ? 'VITE_GOOGLE_MAPS_API_KEY is required for Google Maps. You can switch to free OSM charts without a key.'
+                    : 'Google Maps를 사용하려면 환경변수 VITE_GOOGLE_MAPS_API_KEY가 필요합니다. 키 없이도 무료 OSM 해양도 지도로 해외 포인트를 바로 이용할 수 있습니다.')
               : loadError}
           </p>
           <div className="grid grid-cols-2 gap-2 pt-1">
@@ -373,7 +381,7 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
                 }}
                 className="rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
               >
-                다시 시도 (대기)
+                {loc === 'ja' ? '再試行' : loc === 'en' ? 'Retry' : '다시 시도 (대기)'}
               </button>
             )}
             {onFallbackProvider && (
@@ -382,7 +390,7 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
                 onClick={() => onFallbackProvider('osm')}
                 className={`${isMissingKey ? 'col-span-2 bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-[#0F172A] text-slate-200 border border-slate-700/60 hover:bg-slate-800'} rounded-xl px-3 py-2 text-xs font-bold transition`}
               >
-                OSM 지도로 전환
+                {loc === 'ja' ? 'OSM地図へ切替' : loc === 'en' ? 'Switch to OSM Map' : 'OSM 지도로 전환'}
               </button>
             )}
           </div>
@@ -396,7 +404,11 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
       <div ref={hostRef} className="h-full w-full" />
       {!isReady && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#0F172A]/80 text-xs font-medium text-emerald-300">
-          Google Maps 불러오는 중...
+          {getCachedAppConfig().uiLocale === 'ja'
+            ? 'Google Maps 読み込み中...'
+            : getCachedAppConfig().uiLocale === 'en'
+              ? 'Loading Google Maps...'
+              : 'Google Maps 불러오는 중...'}
         </div>
       )}
     </div>

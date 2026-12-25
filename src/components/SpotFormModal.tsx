@@ -52,9 +52,9 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
   const [directions, setDirections] = React.useState('');
   const [photoUrls, setPhotoUrls] = React.useState<string[]>([]);
   const [selectedMethods, setSelectedMethods] = React.useState<FishingMethod[]>(['LURE']);
-  const [targetSpeciesText, setTargetSpeciesText] = React.useState('우럭, 광어');
-  const [bestTidesText, setBestTidesText] = React.useState('7물, 8물 (사리), 중들물');
-  const [bestTimesText, setBestTimesText] = React.useState('새벽 해창, 일몰 피딩');
+  const [targetSpeciesText, setTargetSpeciesText] = React.useState('');
+  const [bestTidesText, setBestTidesText] = React.useState('');
+  const [bestTimesText, setBestTimesText] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [isPublic, setIsPublic] = React.useState(true);
 
@@ -95,9 +95,10 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
       setDirections('');
       setPhotoUrls([]);
       setSelectedMethods(['LURE']);
-      setTargetSpeciesText('우럭, 광어');
-      setBestTidesText('7물, 8물 (사리), 중들물');
-      setBestTimesText('새벽 해창, 일몰 피딩');
+      const curLoc = getCachedAppConfig().uiLocale ?? 'ko';
+      setTargetSpeciesText(curLoc === 'ja' ? 'シーバス, アジ' : curLoc === 'en' ? 'Sea Bass, Rockfish' : '우럭, 광어');
+      setBestTidesText(curLoc === 'ja' ? '大潮, 中潮, 上げ潮' : curLoc === 'en' ? 'Spring Tide, Incoming' : '7물, 8물 (사리), 중들물');
+      setBestTimesText(curLoc === 'ja' ? '朝マズメ, 夕マズメ' : curLoc === 'en' ? 'Dawn, Dusk' : '새벽 해창, 일몰 피딩');
       setDescription('');
       setIsPublic(true);
       setExifSuccessMsg('');

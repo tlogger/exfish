@@ -4,6 +4,7 @@ import type { RestrictionScope } from '../types/prohibitedZone';
 import { validateDrawnPoints } from '../utils/zoneSpatial';
 import { createUserProhibitedZone } from '../utils/zoneCache';
 import type { AuthUser } from './LoginModal';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 interface ZoneDigitizerProps {
   active: boolean;
@@ -42,10 +43,87 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
 
   if (!active) return null;
 
+  const uiLocale = getCachedAppConfig().uiLocale ?? 'ko';
+  const ZL =
+    uiLocale === 'ja'
+      ? {
+          invalidPoly: '有効なポリゴンではありません。',
+          nameMin: '区域名を2文字以上入力してください。',
+          saveFail: '登録に失敗しました。',
+          drawing: `禁止区域を作図中 · 頂点 ${points.length}個 (3〜60)`,
+          tapHint: '地図をタップして境界を指定',
+          undo: '元に戻す',
+          reset: 'リセット',
+          cancel: 'キャンセル',
+          confirm: '確認',
+          modalTitle: 'この区域を釣り禁止区域に設定しますか？',
+          modalDesc: '確定すると他のユーザーにも参考用情報として共有されます。',
+          zoneNameLbl: '区域名 *',
+          zoneNamePh: '例: ○○港 防波堤先端 進入禁止区域',
+          scopeLbl: '制限タイプ',
+          allYear: '通年 釣り禁止・立入制限',
+          seasonal: '季節・期間限定',
+          nightOnly: '夜間 立入・釣り制限',
+          noteLbl: '告示・現地看板メモ (任意)',
+          notePh: '例: 防波堤入口の立入禁止看板',
+          backEdit: '再編集',
+          saving: '保存中...',
+          submit: '禁止区域を確定',
+        }
+      : uiLocale === 'en'
+        ? {
+            invalidPoly: 'Invalid polygon shape.',
+            nameMin: 'Please enter a zone name (2+ characters).',
+            saveFail: 'Failed to save zone.',
+            drawing: `Drawing No-Fishing Zone · ${points.length} vertices (3–60)`,
+            tapHint: 'Tap map to place boundary',
+            undo: 'Undo',
+            reset: 'Reset',
+            cancel: 'Cancel',
+            confirm: 'Confirm',
+            modalTitle: 'Mark this area as a No-Fishing Zone?',
+            modalDesc: 'Once confirmed, it will appear as a community warning zone.',
+            zoneNameLbl: 'Zone Name *',
+            zoneNamePh: 'e.g. Harbor Breakwater Tip Restricted Area',
+            scopeLbl: 'Restriction Type',
+            allYear: 'Year-round Restriction',
+            seasonal: 'Seasonal / Period Restriction',
+            nightOnly: 'Night-only Restriction',
+            noteLbl: 'Signage / Official Notice (Optional)',
+            notePh: 'e.g. Posted no-trespassing sign at pier entrance',
+            backEdit: 'Edit Again',
+            saving: 'Saving...',
+            submit: 'Confirm Zone',
+          }
+        : {
+            invalidPoly: '유효하지 않은 다각형입니다.',
+            nameMin: '구역 이름을 2자 이상 입력해 주세요.',
+            saveFail: '등록에 실패했습니다.',
+            drawing: `금지구역 작도 중 · 꼭짓점 ${points.length}개 (3~60개)`,
+            tapHint: '지도를 탭해 경계 지정',
+            undo: '실행취소',
+            reset: '초기화',
+            cancel: '취소',
+            confirm: '확인',
+            modalTitle: '이 구역을 낚시금지구역으로 설정할까요?',
+            modalDesc: '확정 시 다른 사용자에게도 참고용 제보 구역으로 즉시 표시됩니다.',
+            zoneNameLbl: '구역명 *',
+            zoneNamePh: '예: ○○항 방파제 끝단 통제구역',
+            scopeLbl: '제한 유형',
+            allYear: '연중 낚시금지/통제',
+            seasonal: '계절/특정 기간 제한',
+            nightOnly: '야간 출입/낚시 통제',
+            noteLbl: '고시/현장 표지판 메모 (선택)',
+            notePh: '예: ○○시 고시 제2025-00호 / 방파제 입구 표지판',
+            backEdit: '다시 수정',
+            saving: '저장 중...',
+            submit: '금지구역 확정',
+          };
+
   const handleConfirmShape = () => {
     const check = validateDrawnPoints(points);
     if (!check.ok) {
-      setErrorMsg(check.error || '유효하지 않은 다각형입니다.');
+      setErrorMsg(check.error || ZL.invalidPoly);
       return;
     }
     setErrorMsg(null);
@@ -57,11 +135,11 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
     if (!currentUser) return;
     const check = validateDrawnPoints(points);
     if (!check.ok || !check.closedRing) {
-      setErrorMsg(check.error || '유효하지 않은 다각형입니다.');
+      setErrorMsg(check.error || ZL.invalidPoly);
       return;
     }
     if (zoneName.trim().length < 2) {
-      setErrorMsg('구역 이름을 2자 이상 입력해 주세요.');
+      setErrorMsg(ZL.nameMin);
       return;
     }
     setSubmitting(true);
@@ -75,7 +153,7 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
     });
     setSubmitting(false);
     if (!res.ok) {
-      setErrorMsg(res.error || '등록에 실패했습니다.');
+      setErrorMsg(res.error || ZL.saveFail);
       return;
     }
     onSuccess();
@@ -88,10 +166,8 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-orange-300">
-            금지구역 작도 중 · 꼭짓점 {points.length}개 (3~60개)
-          </span>
-          <span className="text-[11px] text-slate-400">지도를 탭해 경계 지정</span>
+          <span className="font-semibold text-orange-300">{ZL.drawing}</span>
+          <span className="text-[11px] text-slate-400">{ZL.tapHint}</span>
         </div>
 
         {errorMsg && !showConfirmModal && (
@@ -107,7 +183,7 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
               className="flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-40"
             >
               <Undo2 className="h-3.5 w-3.5" />
-              실행취소
+              {ZL.undo}
             </button>
             <button
               type="button"
@@ -116,7 +192,7 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
               className="flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-40"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              초기화
+              {ZL.reset}
             </button>
           </div>
 
@@ -127,7 +203,7 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
               className="flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-700"
             >
               <X className="h-3.5 w-3.5" />
-              취소
+              {ZL.cancel}
             </button>
             <button
               type="button"
@@ -136,7 +212,7 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
               className="flex items-center gap-1 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-500 disabled:opacity-40"
             >
               <Check className="h-3.5 w-3.5" />
-              확인
+              {ZL.confirm}
             </button>
           </div>
         </div>
@@ -151,46 +227,44 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
             onSubmit={handleSubmit}
             className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-4 text-slate-100 shadow-2xl"
           >
-            <h3 className="text-base font-bold text-white">이 구역을 낚시금지구역으로 설정할까요?</h3>
-            <p className="mt-1 text-xs text-slate-400">
-              확정 시 다른 사용자에게도 참고용 제보 구역으로 즉시 표시됩니다.
-            </p>
+            <h3 className="text-base font-bold text-white">{ZL.modalTitle}</h3>
+            <p className="mt-1 text-xs text-slate-400">{ZL.modalDesc}</p>
 
             <div className="mt-3 space-y-2.5">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">구역명 *</label>
+                <label className="mb-1 block text-xs font-medium text-slate-300">{ZL.zoneNameLbl}</label>
                 <input
                   type="text"
                   value={zoneName}
                   onChange={(e) => setZoneName(e.target.value)}
                   maxLength={60}
-                  placeholder="예: ○○항 방파제 끝단 통제구역"
+                  placeholder={ZL.zoneNamePh}
                   className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
                   required
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">제한 유형</label>
+                <label className="mb-1 block text-xs font-medium text-slate-300">{ZL.scopeLbl}</label>
                 <select
                   value={restrictionScope}
                   onChange={(e) => setRestrictionScope(e.target.value as RestrictionScope)}
                   className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
                 >
-                  <option value="all_year">연중 낚시금지/통제</option>
-                  <option value="seasonal">계절/특정 기간 제한</option>
-                  <option value="night_only">야간 출입/낚시 통제</option>
+                  <option value="all_year">{ZL.allYear}</option>
+                  <option value="seasonal">{ZL.seasonal}</option>
+                  <option value="night_only">{ZL.nightOnly}</option>
                 </select>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">고시/현장 표지판 메모 (선택)</label>
+                <label className="mb-1 block text-xs font-medium text-slate-300">{ZL.noteLbl}</label>
                 <input
                   type="text"
                   value={sourceNote}
                   onChange={(e) => setSourceNote(e.target.value)}
                   maxLength={200}
-                  placeholder="예: ○○시 고시 제2025-00호 / 방파제 입구 표지판"
+                  placeholder={ZL.notePh}
                   className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
                 />
               </div>
@@ -207,14 +281,14 @@ export const ZoneDigitizer: React.FC<ZoneDigitizerProps> = ({
                 onClick={() => setShowConfirmModal(false)}
                 className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700"
               >
-                다시 수정
+                {ZL.backEdit}
               </button>
               <button
                 type="submit"
                 disabled={submitting}
                 className="rounded-lg bg-orange-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-orange-500 disabled:opacity-50"
               >
-                {submitting ? '저장 중...' : '금지구역 확정'}
+                {submitting ? ZL.saving : ZL.submit}
               </button>
             </div>
           </form>

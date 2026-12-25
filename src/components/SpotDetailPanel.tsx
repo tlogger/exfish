@@ -2569,30 +2569,30 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                 <div className="py-2.5 px-1 space-y-2 text-xs">
                   <div className="flex justify-between items-center">
                     <span className="font-bold text-slate-100">
-                      손맛 통계
+                      {uiLocale === 'ja' ? '釣果統計' : uiLocale === 'en' ? 'Catch Stats' : '손맛 통계'}
                     </span>
                     <span className="text-[11px] text-emerald-300 font-mono font-bold">
-                      히트율: {hitRate}%
+                      {uiLocale === 'ja' ? 'ヒット率:' : uiLocale === 'en' ? 'Hit Rate:' : '히트율:'} {hitRate}%
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-1.5 text-center">
                     <div className="bg-[#0F172A] p-2 rounded-xl border border-slate-700/50">
-                      <div className="text-[10px] text-slate-400">총 출조</div>
-                      <div className="text-sm font-bold text-white font-mono">{total}회</div>
+                      <div className="text-[10px] text-slate-400">{uiLocale === 'ja' ? '総釣行' : uiLocale === 'en' ? 'Trips' : '총 출조'}</div>
+                      <div className="text-sm font-bold text-white font-mono">{total}{uiLocale === 'ja' ? '回' : uiLocale === 'en' ? '' : '회'}</div>
                     </div>
                     <div className="bg-[#0F172A] p-2 rounded-xl border border-emerald-500/35">
-                      <div className="text-[10px] text-emerald-400">손맛 성공</div>
-                      <div className="text-sm font-bold text-emerald-300 font-mono">{hitLogs.length}회</div>
+                      <div className="text-[10px] text-emerald-400">{uiLocale === 'ja' ? 'ヒット' : uiLocale === 'en' ? 'Catches' : '손맛 성공'}</div>
+                      <div className="text-sm font-bold text-emerald-300 font-mono">{hitLogs.length}{uiLocale === 'ja' ? '回' : uiLocale === 'en' ? '' : '회'}</div>
                     </div>
                     <div className="bg-[#0F172A] p-2 rounded-xl border border-amber-500/35">
-                      <div className="text-[10px] text-amber-400">꽝 (노피시)</div>
-                      <div className="text-sm font-bold text-amber-300 font-mono">{hitlessLogs.length}회</div>
+                      <div className="text-[10px] text-amber-400">{uiLocale === 'ja' ? 'ボウズ' : uiLocale === 'en' ? 'Skunks' : '꽝 (노피시)'}</div>
+                      <div className="text-sm font-bold text-amber-300 font-mono">{hitlessLogs.length}{uiLocale === 'ja' ? '回' : uiLocale === 'en' ? '' : '회'}</div>
                     </div>
                   </div>
                   {(avgHitTemp || avgHitlessTemp) && (
                     <div className="text-[11px] text-slate-400 pt-1 flex justify-between border-t border-slate-700/60">
-                      {avgHitTemp && <span>🐟 성공 시 평균수온: <strong className="text-emerald-300">{avgHitTemp}°C</strong></span>}
-                      {avgHitlessTemp && <span>❌ 꽝 당시 평균수온: <strong className="text-amber-300">{avgHitlessTemp}°C</strong></span>}
+                      {avgHitTemp && <span>🐟 {uiLocale === 'ja' ? '成功時平均水温:' : uiLocale === 'en' ? 'Avg Catch SST:' : '성공 시 평균수온:'} <strong className="text-emerald-300">{formatTempSi(Number(avgHitTemp))}</strong></span>}
+                      {avgHitlessTemp && <span>❌ {uiLocale === 'ja' ? 'ボウズ平均水温:' : uiLocale === 'en' ? 'Avg Skunk SST:' : '꽝 당시 평균수온:'} <strong className="text-amber-300">{formatTempSi(Number(avgHitlessTemp))}</strong></span>}
                     </div>
                   )}
                 </div>
@@ -2613,25 +2613,24 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         {isHitless ? (
                           <>
                             <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40 font-bold text-[11px] flex items-center gap-1">
-                              <span>💔 꽝</span>
-                              <span className="text-[10px] opacity-90">(떠나버린 물고기)</span>
+                              <span>💔 {uiLocale === 'ja' ? 'ボウズ' : uiLocale === 'en' ? 'Skunk' : '꽝'}</span>
                             </span>
                             <span className="text-sm font-bold text-slate-100">
-                              대상어: {log.fish_species}
+                              {uiLocale === 'ja' ? '対象魚:' : uiLocale === 'en' ? 'Target:' : '대상어:'} {localizeSpeciesName(log.fish_species, uiLocale)}
                             </span>
-                            <span className="text-slate-400 text-[11px]">(0수 / 입질 없음)</span>
+                            <span className="text-slate-400 text-[11px]">(0)</span>
                           </>
                         ) : (
                           <>
                             <span className="text-base font-bold text-emerald-400">
-                              {log.fish_species}
+                              {localizeSpeciesName(log.fish_species, uiLocale)}
                             </span>
                             {log.fish_size_cm && (
                               <span className="px-1.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-mono font-bold">
                                 {log.fish_size_cm} cm
                               </span>
                             )}
-                            <span className="text-slate-300">({log.fish_count}수)</span>
+                            <span className="text-slate-300">({log.fish_count}{uiLocale === 'ja' ? '匹' : uiLocale === 'en' ? '' : '수'})</span>
                           </>
                         )}
                       </div>
@@ -2644,18 +2643,24 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                             <button
                               onClick={() => onEditLog(log)}
                               className="p-1 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-slate-300 hover:text-emerald-300 transition"
-                              title={isAdmin ? "조과 기록 수정 (관리자 권한)" : "조과 기록 수정"}
+                              title={uiLocale === 'ja' ? '釣果を編集' : uiLocale === 'en' ? 'Edit Catch Log' : '조과 기록 수정'}
                             >
                               <Edit size={13} />
                             </button>
                             <button
                               onClick={() => {
-                                if (confirm(`'${log.fish_species}' 조과 기록을 삭제하시겠습니까?`)) {
+                                const delMsg =
+                                  uiLocale === 'ja'
+                                    ? `「${log.fish_species}」の釣果記録を削除しますか？`
+                                    : uiLocale === 'en'
+                                      ? `Delete catch log for "${log.fish_species}"?`
+                                      : `'${log.fish_species}' 조과 기록을 삭제하시겠습니까?`;
+                                if (confirm(delMsg)) {
                                   onDeleteLog(log.id);
                                 }
                               }}
                               className="p-1 rounded-lg bg-[#0F172A] hover:bg-amber-500/15 text-slate-400 hover:text-amber-300 transition"
-                              title={isAdmin ? "조과 기록 삭제 (관리자 권한)" : "조과 기록 삭제"}
+                              title={uiLocale === 'ja' ? '釣果を削除' : uiLocale === 'en' ? 'Delete Catch Log' : '조과 기록 삭제'}
                             >
                               <Trash2 size={13} />
                             </button>
@@ -2668,25 +2673,25 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     {(log.start_time || log.end_time || log.duration_minutes) && (
                       <div className="text-[11px] text-slate-300 flex items-center gap-1.5">
                         <Clock size={11} className="text-slate-400" />
-                        <span>낚시 시간: </span>
+                        <span>{uiLocale === 'ja' ? '釣行時間:' : uiLocale === 'en' ? 'Duration:' : '낚시 시간:'} </span>
                         <span className="font-mono text-slate-100">
                           {log.start_time || ''} ~ {log.end_time || ''}
                         </span>
                         {log.duration_minutes != null && log.duration_minutes > 0 && (
                           <span className="text-emerald-300 font-medium">
-                            ({Math.floor(log.duration_minutes / 60)}시간 {log.duration_minutes % 60}분간)
+                            ({Math.floor(log.duration_minutes / 60)}h {log.duration_minutes % 60}m)
                           </span>
                         )}
                       </div>
                     )}
 
-                    {/* 당시 환경 스냅샷 배지 (중립 슬레이트 통일) */}
+                    {/* 당시 환경 스냅샷 배지 */}
                     <div className="flex flex-wrap gap-1.5 text-[11px]">
                       <span className="px-2 py-0.5 rounded-lg bg-[#0F172A] text-slate-300 border border-slate-700/60">
-                        🌊 {log.catch_mul} ({log.tide_state})
+                        🌊 {log.catch_mul} ({localizeTideState(log.tide_state, uiLocale)})
                       </span>
                       <span className="px-2 py-0.5 rounded-lg bg-[#0F172A] text-slate-300 border border-slate-700/60">
-                        🌡️ 수온 {log.water_temp}°C
+                        🌡️ {uiLocale === 'ja' ? '水温' : uiLocale === 'en' ? 'SST' : '수온'} {formatTempSi(log.water_temp)}
                       </span>
                       <span className="px-2 py-0.5 rounded-lg bg-[#0F172A] text-slate-300 border border-slate-700/60 inline-flex items-center gap-1">
                         <span>💨</span>

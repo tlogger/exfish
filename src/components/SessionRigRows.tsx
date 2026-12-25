@@ -4,6 +4,7 @@ import type { CatchLog } from '../types';
 import { loadTacklePresetStore, type TacklePreset } from '../utils/tacklePresets';
 import { buildRigContrastInsight } from '../utils/rigContrastEngine';
 import type { TackleRigConfig } from '../utils/tackleCalibration';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 export interface SessionRigRow {
   rowId: string;
@@ -70,19 +71,54 @@ export const SessionRigRows: React.FC<SessionRigRowsProps> = ({ rows, onChange, 
     return result.mode !== 'NONE' ? result : null;
   }, [envPreview, rows]);
 
+  const uiLocale = getCachedAppConfig().uiLocale ?? 'ko';
+  const SL =
+    uiLocale === 'ja'
+      ? {
+          title: '同条件・複数仕掛け(ヒット/ボウズ)同時比較記録',
+          desc: 'マイ仕掛けプリセットをタップして同じ釣行での成否をまとめて記録します。',
+          add: '手動追加',
+          ph: '仕掛け名 (例: 5gジグヘッド+2"ワーム)',
+          hit: 'ヒット',
+          skunk: 'ボウズ',
+          cntTitle: '匹数',
+          preview: '物理対照プレビュー:',
+        }
+      : uiLocale === 'en'
+        ? {
+            title: 'Multi-Rig Comparison Log (Same Session)',
+            desc: 'Tap your tackle presets to compare hits vs. skunks under the same conditions.',
+            add: 'Add Row',
+            ph: 'Rig name (e.g. 5g Jighead + 3" Worm)',
+            hit: 'Hit',
+            skunk: 'Skunk',
+            cntTitle: 'Count',
+            preview: 'Physics Contrast Preview:',
+          }
+        : {
+            title: '같은 환경 다채비(히트/꽝) 동시 비교 기록',
+            desc: '내 채비 프리셋을 탭해 같은 출조에서 시도한 채비별 성패를 묶어 남깁니다.',
+            add: '직접 추가',
+            ph: '채비명 (예: 5g 지그헤드+4인치 웜)',
+            hit: '히트',
+            skunk: '꽝',
+            cntTitle: '마릿수',
+            preview: '물리 대조 프리뷰:',
+          };
+
   return (
     <div className="rounded-xl border border-slate-700/80 bg-slate-900/70 p-3 space-y-2.5">
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-xs font-bold text-cyan-300">같은 환경 다채비(히트/꽝) 동시 비교 기록</div>
-          <div className="text-[10px] text-slate-400">내 채비 프리셋을 탭해 같은 출조에서 시도한 채비별 성패를 묶어 남깁니다.</div>
+          <div className="text-xs font-bold text-cyan-300">{SL.title}</div>
+          <div className="text-[10px] text-slate-400">{SL.desc}</div>
         </div>
         <button
           type="button"
           onClick={() => addPresetRow()}
           className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700 flex items-center gap-1"
         >
-          <Plus className="w-3 h-3" />직접 추가
+          <Plus className="w-3 h-3" />{SL.add}
         </button>
       </div>
 
@@ -109,7 +145,7 @@ export const SessionRigRows: React.FC<SessionRigRowsProps> = ({ rows, onChange, 
                 type="text"
                 value={r.lureBait}
                 onChange={(e) => updateRow(r.rowId, { lureBait: e.target.value })}
-                placeholder="채비명 (예: 5g 지그헤드+4인치 웜)"
+                placeholder={SL.ph}
                 className="flex-1 min-w-[140px] bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"
               />
               <button
@@ -121,7 +157,7 @@ export const SessionRigRows: React.FC<SessionRigRowsProps> = ({ rows, onChange, 
                     : 'bg-rose-500/20 text-rose-300 border-rose-500/50'
                 }`}
               >
-                {r.isHit ? '히트' : '꽝'}
+                {r.isHit ? SL.hit : SL.skunk}
               </button>
               {r.isHit && (
                 <input
@@ -131,7 +167,7 @@ export const SessionRigRows: React.FC<SessionRigRowsProps> = ({ rows, onChange, 
                   value={r.fishCount}
                   onChange={(e) => updateRow(r.rowId, { fishCount: Math.max(1, Number(e.target.value) || 1) })}
                   className="w-14 bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-xs text-center text-slate-100"
-                  title="마릿수"
+                  title={SL.cntTitle}
                 />
               )}
               <button
@@ -148,7 +184,7 @@ export const SessionRigRows: React.FC<SessionRigRowsProps> = ({ rows, onChange, 
 
       {insight && (
         <div className="rounded-lg bg-indigo-950/50 border border-indigo-500/30 px-2.5 py-2 text-[11px] text-indigo-200">
-          <strong>물리 대조 프리뷰:</strong> {insight.summary}
+          <strong>{SL.preview}</strong> {insight.summary}
         </div>
       )}
     </div>

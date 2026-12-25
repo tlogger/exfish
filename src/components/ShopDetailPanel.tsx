@@ -3,6 +3,7 @@ import { X, Navigation, Store, Edit2, Trash2, MessageSquarePlus, Eye } from 'luc
 import type { FishingShop, ShopMemo, ShopMemoTag } from '../types';
 import { fetchShopMemos, saveShopMemo, deleteShopMemo } from '../utils/cloudDb';
 import { isOverseasCoordinate } from '../utils/tideService';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 interface ShopDetailPanelProps {
   shop: FishingShop;
@@ -45,7 +46,63 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
       .finally(() => {
         if (active) setIsLoadingMemos(false);
       });
-    return () => {
+    const uiLocale = getCachedAppConfig().uiLocale ?? 'ko';
+  const SL =
+    uiLocale === 'ja'
+      ? {
+          promoDefault: 'ExFish 提携おすすめ釣具店',
+          restroom: 'トイレ',
+          store: '売店/コンビニ',
+          yes: 'あり',
+          no: 'なし/未確認',
+          nav: isOverseas ? 'Googleマップ案内' : 'カカオマップ案内',
+          rv: isOverseas ? 'ストリートビュー' : 'ロードビュー',
+          coords: '座標:',
+          memosTitle: 'ユーザー現地メモ',
+          memoPh: '営業時間、エサ在庫、駐車ヒントなどを残してください',
+          post: '投稿',
+          loginHint: 'ログインすると営業時間・エサ・設備メモを投稿できます。',
+          loading: 'メモ読み込み中...',
+          empty: 'まだ登録されたメモはありません。',
+          tags: { RESTROOM: 'トイレ', STORE: '売店', BAIT: 'エサ/仕掛け', PARKING: '駐車', GENERAL: '一般' } as Record<ShopMemoTag, string>,
+        }
+      : uiLocale === 'en'
+        ? {
+            promoDefault: 'ExFish Partner Tackle Shop',
+            restroom: 'Restroom',
+            store: 'Store',
+            yes: 'Yes',
+            no: 'None/Unverified',
+            nav: isOverseas ? 'Google Maps Directions' : 'KakaoMap Directions',
+            rv: isOverseas ? 'Street View' : 'Roadview',
+            coords: 'Coords:',
+            memosTitle: 'User Field Notes',
+            memoPh: 'Share hours, bait stock, or parking tips...',
+            post: 'Post',
+            loginHint: 'Sign in to post hours, bait availability, and facility notes.',
+            loading: 'Loading notes...',
+            empty: 'No field notes yet.',
+            tags: { RESTROOM: 'Restroom', STORE: 'Store', BAIT: 'Bait/Rig', PARKING: 'Parking', GENERAL: 'General' } as Record<ShopMemoTag, string>,
+          }
+        : {
+            promoDefault: 'ExFish 제휴 추천 낚시점',
+            restroom: '화장실',
+            store: '매점/편의점',
+            yes: '있음',
+            no: '없음/미확인',
+            nav: isOverseas ? 'Google Maps 길안내' : '카카오맵 길안내',
+            rv: isOverseas ? 'Street View' : '로드뷰',
+            coords: '좌표:',
+            memosTitle: '이용자 현장 메모',
+            memoPh: '영업시간, 미끼 재고, 주차 팁 등을 남겨주세요',
+            post: '등록',
+            loginHint: '로그인하시면 영업시간·미끼·편의시설 메모를 남길 수 있습니다.',
+            loading: '메모 불러오는 중...',
+            empty: '아직 등록된 현장 메모가 없습니다.',
+            tags: TAG_LABELS,
+          };
+
+  return () => {
       active = false;
     };
   }, [shop.id]);
@@ -104,6 +161,62 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
     setMemos((prev) => prev.filter((m) => m.id !== memoId));
   };
 
+  const uiLocale = getCachedAppConfig().uiLocale ?? 'ko';
+  const SL =
+    uiLocale === 'ja'
+      ? {
+          promoDefault: 'ExFish 提携おすすめ釣具店',
+          restroom: 'トイレ',
+          store: '売店/コンビニ',
+          yes: 'あり',
+          no: 'なし/未確認',
+          nav: isOverseas ? 'Googleマップ案内' : 'カカオマップ案内',
+          rv: isOverseas ? 'ストリートビュー' : 'ロードビュー',
+          coords: '座標:',
+          memosTitle: 'ユーザー現地メモ',
+          memoPh: '営業時間、エサ在庫、駐車ヒントなどを残してください',
+          post: '投稿',
+          loginHint: 'ログインすると営業時間・エサ・設備メモを投稿できます。',
+          loading: 'メモ読み込み中...',
+          empty: 'まだ登録されたメモはありません。',
+          tags: { RESTROOM: 'トイレ', STORE: '売店', BAIT: 'エサ/仕掛け', PARKING: '駐車', GENERAL: '一般' } as Record<ShopMemoTag, string>,
+        }
+      : uiLocale === 'en'
+        ? {
+            promoDefault: 'ExFish Partner Tackle Shop',
+            restroom: 'Restroom',
+            store: 'Store',
+            yes: 'Yes',
+            no: 'None/Unverified',
+            nav: isOverseas ? 'Google Maps Directions' : 'KakaoMap Directions',
+            rv: isOverseas ? 'Street View' : 'Roadview',
+            coords: 'Coords:',
+            memosTitle: 'User Field Notes',
+            memoPh: 'Share hours, bait stock, or parking tips...',
+            post: 'Post',
+            loginHint: 'Sign in to post hours, bait availability, and facility notes.',
+            loading: 'Loading notes...',
+            empty: 'No field notes yet.',
+            tags: { RESTROOM: 'Restroom', STORE: 'Store', BAIT: 'Bait/Rig', PARKING: 'Parking', GENERAL: 'General' } as Record<ShopMemoTag, string>,
+          }
+        : {
+            promoDefault: 'ExFish 제휴 추천 낚시점',
+            restroom: '화장실',
+            store: '매점/편의점',
+            yes: '있음',
+            no: '없음/미확인',
+            nav: isOverseas ? 'Google Maps 길안내' : '카카오맵 길안내',
+            rv: isOverseas ? 'Street View' : '로드뷰',
+            coords: '좌표:',
+            memosTitle: '이용자 현장 메모',
+            memoPh: '영업시간, 미끼 재고, 주차 팁 등을 남겨주세요',
+            post: '등록',
+            loginHint: '로그인하시면 영업시간·미끼·편의시설 메모를 남길 수 있습니다.',
+            loading: '메모 불러오는 중...',
+            empty: '아직 등록된 현장 메모가 없습니다.',
+            tags: TAG_LABELS,
+          };
+
   return (
     <div className="h-full flex flex-col bg-[#0F172A] text-slate-100">
       {/* Header */}
@@ -156,7 +269,7 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
       <div className="flex-1 overflow-y-auto p-[6px] space-y-[6px] bg-[#0F172A]">
         {isPromoActive && (
           <div className="p-[10px] rounded-[16px] bg-[#1E293B] border border-emerald-500/40 text-xs text-emerald-300 font-semibold">
-            {shop.promo_badge_text || 'ExFish 제휴 추천 낚시점'}
+            {shop.promo_badge_text || SL.promoDefault}
           </div>
         )}
 
@@ -170,7 +283,7 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
                   : 'bg-[#0F172A] border-slate-700/50 text-slate-400'
               }`}
             >
-              화장실 {shop.has_restroom ? '있음' : '없음/미확인'}
+              {SL.restroom} {shop.has_restroom ? SL.yes : SL.no}
             </div>
             <div
               className={`px-3 py-2 rounded-xl border font-semibold text-center ${
@@ -179,7 +292,7 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
                   : 'bg-[#0F172A] border-slate-700/50 text-slate-400'
               }`}
             >
-              매점/편의점 {shop.has_store ? '있음' : '없음/미확인'}
+              {SL.store} {shop.has_store ? SL.yes : SL.no}
             </div>
           </div>
 
@@ -190,7 +303,7 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
               className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow"
             >
               <Navigation className="w-3.5 h-3.5" />
-              카카오맵 길안내
+              {SL.nav}
             </button>
             <button
               type="button"
@@ -198,19 +311,19 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
               className="py-2.5 px-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-slate-200 border border-slate-700/60 font-semibold text-xs flex items-center justify-center gap-1"
             >
               <Eye className="w-3.5 h-3.5" />
-              로드뷰
+              {SL.rv}
             </button>
           </div>
 
           <div className="text-[11px] font-mono text-slate-400">
-            좌표: {shop.lat.toFixed(5)}, {shop.lng.toFixed(5)}
+            {SL.coords} {shop.lat.toFixed(5)}, {shop.lng.toFixed(5)}
           </div>
         </div>
 
         {/* 누적 사용자 메모 카드 */}
         <div className="p-[10px] rounded-[16px] bg-[#1E293B] border border-slate-700/60 space-y-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-slate-100">이용자 현장 메모 ({memos.length})</h3>
+            <h3 className="text-xs font-bold text-slate-100">{SL.memosTitle} ({memos.length})</h3>
           </div>
 
           {currentUser ? (
@@ -227,7 +340,7 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
                         : 'bg-[#1E293B] border-slate-700/60 text-slate-400'
                     }`}
                   >
-                    {TAG_LABELS[t]}
+                    {SL.tags[t]}
                   </button>
                 ))}
               </div>
@@ -237,7 +350,7 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
                   maxLength={500}
                   value={memoInput}
                   onChange={(e) => setMemoInput(e.target.value)}
-                  placeholder="영업시간, 미끼 재고, 주차 팁 등을 남겨주세요"
+                  placeholder={SL.memoPh}
                   className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#1E293B] border border-slate-700/60 text-xs text-slate-100 outline-none focus:border-emerald-500"
                 />
                 <button
@@ -246,20 +359,20 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
                   className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center gap-1 disabled:opacity-40"
                 >
                   <MessageSquarePlus className="w-3.5 h-3.5" />
-                  등록
+                  {SL.post}
                 </button>
               </div>
             </form>
           ) : (
             <div className="text-[11px] text-slate-400 bg-[#0F172A] p-2.5 rounded-xl border border-slate-700/50">
-              로그인하시면 영업시간·미끼·편의시설 메모를 남길 수 있습니다.
+              {SL.loginHint}
             </div>
           )}
 
           {isLoadingMemos ? (
-            <div className="text-xs text-slate-400 py-3 text-center">메모 불러오는 중...</div>
+            <div className="text-xs text-slate-400 py-3 text-center">{SL.loading}</div>
           ) : memos.length === 0 ? (
-            <div className="text-xs text-slate-500 py-3 text-center">아직 등록된 현장 메모가 없습니다.</div>
+            <div className="text-xs text-slate-500 py-3 text-center">{SL.empty}</div>
           ) : (
             <div className="space-y-1.5">
               {memos.map((m) => (
@@ -267,7 +380,7 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
                   <div className="flex items-center justify-between text-[10px] text-slate-400">
                     <div className="flex items-center gap-1.5">
                       <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">
-                        {TAG_LABELS[(m.tag as ShopMemoTag) || 'GENERAL'] || '일반'}
+                        {SL.tags[(m.tag as ShopMemoTag) || 'GENERAL'] || SL.tags.GENERAL}
                       </span>
                       <span className="font-semibold text-slate-300">{m.user_name}</span>
                     </div>
