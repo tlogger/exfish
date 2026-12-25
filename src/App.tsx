@@ -32,7 +32,7 @@ import type {
   WeatherData,
   WindUnit
 } from './types';
-import { calculateTideDay, getDistanceKm, updateTideCursor } from './utils/tideEngine';
+import { calculateTideDay, getDistanceKm, isKoreanCoord, updateTideCursor } from './utils/tideEngine';
 import { isOverseasCoordinate } from './utils/tideService';
 import type { KhoaSwtcWeeklyResult } from './utils/khoaSwtcApi';
 import { getWeatherText } from './utils/weatherApi';
@@ -92,13 +92,11 @@ export function App() {
   const [isConfigModalOpen, setIsConfigModalOpen] = React.useState(false);
   const activeFavoriteSpecies = React.useMemo(() => getActiveFavoriteSpecies(appConfig), [appConfig]);
 
-  // 한반도(+제주·울릉·독도) 판별 헬퍼 (후포항 129.46°E, 호미곶 129.58°E 등 동해안 동단 포함)
+  // 한반도(+제주·마라도·울릉도·독도) 판별 헬퍼 — tideEngine.isKoreanCoord와 단일 기준(SSOT) 공유 (대마도 제외)
   const isKoreanSpot = React.useCallback((s: FishingSpot): boolean => {
     if (s.country_code === 'JP') return false;
     if (s.country_code === 'KR') return true;
-    const inMainlandOrJeju = s.lat >= 33.0 && s.lat <= 38.7 && s.lng >= 124.4 && s.lng <= 129.65;
-    const inUlleungDokdo = s.lat >= 37.1 && s.lat <= 37.65 && s.lng >= 130.7 && s.lng <= 132.0;
-    return inMainlandOrJeju || inUlleungDokdo;
+    return isKoreanCoord(s.lat, s.lng);
   }, []);
 
   // 현재 선택된 국가(homeRegion)에 해당하는 포인트만 엄격 격리 (JP 선택 시 한국 포인트 노출/최단거리 혼입 차단)
@@ -792,8 +790,13 @@ export function App() {
       const within50 = nonFavStale.filter(
         (s) => !userLocation || getDistanceKm(userLocation.lat, userLocation.lng, s.lat, s.lng) <= 50
       );
-      // 해외 권역 선택 등 사용자 위치에서 50km 이내 포인트가 없으면 현재 권역 전체에서 상위 20개 로드
-      const nearbyStale = (within50.length > 0 ? within50 : nonFavStale).slice(0, 20);
+      const beyond50 = nonFavStale.filter(
+        (s) => userLocation !== null && getDistanceKm(userLocation.lat, userLocation.lng, s.lat, s.lng) > 50
+      );
+      // 50km 이내 포인트가 3개 등 소수일 때(예: 도쿄 인근 3곳) 뒷편 포인트가 잘리지 않도록
+      // 50km 이내를 최우선으로 두고 잔여 슬롯(최대 30개)을 권역 내 원거리 포인트로 채워 전체 리스트 환경 수신 보장
+      const MAX_LIST_ENV_SPOTS = 30;
+      const nearbyStale = [...within50, ...beyond50].slice(0, MAX_LIST_ENV_SPOTS);
       const targetSpots = [...favStale, ...nearbyStale];
 
       if (targetSpots.length === 0) return;
@@ -812,9 +815,12 @@ export function App() {
         return p;
       };
 
-      const BATCH_SIZE = 6;
+      const BATCH_SIZE = 4;
       for (let i = 0; i < targetSpots.length; i += BATCH_SIZE) {
         if (!isMounted) break;
+        if (i > 0) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
         const chunk = targetSpots.slice(i, i + BATCH_SIZE);
         const chunkResults = await Promise.all(
           chunk.map(async (spot) => {

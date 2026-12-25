@@ -126,9 +126,9 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
     }
     if (searchFilter.trim()) {
       const q = searchFilter.toLowerCase();
-      const matchName = spot.name.toLowerCase().includes(q);
-      const matchSpecies = spot.target_species.some((s) => s.toLowerCase().includes(q));
-      const matchLoc = spot.directions.toLowerCase().includes(q);
+      const matchName = (spot.name || '').toLowerCase().includes(q);
+      const matchSpecies = (spot.target_species || []).some((s) => s.toLowerCase().includes(q));
+      const matchLoc = (spot.directions || '').toLowerCase().includes(q);
       if (!matchName && !matchSpecies && !matchLoc) return false;
     }
     return true;
@@ -153,7 +153,9 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
       return a.name.localeCompare(b.name, 'ko');
     }
     // LATEST
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    const tA = a.created_at ? new Date(a.created_at).getTime() : 0;
+    const tB = b.created_at ? new Date(b.created_at).getTime() : 0;
+    return tB - tA;
   });
 
   return (

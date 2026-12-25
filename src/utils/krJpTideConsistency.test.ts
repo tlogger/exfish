@@ -8,9 +8,11 @@ import {
   KOREA_HARBORS,
 } from './tideEngine';
 import { buildSwtcFromJmaWindow, type JmaTideWindowResponse } from './jmaTideParser';
+import { isOverseasCoordinate } from './tideService';
 import { resolveEnvCountry } from '../services/env';
 import { getCachedAppConfig, saveAppConfig } from '../core/config/appConfigStore';
 import jmaFixture from './__fixtures__/jma_japan_12ports_21days.json';
+import jpReferenceSpots from '../data/jpReferenceSpots.json';
 
 interface MajorKoreanPort {
   name: string;
@@ -167,5 +169,42 @@ describe('Korea & Japan Major Points Tide Consistency Suite', () => {
     }
 
     console.info('\n[JP Major 12 Ports × 18 Days JMA Official Spline Exact Match]\n' + jpSummary.join('\n'));
+  });
+
+  it('strictly includes Jeju, Marado, Ulleungdo, and Dokdo in Korea while classifying Tsushima and all 25 jpReferenceSpots as Japan', () => {
+    const koreanIslandsAndCoasts = [
+      { name: '제주시', lat: 33.528, lng: 126.543 },
+      { name: '서귀포', lat: 33.241, lng: 126.564 },
+      { name: '성산포(제주 동단)', lat: 33.458, lng: 126.942 },
+      { name: '마라도(대한민국 최남단)', lat: 33.116, lng: 126.268 },
+      { name: '울릉도(도동항)', lat: 37.484, lng: 130.905 },
+      { name: '독도(동도·서도)', lat: 37.241, lng: 131.867 },
+      { name: '후포항(동해안)', lat: 36.678, lng: 129.461 },
+      { name: '호미곶(동해안 최동단)', lat: 36.077, lng: 129.569 },
+      { name: '부산 영도', lat: 35.075, lng: 129.066 },
+    ];
+
+    for (const pt of koreanIslandsAndCoasts) {
+      expect(isKoreanCoord(pt.lat, pt.lng), `${pt.name} isKoreanCoord`).toBe(true);
+      expect(isOverseasCoordinate(pt.lat, pt.lng), `${pt.name} isOverseasCoordinate`).toBe(false);
+      expect(resolveEnvCountry(pt.lat, pt.lng), `${pt.name} resolveEnvCountry`).toBe('KR');
+    }
+
+    const tsushimaAndJp = [
+      { name: '대마도 히타카츠(일본)', lat: 34.655, lng: 129.473 },
+      { name: '대마도 이즈하라(일본)', lat: 34.200, lng: 129.289 },
+    ];
+    for (const pt of tsushimaAndJp) {
+      expect(isKoreanCoord(pt.lat, pt.lng), `${pt.name} isKoreanCoord`).toBe(false);
+      expect(isOverseasCoordinate(pt.lat, pt.lng), `${pt.name} isOverseasCoordinate`).toBe(true);
+      expect(resolveEnvCountry(pt.lat, pt.lng), `${pt.name} resolveEnvCountry`).toBe('JP');
+    }
+
+    // 모든 25개 일본 레퍼런스 포인트가 예외 없이 JP로 판별되어야 함
+    expect(jpReferenceSpots.length).toBe(25);
+    for (const spot of jpReferenceSpots) {
+      expect(isKoreanCoord(spot.lat, spot.lng), `${spot.id} isKoreanCoord`).toBe(false);
+      expect(resolveEnvCountry(spot.lat, spot.lng), `${spot.id} resolveEnvCountry`).toBe('JP');
+    }
   });
 });
