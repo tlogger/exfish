@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { CatchLog } from '../types';
-import { loadTacklePresetStore, type TacklePreset } from '../utils/tacklePresets';
+import { loadTacklePresetStore, localizePresetDisplayName, type TacklePreset } from '../utils/tacklePresets';
 import { buildRigContrastInsight } from '../utils/rigContrastEngine';
 import type { TackleRigConfig } from '../utils/tackleCalibration';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
@@ -29,7 +29,7 @@ export const SessionRigRows: React.FC<SessionRigRowsProps> = ({ rows, onChange, 
     const nextRow: SessionRigRow = {
       rowId: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       presetId: preset?.id,
-      lureBait: preset?.name || '',
+      lureBait: preset ? localizePresetDisplayName(preset, uiLocale) : '',
       rigSnapshot: preset?.rig,
       isHit: false,
       fishCount: 0,
@@ -131,7 +131,7 @@ export const SessionRigRows: React.FC<SessionRigRowsProps> = ({ rows, onChange, 
               onClick={() => addPresetRow(p)}
               className="px-2 py-1 rounded-full bg-cyan-500/10 hover:bg-cyan-500/20 text-[10px] text-cyan-200 border border-cyan-500/30"
             >
-              + {p.name}
+              + {localizePresetDisplayName(p, uiLocale)}
             </button>
           ))}
         </div>

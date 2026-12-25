@@ -21,7 +21,7 @@ import {
 import { resolveUnifiedWaterDepth } from '../utils/depthSinkEngine';
 import { computeCastingLandingPoint, useLandingKhoaDepth } from '../utils/castingLanding';
 import { findNearestKhoaStation, isOverseasCoordinate } from '../utils/tideService';
-import { loadTacklePresetStore, saveCurrentRigAsPreset, type TacklePresetStore } from '../utils/tacklePresets';
+import { loadTacklePresetStore, localizePresetDisplayName, saveCurrentRigAsPreset, type TacklePresetStore } from '../utils/tacklePresets';
 import { REEL_SPOOL_DIA_MM, type LineMaterial } from '../utils/physicsEngine';
 import type { UiLocale, UiMode } from '../core/config/countryManifest';
 import {
@@ -46,7 +46,9 @@ import {
   getWeightDescription,
   LureSubMode,
   LURE_SHAPES,
-  LURE_SHAPE_NAMES,
+  getLureShapeLabel,
+  formatHoLabel,
+  getJigSubLabel,
   JIGHEAD_PRESETS,
   METAL_WEIGHT_PRESETS,
   EGI_WEIGHT_PRESETS,
@@ -1484,7 +1486,11 @@ export const MapView: React.FC<MapViewProps> = ({
                     </div>
                     {sinkRes.canReachBottom === false && (
                       <div className="text-[10px] text-rose-400 font-semibold pt-0.5">
-                        흘림 과도 · {sinkRes.recommendedMinWeightG}g+ 증량 권장
+                        {uiLocale === 'ja'
+                          ? `ドリフト過大 · ${formatWeightSi(sinkRes.recommendedMinWeightG ?? 0)}+ 増量推奨`
+                          : uiLocale === 'en'
+                            ? `Excessive drift · ${formatWeightSi(sinkRes.recommendedMinWeightG ?? 0)}+ recommended`
+                            : `흘림 과도 · ${formatWeightSi(sinkRes.recommendedMinWeightG ?? 0)}+ 증량 권장`}
                       </div>
                     )}
                   </div>
@@ -1549,7 +1555,7 @@ export const MapView: React.FC<MapViewProps> = ({
                       }}
                       className="rounded-lg border border-emerald-500/40 bg-emerald-950/40 hover:border-emerald-400 px-2 py-1 text-[10.5px] font-semibold text-emerald-200 transition"
                     >
-                      ★ {p.name}
+                      ★ {localizePresetDisplayName(p, uiLocale)}
                     </button>
                   ))}
                 </div>
@@ -1743,18 +1749,38 @@ export const MapView: React.FC<MapViewProps> = ({
                     <span className="font-mono text-cyan-300 text-xs font-semibold">
                       {tackleConfig.baitConfig?.type === 'CASTING_BALL' ? (
                         tackleConfig.baitConfig.castingBallSubMode === 'VARIANT_FLOAT' ? (
-                          `구멍찌 ${tackleConfig.baitConfig.castingBallHo ?? 1.0}호(${tackleConfig.baitConfig.castingBallWeightGrams ?? getVariantFloatWeightByHo(tackleConfig.baitConfig.castingBallHo ?? 1.0)}g) + 지그헤드 ${tackleConfig.baitConfig.jigheadWeightGrams ?? 1.0}g`
+                          uiLocale === 'ja'
+                            ? `円錐ウキ ${formatHoLabel(tackleConfig.baitConfig.castingBallHo ?? 1.0, uiLocale)}(${tackleConfig.baitConfig.castingBallWeightGrams ?? getVariantFloatWeightByHo(tackleConfig.baitConfig.castingBallHo ?? 1.0)}g) + ジグヘッド ${tackleConfig.baitConfig.jigheadWeightGrams ?? 1.0}g`
+                            : uiLocale === 'en'
+                              ? `Float ${formatHoLabel(tackleConfig.baitConfig.castingBallHo ?? 1.0, uiLocale)} (${tackleConfig.baitConfig.castingBallWeightGrams ?? getVariantFloatWeightByHo(tackleConfig.baitConfig.castingBallHo ?? 1.0)}g) + Jighead ${tackleConfig.baitConfig.jigheadWeightGrams ?? 1.0}g`
+                              : `구멍찌 ${tackleConfig.baitConfig.castingBallHo ?? 1.0}호(${tackleConfig.baitConfig.castingBallWeightGrams ?? getVariantFloatWeightByHo(tackleConfig.baitConfig.castingBallHo ?? 1.0)}g) + 지그헤드 ${tackleConfig.baitConfig.jigheadWeightGrams ?? 1.0}g`
                         ) : (
-                          `던질찌(${tackleConfig.baitConfig.castingBallSinkType ?? 'F'}) ${tackleConfig.baitConfig.castingBallWeightGrams ?? 10.0}g + 지그헤드 ${tackleConfig.baitConfig.jigheadWeightGrams ?? 1.0}g`
+                          uiLocale === 'ja'
+                            ? `フロート(${tackleConfig.baitConfig.castingBallSinkType ?? 'F'}) ${tackleConfig.baitConfig.castingBallWeightGrams ?? 10.0}g + ジグヘッド ${tackleConfig.baitConfig.jigheadWeightGrams ?? 1.0}g`
+                            : uiLocale === 'en'
+                              ? `Bombarda(${tackleConfig.baitConfig.castingBallSinkType ?? 'F'}) ${tackleConfig.baitConfig.castingBallWeightGrams ?? 10.0}g + Jighead ${tackleConfig.baitConfig.jigheadWeightGrams ?? 1.0}g`
+                              : `던질찌(${tackleConfig.baitConfig.castingBallSinkType ?? 'F'}) ${tackleConfig.baitConfig.castingBallWeightGrams ?? 10.0}g + 지그헤드 ${tackleConfig.baitConfig.jigheadWeightGrams ?? 1.0}g`
                         )
                       ) : tackleConfig.baitConfig?.type === 'METAL' ? (
-                        `메탈 ${tackleConfig.baitConfig.metalWeightGrams ?? 20}g`
+                        uiLocale === 'ja'
+                          ? `メタル ${tackleConfig.baitConfig.metalWeightGrams ?? 20}g`
+                          : uiLocale === 'en'
+                            ? `Metal ${tackleConfig.baitConfig.metalWeightGrams ?? 20}g`
+                            : `메탈 ${tackleConfig.baitConfig.metalWeightGrams ?? 20}g`
                       ) : tackleConfig.baitConfig?.lureSubMode === 'JUKKUMI' ? (
                         (tackleConfig.baitConfig.sinkerWeightGrams ?? 0) === 0
-                          ? `에기 ${tackleConfig.baitConfig.egiWeightGrams ?? 15}g (0g)`
-                          : `에기 ${tackleConfig.baitConfig.egiWeightGrams ?? 15}g + 봉돌 ${tackleConfig.baitConfig.sinkerWeightGrams}g`
+                          ? uiLocale === 'ja'
+                            ? `エギ ${tackleConfig.baitConfig.egiWeightGrams ?? 15}g (0g)`
+                            : uiLocale === 'en'
+                              ? `Egi ${tackleConfig.baitConfig.egiWeightGrams ?? 15}g (0g)`
+                              : `에기 ${tackleConfig.baitConfig.egiWeightGrams ?? 15}g (0g)`
+                          : uiLocale === 'ja'
+                            ? `エギ ${tackleConfig.baitConfig.egiWeightGrams ?? 15}g + オモリ ${tackleConfig.baitConfig.sinkerWeightGrams}g`
+                            : uiLocale === 'en'
+                              ? `Egi ${tackleConfig.baitConfig.egiWeightGrams ?? 15}g + Sinker ${tackleConfig.baitConfig.sinkerWeightGrams}g`
+                              : `에기 ${tackleConfig.baitConfig.egiWeightGrams ?? 15}g + 봉돌 ${tackleConfig.baitConfig.sinkerWeightGrams}g`
                       ) : (
-                        `${tackleConfig.baitConfig?.lengthInches ?? 2}인치 ${LURE_SHAPE_NAMES[tackleConfig.baitConfig?.shape ?? 'GRUB']} (${tackleConfig.weightGrams}g)`
+                        `${tackleConfig.baitConfig?.lengthInches ?? 2}${uiLocale === 'ko' ? '인치' : '"'} ${getLureShapeLabel(tackleConfig.baitConfig?.shape ?? 'GRUB', uiLocale)} (${tackleConfig.weightGrams}g)`
                       )}
                     </span>
                   </div>
@@ -1770,7 +1796,7 @@ export const MapView: React.FC<MapViewProps> = ({
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      🐟 루어
+                      🐟 {uiLocale === 'ja' ? 'ルアー' : uiLocale === 'en' ? 'Lure' : '루어'}
                     </button>
                     <button
                       type="button"
@@ -1781,7 +1807,7 @@ export const MapView: React.FC<MapViewProps> = ({
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      ⚪ 캐스팅볼
+                      ⚪ {uiLocale === 'ja' ? 'フロート' : uiLocale === 'en' ? 'Float/Bombarda' : '캐스팅볼'}
                     </button>
                     <button
                       type="button"
@@ -1792,7 +1818,7 @@ export const MapView: React.FC<MapViewProps> = ({
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      ⚡ 메탈
+                      ⚡ {uiLocale === 'ja' ? 'メタル' : uiLocale === 'en' ? 'Metal' : '메탈'}
                     </button>
                   </div>
 
@@ -1802,23 +1828,37 @@ export const MapView: React.FC<MapViewProps> = ({
                       {/* 카테고리 탭 (그램, 온스, 주꾸미/애기) */}
                       <div className="space-y-1.5">
                         <div className="flex justify-between items-center text-xs">
-                          <span className="text-slate-300 font-medium">루어 세부 분류:</span>
+                          <span className="text-slate-300 font-medium">
+                            {uiLocale === 'ja' ? 'ルアー細分類:' : uiLocale === 'en' ? 'Lure Category:' : '루어 세부 분류:'}
+                          </span>
                           <span className="font-mono font-bold text-cyan-300">
                             {tackleConfig.baitConfig?.lureSubMode === 'JUKKUMI' ? (
                               (tackleConfig.baitConfig.sinkerWeightGrams ?? 0) === 0
-                                ? `총 ${(tackleConfig.baitConfig.egiWeightGrams ?? 15)}g (0g)`
-                                : `총 ${(tackleConfig.baitConfig.egiWeightGrams ?? 15) + (tackleConfig.baitConfig.sinkerWeightGrams ?? 0)}g`
+                                ? `${uiLocale === 'ja' ? '計 ' : uiLocale === 'en' ? 'Total ' : '총 '}${(tackleConfig.baitConfig.egiWeightGrams ?? 15)}g (0g)`
+                                : `${uiLocale === 'ja' ? '計 ' : uiLocale === 'en' ? 'Total ' : '총 '}${(tackleConfig.baitConfig.egiWeightGrams ?? 15) + (tackleConfig.baitConfig.sinkerWeightGrams ?? 0)}g`
                             ) : (
-                              `${tackleConfig.weightGrams}g (${getWeightDescription(tackleConfig.weightGrams, tackleConfig.baitConfig)})`
+                              `${tackleConfig.weightGrams}g (${getWeightDescription(tackleConfig.weightGrams, tackleConfig.baitConfig, uiLocale)})`
                             )}
                           </span>
                         </div>
 
                         <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-900 rounded-lg border border-slate-800">
                           {[
-                            { cat: 'JIG' as LureSubMode, label: '그램(JIG)', desc: '1~5g' },
-                            { cat: 'OZ' as LureSubMode, label: '온스(OZ)', desc: '1/32~2oz' },
-                            { cat: 'JUKKUMI' as LureSubMode, label: '주꾸미/애기', desc: '에기+봉돌(0g~)' },
+                            {
+                              cat: 'JIG' as LureSubMode,
+                              label: uiLocale === 'ja' ? 'グラム(JIG)' : uiLocale === 'en' ? 'Grams (JIG)' : '그램(JIG)',
+                              desc: '1~5g',
+                            },
+                            {
+                              cat: 'OZ' as LureSubMode,
+                              label: uiLocale === 'ja' ? 'オンス(OZ)' : uiLocale === 'en' ? 'Ounces (OZ)' : '온스(OZ)',
+                              desc: '1/32~2oz',
+                            },
+                            {
+                              cat: 'JUKKUMI' as LureSubMode,
+                              label: uiLocale === 'ja' ? 'エギング' : uiLocale === 'en' ? 'Egi / Squid' : '주꾸미/애기',
+                              desc: uiLocale === 'ja' ? 'エギ+オモリ(0g~)' : uiLocale === 'en' ? 'Egi+Sinker(0g+)' : '에기+봉돌(0g~)',
+                            },
                           ].map((tab) => {
                             const isCurrent = (tackleConfig.baitConfig?.lureSubMode || 'OZ') === tab.cat;
                             return (
@@ -1846,7 +1886,9 @@ export const MapView: React.FC<MapViewProps> = ({
                           {/* 에기(애기) 무게 */}
                           <div className="space-y-1.5">
                             <div className="flex justify-between items-center text-xs">
-                              <span className="text-slate-300 font-medium">에기(애기) 무게:</span>
+                              <span className="text-slate-300 font-medium">
+                                {uiLocale === 'ja' ? 'エギ重量:' : uiLocale === 'en' ? 'Egi Weight:' : '에기(애기) 무게:'}
+                              </span>
                               <span className="font-mono font-bold text-cyan-300">
                                 {tackleConfig.baitConfig.egiWeightGrams ?? 15}g
                               </span>
@@ -1863,7 +1905,7 @@ export const MapView: React.FC<MapViewProps> = ({
                                       : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
                                   }`}
                                 >
-                                  <div className="font-bold">{preset.label}</div>
+                                  <div className="font-bold">{formatHoLabel(preset.ho.toFixed(1), uiLocale)}</div>
                                   <div className="text-[9.5px] opacity-75">{preset.weightGrams}g</div>
                                 </button>
                               ))}
@@ -1879,11 +1921,11 @@ export const MapView: React.FC<MapViewProps> = ({
                                 className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
                               />
                               <div className="flex justify-between text-[10px] text-slate-400 font-mono mt-0.5">
-                                <span>2.0호(6.5g)</span>
-                                <span>2.5호(10g)</span>
-                                <span>3.0호(15g)</span>
-                                <span>3.5호(20g)</span>
-                                <span>4.0호(25g)</span>
+                                <span>{formatHoLabel('2.0', uiLocale)}(6.5g)</span>
+                                <span>{formatHoLabel('2.5', uiLocale)}(10g)</span>
+                                <span>{formatHoLabel('3.0', uiLocale)}(15g)</span>
+                                <span>{formatHoLabel('3.5', uiLocale)}(20g)</span>
+                                <span>{formatHoLabel('4.0', uiLocale)}(25g)</span>
                               </div>
                             </div>
                           </div>
@@ -1891,12 +1933,14 @@ export const MapView: React.FC<MapViewProps> = ({
                           {/* 추(봉돌) 무게: 0g ~ 6호(22.5g) */}
                           <div className="space-y-1.5 pt-1.5 border-t border-slate-800/80">
                             <div className="flex justify-between items-center text-xs">
-                              <span className="text-slate-300 font-medium">추/봉돌 무게:</span>
+                              <span className="text-slate-300 font-medium">
+                                {uiLocale === 'ja' ? 'オモリ重量:' : uiLocale === 'en' ? 'Sinker Weight:' : '추/봉돌 무게:'}
+                              </span>
                               <span className="font-mono font-bold text-cyan-300">
                                 {(tackleConfig.baitConfig.sinkerWeightGrams ?? 0) === 0 ? (
                                   <span className="text-emerald-400">0g</span>
                                 ) : (
-                                  `${tackleConfig.baitConfig.sinkerWeightGrams ?? 0}g (약 ${Math.round(((tackleConfig.baitConfig.sinkerWeightGrams ?? 0) / 3.75) * 10) / 10}호)`
+                                  `${tackleConfig.baitConfig.sinkerWeightGrams ?? 0}g (${uiLocale === 'ja' ? '約 ' : uiLocale === 'en' ? '~' : '약 '}${formatHoLabel(Math.round(((tackleConfig.baitConfig.sinkerWeightGrams ?? 0) / 3.75) * 10) / 10, uiLocale)})`
                                 )}
                               </span>
                             </div>
@@ -1912,7 +1956,7 @@ export const MapView: React.FC<MapViewProps> = ({
                                       : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
                                   }`}
                                 >
-                                  <div className="font-bold">{preset.label}</div>
+                                  <div className="font-bold">{preset.ho === 0 ? '0g' : formatHoLabel(preset.ho, uiLocale)}</div>
                                   {preset.ho > 0 && (
                                     <div className="text-[9.5px] opacity-75">{preset.weightGrams}g</div>
                                   )}
@@ -1931,16 +1975,20 @@ export const MapView: React.FC<MapViewProps> = ({
                               />
                               <div className="flex justify-between text-[10px] text-slate-400 font-mono mt-0.5">
                                 <span className="text-emerald-400">0g</span>
-                                <span>11.3g(3호)</span>
-                                <span>15g(4호)</span>
-                                <span>18.8g(5호)</span>
-                                <span>22.5g(6호)</span>
+                                <span>11.3g({formatHoLabel(3, uiLocale)})</span>
+                                <span>15g({formatHoLabel(4, uiLocale)})</span>
+                                <span>18.8g({formatHoLabel(5, uiLocale)})</span>
+                                <span>22.5g({formatHoLabel(6, uiLocale)})</span>
                               </div>
                             </div>
                           </div>
 
                           <div className="text-[10.5px] text-cyan-400/80 leading-tight">
-                            * 주꾸미·갑오징어는 봉돌(3~6호), 무늬오징어·한치는 0g(에기 단독) 채비로 캐스팅 비거리와 침강 속도가 계산됩니다.
+                            {uiLocale === 'ja'
+                              ? '* コウイカ・イイダコはオモリ(3~6号)、アオリイカは0g(エギ単体)仕掛けとして飛距離と沈下速度を計算します。'
+                              : uiLocale === 'en'
+                                ? '* Calculates casting distance & sink rate with sinker (#3–#6) for cuttlefish/octopus or 0g (egi-only) for squid.'
+                                : '* 주꾸미·갑오징어는 봉돌(3~6호), 무늬오징어·한치는 0g(에기 단독) 채비로 캐스팅 비거리와 침강 속도가 계산됩니다.'}
                           </div>
                         </div>
                       ) : (
@@ -1948,7 +1996,9 @@ export const MapView: React.FC<MapViewProps> = ({
                         <div className="space-y-3 pt-1 border-t border-slate-800/80">
                           {/* 프리셋 버튼 목록 */}
                           <div className="space-y-1.5">
-                            <div className="text-[11px] text-slate-400">봉돌 / 지그헤드 프리셋:</div>
+                            <div className="text-[11px] text-slate-400">
+                              {uiLocale === 'ja' ? 'オモリ / ジグヘッドプリセット:' : uiLocale === 'en' ? 'Sinker / Jighead Presets:' : '봉돌 / 지그헤드 프리셋:'}
+                            </div>
                             <div className="flex flex-wrap gap-1 p-1.5 bg-slate-900/70 rounded-lg border border-slate-800">
                               {WEIGHT_PRESETS.filter(
                                 (p) => p.category === (tackleConfig.baitConfig?.lureSubMode || 'OZ')
@@ -1965,7 +2015,7 @@ export const MapView: React.FC<MapViewProps> = ({
                                 >
                                   <span>{preset.label}</span>
                                   {tackleConfig.baitConfig?.lureSubMode === 'JIG' && (
-                                    <span className="text-[9.5px] opacity-75">({preset.subLabel})</span>
+                                    <span className="text-[9.5px] opacity-75">({getJigSubLabel(preset.id, preset.subLabel, uiLocale)})</span>
                                   )}
                                 </button>
                               ))}
@@ -1993,7 +2043,9 @@ export const MapView: React.FC<MapViewProps> = ({
 
                           {/* 루어 길이 */}
                           <div className="pt-1.5 border-t border-slate-800/80">
-                            <div className="text-[11px] text-slate-400 mb-1">루어 길이:</div>
+                            <div className="text-[11px] text-slate-400 mb-1">
+                              {uiLocale === 'ja' ? 'ワーム長さ:' : uiLocale === 'en' ? 'Lure Length:' : '루어 길이:'}
+                            </div>
                             <div className="grid grid-cols-4 gap-1">
                               {[1, 2, 3, 4].map((len) => (
                                 <button
@@ -2006,7 +2058,7 @@ export const MapView: React.FC<MapViewProps> = ({
                                       : 'bg-slate-900 text-slate-400 border border-slate-800'
                                   }`}
                                 >
-                                  {len}인치
+                                  {len}{uiLocale === 'ko' ? '인치' : '"'}
                                 </button>
                               ))}
                             </div>
@@ -2014,7 +2066,9 @@ export const MapView: React.FC<MapViewProps> = ({
 
                           {/* 루어 형상 */}
                           <div>
-                            <div className="text-[11px] text-slate-400 mb-1">루어 형상:</div>
+                            <div className="text-[11px] text-slate-400 mb-1">
+                              {uiLocale === 'ja' ? 'ワーム形状:' : uiLocale === 'en' ? 'Lure Shape:' : '루어 형상:'}
+                            </div>
                             <div className="grid grid-cols-3 gap-1">
                               {LURE_SHAPES.map((shp) => (
                                 <button
@@ -2027,7 +2081,7 @@ export const MapView: React.FC<MapViewProps> = ({
                                       : 'bg-slate-900 text-slate-400 border border-slate-800'
                                   }`}
                                 >
-                                  {LURE_SHAPE_NAMES[shp]}
+                                  {getLureShapeLabel(shp, uiLocale)}
                                 </button>
                               ))}
                             </div>
@@ -2051,7 +2105,7 @@ export const MapView: React.FC<MapViewProps> = ({
                               : 'text-slate-400 hover:text-slate-200'
                           }`}
                         >
-                          ⚪ 던질찌
+                          ⚪ {uiLocale === 'ja' ? 'フロート' : uiLocale === 'en' ? 'Bombarda' : '던질찌'}
                         </button>
                         <button
                           type="button"
@@ -2062,7 +2116,7 @@ export const MapView: React.FC<MapViewProps> = ({
                               : 'text-slate-400 hover:text-slate-200'
                           }`}
                         >
-                          🎯 구멍찌
+                          🎯 {uiLocale === 'ja' ? '円錐ウキ' : uiLocale === 'en' ? 'Slip Float' : '구멍찌'}
                         </button>
                       </div>
 
@@ -2070,11 +2124,13 @@ export const MapView: React.FC<MapViewProps> = ({
                       {tackleConfig.baitConfig.castingBallSubMode === 'VARIANT_FLOAT' ? (
                         <div className="space-y-2">
                           <div className="flex justify-between items-center text-xs">
-                            <span className="text-slate-300 font-medium">구멍찌 규격 / 무게:</span>
+                            <span className="text-slate-300 font-medium">
+                              {uiLocale === 'ja' ? '円錐ウキ規格 / 重量:' : uiLocale === 'en' ? 'Float Size / Weight:' : '구멍찌 규격 / 무게:'}
+                            </span>
                             <span className="font-mono font-bold text-cyan-300">
                               {tackleConfig.baitConfig.castingBallWeightGrams ?? getVariantFloatWeightByHo(tackleConfig.baitConfig.castingBallHo ?? 1.0)}g
                               <span className="text-[10.5px] text-slate-400 font-normal ml-1">
-                                ({tackleConfig.baitConfig.castingBallHo ?? 1.0}호)
+                                ({formatHoLabel(tackleConfig.baitConfig.castingBallHo ?? 1.0, uiLocale)})
                               </span>
                             </span>
                           </div>
@@ -2084,10 +2140,10 @@ export const MapView: React.FC<MapViewProps> = ({
                             <table className="w-full text-[11px] font-mono text-center border-collapse">
                               <thead>
                                 <tr className="bg-slate-900/90 text-slate-400 border-b border-slate-800">
-                                  <th className="py-1.5 px-1.5 font-semibold">호수</th>
-                                  <th className="py-1.5 px-1.5 font-semibold">무게</th>
-                                  <th className="py-1.5 px-1.5 font-semibold">여부력</th>
-                                  <th className="py-1.5 px-1.5 font-semibold">추천 지그헤드</th>
+                                  <th className="py-1.5 px-1.5 font-semibold">{uiLocale === 'ja' ? '号数' : uiLocale === 'en' ? 'Size' : '호수'}</th>
+                                  <th className="py-1.5 px-1.5 font-semibold">{uiLocale === 'ja' ? '自重' : uiLocale === 'en' ? 'Weight' : '무게'}</th>
+                                  <th className="py-1.5 px-1.5 font-semibold">{uiLocale === 'ja' ? '余浮力' : uiLocale === 'en' ? 'Buoyancy' : '여부력'}</th>
+                                  <th className="py-1.5 px-1.5 font-semibold">{uiLocale === 'ja' ? '推奨JH' : uiLocale === 'en' ? 'Rec. JH' : '추천 지그헤드'}</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-800/70">
@@ -2113,7 +2169,7 @@ export const MapView: React.FC<MapViewProps> = ({
                                           : 'text-slate-300 hover:bg-slate-800/60'
                                       }`}
                                     >
-                                      <td className="py-1.5 px-1.5">{row.ho.toFixed(1)}호</td>
+                                      <td className="py-1.5 px-1.5">{formatHoLabel(row.ho.toFixed(1), uiLocale)}</td>
                                       <td className="py-1.5 px-1.5">{row.weightGrams}g</td>
                                       <td className="py-1.5 px-1.5">{row.buoyancyG}g</td>
                                       <td className="py-1.5 px-1.5 text-emerald-300">{row.recJighead}</td>
@@ -2152,26 +2208,38 @@ export const MapView: React.FC<MapViewProps> = ({
                         <div className="space-y-2">
                           <div className="space-y-1">
                             <div className="flex justify-between items-center text-xs">
-                              <span className="text-slate-300 font-medium">던질찌 타입:</span>
+                              <span className="text-slate-300 font-medium">
+                                {uiLocale === 'ja' ? 'フロートタイプ:' : uiLocale === 'en' ? 'Bombarda Type:' : '던질찌 타입:'}
+                              </span>
                               <span className="font-mono font-bold text-cyan-300">
-                                {(tackleConfig.baitConfig.castingBallSinkType ?? 'F') === 'F' ? 'F (플로팅)' : tackleConfig.baitConfig.castingBallSinkType === 'SS' ? 'SS (슬로우싱킹)' : 'S (싱킹)'}
+                                {(tackleConfig.baitConfig.castingBallSinkType ?? 'F') === 'F'
+                                  ? uiLocale === 'ja' ? 'F (フローティング)' : uiLocale === 'en' ? 'F (Floating)' : 'F (플로팅)'
+                                  : tackleConfig.baitConfig.castingBallSinkType === 'SS'
+                                    ? uiLocale === 'ja' ? 'SS (スローシンキング)' : uiLocale === 'en' ? 'SS (Slow Sinking)' : 'SS (슬로우싱킹)'
+                                    : uiLocale === 'ja' ? 'S (シンキング)' : uiLocale === 'en' ? 'S (Sinking)' : 'S (싱킹)'}
                               </span>
                             </div>
                             <div className="grid grid-cols-3 gap-1">
-                              {(['F', 'SS', 'S'] as const).map((t) => (
+                              {(['F', 'SS', 'S'] as const).map((sinkType) => (
                                 <button
-                                  key={t}
+                                  key={sinkType}
                                   type="button"
-                                  onClick={() => updateTackle({ castingBallSinkType: t })}
-                                  className={`py-1.5 rounded text-xs font-bold transition text-center ${(tackleConfig.baitConfig?.castingBallSinkType ?? 'F') === t ? 'bg-cyan-500 text-slate-950 shadow' : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'}`}
+                                  onClick={() => updateTackle({ castingBallSinkType: sinkType })}
+                                  className={`py-1.5 rounded text-xs font-bold transition text-center ${(tackleConfig.baitConfig?.castingBallSinkType ?? 'F') === sinkType ? 'bg-cyan-500 text-slate-950 shadow' : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'}`}
                                 >
-                                  {t === 'F' ? 'F 플로팅' : t === 'SS' ? 'SS 슬로우' : 'S 싱킹'}
+                                  {sinkType === 'F'
+                                    ? uiLocale === 'ja' ? 'F フローティング' : uiLocale === 'en' ? 'F Float' : 'F 플로팅'
+                                    : sinkType === 'SS'
+                                      ? uiLocale === 'ja' ? 'SS スロー' : uiLocale === 'en' ? 'SS Slow' : 'SS 슬로우'
+                                      : uiLocale === 'ja' ? 'S シンキング' : uiLocale === 'en' ? 'S Sink' : 'S 싱킹'}
                                 </button>
                               ))}
                             </div>
                           </div>
                           <div className="flex justify-between items-center text-xs">
-                            <span className="text-slate-300 font-medium">던질찌 무게:</span>
+                            <span className="text-slate-300 font-medium">
+                              {uiLocale === 'ja' ? 'フロート重量:' : uiLocale === 'en' ? 'Bombarda Weight:' : '던질찌 무게:'}
+                            </span>
                             <span className="font-mono font-bold text-cyan-300">
                               {tackleConfig.baitConfig.castingBallWeightGrams ?? 10.0}g
                             </span>
@@ -2224,7 +2292,9 @@ export const MapView: React.FC<MapViewProps> = ({
                       <div className="space-y-1.5 pt-1.5 border-t border-slate-800/80">
                         <div className="flex justify-between items-center text-xs">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-slate-300 font-medium">지그헤드 무게:</span>
+                            <span className="text-slate-300 font-medium">
+                              {uiLocale === 'ja' ? 'ジグヘッド重量:' : uiLocale === 'en' ? 'Jighead Weight:' : '지그헤드 무게:'}
+                            </span>
                             <div className="flex rounded bg-slate-900 border border-slate-800 p-0.5">
                               <button
                                 type="button"
@@ -2233,7 +2303,7 @@ export const MapView: React.FC<MapViewProps> = ({
                                   jigheadUnit === 'g' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-400'
                                 }`}
                               >
-                                그램
+                                {uiLocale === 'ja' ? 'g' : uiLocale === 'en' ? 'g' : '그램'}
                               </button>
                               <button
                                 type="button"
@@ -2242,7 +2312,7 @@ export const MapView: React.FC<MapViewProps> = ({
                                   jigheadUnit === 'oz' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-400'
                                 }`}
                               >
-                                온스
+                                {uiLocale === 'ja' ? 'oz' : uiLocale === 'en' ? 'oz' : '온스'}
                               </button>
                             </div>
                           </div>
@@ -2292,7 +2362,9 @@ export const MapView: React.FC<MapViewProps> = ({
 
                       {/* 루어 길이 */}
                       <div className="pt-1.5 border-t border-slate-800/80">
-                        <div className="text-[11px] text-slate-400 mb-1">루어 길이:</div>
+                        <div className="text-[11px] text-slate-400 mb-1">
+                          {uiLocale === 'ja' ? 'ワーム長さ:' : uiLocale === 'en' ? 'Lure Length:' : '루어 길이:'}
+                        </div>
                         <div className="grid grid-cols-4 gap-1">
                           {[1, 2, 3, 4].map((len) => (
                             <button
@@ -2305,7 +2377,7 @@ export const MapView: React.FC<MapViewProps> = ({
                                   : 'bg-slate-900 text-slate-400 border border-slate-800'
                               }`}
                             >
-                              {len}인치
+                              {len}{uiLocale === 'ko' ? '인치' : '"'}
                             </button>
                           ))}
                         </div>
@@ -2313,7 +2385,9 @@ export const MapView: React.FC<MapViewProps> = ({
 
                       {/* 루어 형상 */}
                       <div>
-                        <div className="text-[11px] text-slate-400 mb-1">루어 형상:</div>
+                        <div className="text-[11px] text-slate-400 mb-1">
+                          {uiLocale === 'ja' ? 'ワーム形状:' : uiLocale === 'en' ? 'Lure Shape:' : '루어 형상:'}
+                        </div>
                         <div className="grid grid-cols-3 gap-1">
                           {LURE_SHAPES.map((shp) => (
                             <button
@@ -2326,16 +2400,18 @@ export const MapView: React.FC<MapViewProps> = ({
                                   : 'bg-slate-900 text-slate-400 border border-slate-800'
                               }`}
                             >
-                              {LURE_SHAPE_NAMES[shp]}
+                              {getLureShapeLabel(shp, uiLocale)}
                             </button>
                           ))}
                         </div>
                       </div>
 
                       <div className="text-[10.5px] text-cyan-400/80 leading-tight">
-                        * {tackleConfig.baitConfig.castingBallSubMode === 'VARIANT_FLOAT'
-                          ? '구멍찌(공기저항계수 Cd 0.52)'
-                          : '던질찌(공기저항계수 Cd 0.36)'} + 지그헤드 + 웜 자중이 전체 채비 무게로 합산되어 공기역학적 비거리가 계산됩니다.
+                        {uiLocale === 'ja'
+                          ? `* ${tackleConfig.baitConfig.castingBallSubMode === 'VARIANT_FLOAT' ? '円錐ウキ(空気抵抗係数 Cd 0.52)' : 'フロート(空気抵抗係数 Cd 0.36)'} + ジグヘッド + ワーム自重を合算して空力飛距離を計算します。`
+                          : uiLocale === 'en'
+                            ? `* Combines ${tackleConfig.baitConfig.castingBallSubMode === 'VARIANT_FLOAT' ? 'Slip Float (Cd 0.52)' : 'Bombarda (Cd 0.36)'} + jighead + worm weight for aerodynamic cast distance.`
+                            : `* ${tackleConfig.baitConfig.castingBallSubMode === 'VARIANT_FLOAT' ? '구멍찌(공기저항계수 Cd 0.52)' : '던질찌(공기저항계수 Cd 0.36)'} + 지그헤드 + 웜 자중이 전체 채비 무게로 합산되어 공기역학적 비거리가 계산됩니다.`}
                       </div>
                     </div>
                   )}
@@ -2346,7 +2422,9 @@ export const MapView: React.FC<MapViewProps> = ({
                       {/* 메탈 무게: 1~80g */}
                       <div className="space-y-1.5">
                         <div className="flex justify-between items-center text-xs">
-                          <span className="text-slate-300 font-medium">메탈 무게 (1~80g):</span>
+                          <span className="text-slate-300 font-medium">
+                            {uiLocale === 'ja' ? 'メタル重量 (1~80g):' : uiLocale === 'en' ? 'Metal Jig Weight (1–80g):' : '메탈 무게 (1~80g):'}
+                          </span>
                           <span className="font-mono font-bold text-cyan-300">
                             {tackleConfig.baitConfig.metalWeightGrams ?? 20}g
                           </span>
@@ -2395,7 +2473,11 @@ export const MapView: React.FC<MapViewProps> = ({
                       </div>
 
                       <div className="text-[10.5px] text-cyan-400/80 leading-tight">
-                        * 메탈 지그는 자체 중량과 우수한 공기역학으로 초원거리 캐스팅에 최적화되어 있습니다.
+                        {uiLocale === 'ja'
+                          ? '* メタルジグは高比重と優れた空力特性により超遠投に最適化されています。'
+                          : uiLocale === 'en'
+                            ? '* Metal jigs feature high density and low air drag, optimized for long-distance casting.'
+                            : '* 메탈 지그는 자체 중량과 우수한 공기역학으로 초원거리 캐스팅에 최적화되어 있습니다.'}
                       </div>
                     </div>
                   )}
@@ -2404,11 +2486,13 @@ export const MapView: React.FC<MapViewProps> = ({
                 /* 원투대 선택 시: 원투 봉돌 무게 선택 (현행대로) */
                 <div className="space-y-2 pt-3">
                   <div className="flex justify-between items-center text-xs sm:text-sm">
-                    <span className="text-slate-300 font-medium">원투 봉돌 무게 선택:</span>
+                    <span className="text-slate-300 font-medium">
+                      {uiLocale === 'ja' ? '投げオモリ重量:' : uiLocale === 'en' ? 'Surf Sinker Weight:' : '원투 봉돌 무게 선택:'}
+                    </span>
                     <span className="font-mono font-bold text-amber-300">
                       {tackleConfig.weightGrams}g
                       <span className="text-[10.5px] text-slate-400 font-normal ml-1">
-                        (약 {Math.round((tackleConfig.weightGrams / 3.75) * 10) / 10}호)
+                        ({uiLocale === 'ja' ? '約 ' : uiLocale === 'en' ? '~' : '약 '}{formatHoLabel(Math.round((tackleConfig.weightGrams / 3.75) * 10) / 10, uiLocale)})
                       </span>
                     </span>
                   </div>
@@ -2426,7 +2510,7 @@ export const MapView: React.FC<MapViewProps> = ({
                             : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
                         }`}
                       >
-                        <div className="font-bold">{preset.label}</div>
+                        <div className="font-bold">{formatHoLabel(preset.label.replace('호', ''), uiLocale)}</div>
                         <div className="text-[9.5px] opacity-75">{preset.subLabel}</div>
                       </button>
                     ))}
@@ -2444,14 +2528,18 @@ export const MapView: React.FC<MapViewProps> = ({
                       className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-400"
                     />
                     <div className="flex justify-between text-[10px] text-slate-400 font-mono mt-0.5">
-                      <span>10호(38g)</span>
-                      <span>20호(75g)</span>
-                      <span>30호(113g)</span>
-                      <span>40호(150g)</span>
+                      <span>{formatHoLabel(10, uiLocale)}(38g)</span>
+                      <span>{formatHoLabel(20, uiLocale)}(75g)</span>
+                      <span>{formatHoLabel(30, uiLocale)}(113g)</span>
+                      <span>{formatHoLabel(40, uiLocale)}(150g)</span>
                     </div>
                   </div>
                   <div className="text-[10.5px] text-amber-400/80 leading-tight">
-                    * 원투 전용 고중량 봉돌과 표준 생미끼(+2.5g)를 결합하여 비거리를 산출합니다.
+                    {uiLocale === 'ja'
+                      ? '* 投げ釣り専用の高重量オモリと標準エサ(+2.5g)を組み合わせて飛距離を算出します。'
+                      : uiLocale === 'en'
+                        ? '* Calculates surf casting distance combining heavy surf sinker + standard bait (+2.5g).'
+                        : '* 원투 전용 고중량 봉돌과 표준 생미끼(+2.5g)를 결합하여 비거리를 산출합니다.'}
                   </div>
                 </div>
               )}
@@ -2459,8 +2547,10 @@ export const MapView: React.FC<MapViewProps> = ({
               {/* 3. 합사 라인 호수 슬라이더 (0.4~3.0호) */}
               <div className="space-y-1.5 pt-3">
                 <div className="flex justify-between items-center text-xs sm:text-sm">
-                  <span className="text-slate-300 font-medium">원줄 합사 (PE):</span>
-                  <span className="font-mono font-bold text-cyan-300">{tackleConfig.peLineSize.toFixed(1)}호</span>
+                  <span className="text-slate-300 font-medium">
+                    {uiLocale === 'ja' ? 'メインライン (PE):' : uiLocale === 'en' ? 'Main Line (PE):' : '원줄 합사 (PE):'}
+                  </span>
+                  <span className="font-mono font-bold text-cyan-300">{formatHoLabel(tackleConfig.peLineSize.toFixed(1), uiLocale)}</span>
                 </div>
                 <div className="px-1">
                   <input
@@ -2473,19 +2563,25 @@ export const MapView: React.FC<MapViewProps> = ({
                     className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
                   />
                   <div className="flex justify-between text-[10px] sm:text-[11px] text-slate-400 font-mono mt-0.5">
-                    <span>0.4호 (아징)</span>
-                    <span>1.0호 (에깅)</span>
-                    <span>2.0호 (원투)</span>
-                    <span>3.0호 (대물)</span>
+                    <span>{uiLocale === 'ja' ? '0.4号 (アジング)' : uiLocale === 'en' ? '#0.4 (Aji)' : '0.4호 (아징)'}</span>
+                    <span>{uiLocale === 'ja' ? '1.0号 (エギング)' : uiLocale === 'en' ? '#1.0 (Eging)' : '1.0호 (에깅)'}</span>
+                    <span>{uiLocale === 'ja' ? '2.0号 (投げ)' : uiLocale === 'en' ? '#2.0 (Surf)' : '2.0호 (원투)'}</span>
+                    <span>{uiLocale === 'ja' ? '3.0号 (大物)' : uiLocale === 'en' ? '#3.0 (Heavy)' : '3.0호 (대물)'}</span>
                   </div>
                 </div>
               </div>
 
               {/* [요구사항 1] 원줄 합사 슬라이더 하단 여백 및 안전 마진 spacer */}
               <div className="pt-3 pb-8 flex flex-col items-center justify-center gap-1.5 text-[11px] text-slate-400 border-none">
-                <span className="text-slate-500 text-[10.5px]">─── 채비 세부 설정 끝 ───</span>
+                <span className="text-slate-500 text-[10.5px]">
+                  {uiLocale === 'ja' ? '─── 仕掛け詳細設定ここまで ───' : uiLocale === 'en' ? '─── End of Tackle Settings ───' : '─── 채비 세부 설정 끝 ───'}
+                </span>
                 <span className="text-slate-400 text-center text-[10.5px] leading-tight">
-                  💡 변경된 채비 스펙은 자동 저장되며 지도의 비거리 링 및 비행 편류에 즉시 반영됩니다.
+                  {uiLocale === 'ja'
+                    ? '💡 変更された仕掛けスペックは自動保存され、マップの飛距離リング・飛行ドリフトに即時反映されます。'
+                    : uiLocale === 'en'
+                      ? '💡 Tackle changes auto-save and immediately update the map cast-distance rings and wind drift.'
+                      : '💡 변경된 채비 스펙은 자동 저장되며 지도의 비거리 링 및 비행 편류에 즉시 반영됩니다.'}
                 </span>
                 <div className="h-6 shrink-0" aria-hidden="true" />
               </div>

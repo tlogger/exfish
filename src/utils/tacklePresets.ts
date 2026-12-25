@@ -1,5 +1,7 @@
 // 개인별 멀티 채비 프리셋 저장소 (localStorage 기반, 최대 8개 슬롯)
 import { getSavedTackleConfig, saveTackleConfig, type TackleRigConfig } from './tackleCalibration';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import type { UiLocale } from '../core/config/countryManifest';
 
 export const TACKLE_PRESETS_STORAGE_KEY = 'exfish_tackle_presets_v1';
 export const MAX_TACKLE_PRESETS = 8;
@@ -26,20 +28,39 @@ function createId(): string {
   return `preset-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function buildDefaultPresetName(rig: TackleRigConfig): string {
+export function buildDefaultPresetName(rig: TackleRigConfig, locale?: UiLocale): string {
+  const loc = locale ?? getCachedAppConfig().uiLocale ?? 'ko';
   const bType = rig.baitConfig?.type || 'LURE';
   if (bType === 'LURE') {
     const w = rig.baitConfig.jigheadWeightGrams || rig.weightGrams;
-    const worm = rig.baitConfig.lengthInches ? ` + ${rig.baitConfig.lengthInches}인치` : '';
-    return `${rig.rodPower} 루어 ${w}g${worm}`;
+    const inch = rig.baitConfig.lengthInches;
+    if (loc === 'ja') return `${rig.rodPower} ルアー ${w}g${inch ? ` + ${inch}"` : ''}`;
+    if (loc === 'en') return `${rig.rodPower} Lure ${w}g${inch ? ` + ${inch}"` : ''}`;
+    return `${rig.rodPower} 루어 ${w}g${inch ? ` + ${inch}인치` : ''}`;
   }
   if (bType === 'METAL') {
+    if (loc === 'ja') return `${rig.rodPower} メタル ${rig.weightGrams}g`;
+    if (loc === 'en') return `${rig.rodPower} Metal ${rig.weightGrams}g`;
     return `${rig.rodPower} 메탈 ${rig.weightGrams}g`;
   }
   if (bType === 'CASTING_BALL') {
+    if (loc === 'ja') return `${rig.rodPower} フロート ${rig.weightGrams}g`;
+    if (loc === 'en') return `${rig.rodPower} Float ${rig.weightGrams}g`;
     return `${rig.rodPower} 캐스팅볼 ${rig.weightGrams}g`;
   }
+  if (loc === 'ja') return `${rig.rodPower} 投げ ${rig.weightGrams}g`;
+  if (loc === 'en') return `${rig.rodPower} Surf ${rig.weightGrams}g`;
   return `${rig.rodPower} 원투/생미끼 ${rig.weightGrams}g`;
+}
+
+/** 저장된 자동 프리셋 이름이 한국어인 경우 현재 UI 언어로 동적 변환 */
+export function localizePresetDisplayName(preset: TacklePreset, locale?: UiLocale): string {
+  const loc = locale ?? getCachedAppConfig().uiLocale ?? 'ko';
+  if (loc === 'ko') return preset.name;
+  if (/[가-힣]/.test(preset.name)) {
+    return buildDefaultPresetName(preset.rig, loc);
+  }
+  return preset.name;
 }
 
 function getStorageSafe(): Storage | null {

@@ -54,6 +54,19 @@ export const LURE_SHAPE_NAMES: Record<LureShape, string> = {
   MINNOW: '미노우',
 };
 
+export function getLureShapeLabel(shape: LureShape, locale?: UiLocale): string {
+  const loc = locale ?? getCachedAppConfig().uiLocale ?? 'ko';
+  if (loc === 'ja') {
+    const m: Record<LureShape, string> = { GRUB: 'グラブ', SHAD: 'シャッド', STRAIGHT: 'ストレート', MINNOW: 'ミノー' };
+    return m[shape] || shape;
+  }
+  if (loc === 'en') {
+    const m: Record<LureShape, string> = { GRUB: 'Grub', SHAD: 'Shad', STRAIGHT: 'Straight', MINNOW: 'Minnow' };
+    return m[shape] || shape;
+  }
+  return LURE_SHAPE_NAMES[shape] || shape;
+}
+
 // 루어 형상별 공기 항력 계수 (Cd_air: 슬림 직선형 < 그럽 컬테일 < 쉐드 패들테일)
 export const LURE_AIR_DRAG_CD: Record<LureShape, number> = {
   STRAIGHT: 0.28,
@@ -434,27 +447,67 @@ export const WEIGHT_PRESETS: WeightPreset[] = [
   { id: 'surf-40', category: 'SURF', categoryLabel: '원투 봉돌 (호)', label: '40호', subLabel: '150g',  weightGrams: 150 },
 ];
 
-export function getWeightDescription(weightGrams: number, baitConfig?: BaitConfig): string {
+export function formatHoLabel(ho: number | string, locale?: UiLocale): string {
+  const loc = locale ?? getCachedAppConfig().uiLocale ?? 'ko';
+  if (loc === 'ja') return `${ho}号`;
+  if (loc === 'en') return `#${ho}`;
+  return `${ho}호`;
+}
+
+export function getJigSubLabel(presetId: string, fallback: string, locale?: UiLocale): string {
+  const loc = locale ?? getCachedAppConfig().uiLocale ?? 'ko';
+  if (loc === 'ja') {
+    const m: Record<string, string> = {
+      'jig-1g': '極小',
+      'jig-2g': 'アジング',
+      'jig-3g': 'メバル',
+      'jig-5g': 'ソイ',
+    };
+    return m[presetId] ?? fallback;
+  }
+  if (loc === 'en') {
+    const m: Record<string, string> = {
+      'jig-1g': 'Micro',
+      'jig-2g': 'Aji',
+      'jig-3g': 'Rockfish',
+      'jig-5g': 'Light',
+    };
+    return m[presetId] ?? fallback;
+  }
+  return fallback;
+}
+
+export function getWeightDescription(weightGrams: number, baitConfig?: BaitConfig, locale?: UiLocale): string {
+  const loc = locale ?? getCachedAppConfig().uiLocale ?? 'ko';
+  const hoStr = (v: number | string) => formatHoLabel(v, loc);
   if (baitConfig) {
     if (baitConfig.type === 'CASTING_BALL') {
       if (baitConfig.castingBallSubMode === 'VARIANT_FLOAT') {
         const ho = baitConfig.castingBallHo ?? 1.0;
         const bw = baitConfig.castingBallWeightGrams ?? getVariantFloatWeightByHo(ho);
         const jh = baitConfig.jigheadWeightGrams ?? 1.0;
+        if (loc === 'ja') return `円錐ウキ ${hoStr(ho)}(${bw}g) + ジグヘッド ${jh}g`;
+        if (loc === 'en') return `Float ${hoStr(ho)} (${bw}g) + Jighead ${jh}g`;
         return `구멍찌 ${ho}호(${bw}g) + 지그헤드 ${jh}g`;
       } else {
         const bw = baitConfig.castingBallWeightGrams ?? 10.0;
         const jh = baitConfig.jigheadWeightGrams ?? 1.0;
+        if (loc === 'ja') return `フロート ${bw}g + ジグヘッド ${jh}g`;
+        if (loc === 'en') return `Bombarda ${bw}g + Jighead ${jh}g`;
         return `던질찌 ${bw}g + 지그헤드 ${jh}g`;
       }
     }
     if (baitConfig.type === 'METAL') {
       const mw = baitConfig.metalWeightGrams ?? weightGrams;
+      if (loc === 'ja') return `メタルジグ ${mw}g`;
+      if (loc === 'en') return `Metal Jig ${mw}g`;
       return `메탈지그 ${mw}g`;
     }
     if (baitConfig.lureSubMode === 'JUKKUMI') {
       const ew = baitConfig.egiWeightGrams ?? 15;
       const sw = baitConfig.sinkerWeightGrams ?? 0;
+      if (loc === 'ja') return sw === 0 ? `エギ ${ew}g (0g)` : `エギ ${ew}g + オモリ ${sw}g (計 ${ew + sw}g)`;
+      if (loc === 'en') return sw === 0 ? `Egi ${ew}g (0g)` : `Egi ${ew}g + Sinker ${sw}g (Total ${ew + sw}g)`;
       return sw === 0 ? `에기 ${ew}g (0g)` : `에기 ${ew}g + 추 ${sw}g (총 ${ew + sw}g)`;
     }
   }
@@ -462,15 +515,31 @@ export function getWeightDescription(weightGrams: number, baitConfig?: BaitConfi
   const match = WEIGHT_PRESETS.find((p) => Math.abs(p.weightGrams - weightGrams) < 0.15);
   if (match) {
     if (match.category === 'OZ') return `${match.label} (${match.weightGrams}g)`;
-    if (match.category === 'JUKKUMI') return `주꾸미 ${match.label} (${match.weightGrams}g)`;
-    if (match.category === 'SURF') return `원투 ${match.label} 봉돌 (${match.weightGrams}g)`;
+    if (match.category === 'JUKKUMI') {
+      const hoVal = match.label.replace('호', '');
+      if (loc === 'ja') return `エギオモリ ${hoStr(hoVal)} (${match.weightGrams}g)`;
+      if (loc === 'en') return `Squid Sinker ${hoStr(hoVal)} (${match.weightGrams}g)`;
+      return `주꾸미 ${match.label} (${match.weightGrams}g)`;
+    }
+    if (match.category === 'SURF') {
+      const hoVal = match.label.replace('호', '');
+      if (loc === 'ja') return `投げオモリ ${hoStr(hoVal)} (${match.weightGrams}g)`;
+      if (loc === 'en') return `Surf Sinker ${hoStr(hoVal)} (${match.weightGrams}g)`;
+      return `원투 ${match.label} 봉돌 (${match.weightGrams}g)`;
+    }
+    if (loc === 'ja') return `${match.weightGrams}g ジグヘッド`;
+    if (loc === 'en') return `${match.weightGrams}g Jighead`;
     return `${match.weightGrams}g 지그헤드`;
   }
   const bongdolNo = Math.round((weightGrams / 3.75) * 10) / 10;
   if (weightGrams >= 30) {
+    if (loc === 'ja') return `${weightGrams}g (投げ 約${hoStr(bongdolNo)})`;
+    if (loc === 'en') return `${weightGrams}g (Surf ~${hoStr(bongdolNo)})`;
     return `${weightGrams}g (원투 약 ${bongdolNo}호)`;
   }
   if (weightGrams >= 10 && weightGrams < 30) {
+    if (loc === 'ja') return `${weightGrams}g (約${hoStr(bongdolNo)}オモリ)`;
+    if (loc === 'en') return `${weightGrams}g (~${hoStr(bongdolNo)} Sinker)`;
     return `${weightGrams}g (약 ${bongdolNo}호 봉돌)`;
   }
   return `${weightGrams}g`;
