@@ -208,7 +208,7 @@ async function fetchOpenMeteoWithGuard(endpoint: OpenMeteoEndpoint, url: string)
           proxyFb.failures = 0;
           proxyFb.openUntil = 0;
         }
-      } else if (res.status === 429 || res.status >= 500) {
+      } else if (res.status === 429 || res.status >= 500 || (isProxyUrl && (res.status === 400 || res.status === 404))) {
         if (isProxyUrl && !isCommercialOpenMeteoEnabled()) {
           proxyFb.failures++;
           // 웹/네이티브 프록시 5xx/429 시 즉시 직접 Open-Meteo 1회 우회 시도 + 연속 실패 시 5분간 직접 호출 유지

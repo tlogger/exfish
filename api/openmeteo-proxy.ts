@@ -63,13 +63,14 @@ function parseJmaLines(rawText: string, targetSet: Set<string>) {
       const out: { time: string; mins: number; height: number }[] = [];
       for (let i = 0; i < 4; i++) {
         const slot = line.slice(startCol + i * 7, startCol + (i + 1) * 7);
-        const hhmm = slot.slice(0, 4).trim();
+        const rawHhmm = slot.slice(0, 4);
         const hgtStr = slot.slice(4, 7).trim();
-        if (!hhmm || hhmm === '9999' || hgtStr === '999') continue;
-        const hh = parseInt(hhmm.slice(0, 2), 10);
-        const mi = parseInt(hhmm.slice(2, 4), 10);
+        if (!rawHhmm.trim() || rawHhmm.trim() === '9999' || hgtStr === '999') continue;
+        // JMA 고정폭 포맷은 한 자리 시각을 선행 공백(" 628" = 06:28, "  12" = 00:12)으로 표기하므로 반드시 슬라이스 후 trim
+        const hh = parseInt(rawHhmm.slice(0, 2).trim() || '0', 10);
+        const mi = parseInt(rawHhmm.slice(2, 4).trim() || '0', 10);
         const height = parseInt(hgtStr, 10);
-        if (!Number.isFinite(hh) || !Number.isFinite(mi) || !Number.isFinite(height)) continue;
+        if (!Number.isFinite(hh) || !Number.isFinite(mi) || hh < 0 || hh > 23 || mi < 0 || mi > 59 || !Number.isFinite(height)) continue;
         out.push({
           time: `${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}`,
           mins: hh * 60 + mi,
@@ -178,7 +179,8 @@ export default async function handler(req: any, res: any) {
 
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(req.query || {})) {
-    if (k === '__path' || v === undefined) continue;
+    // Vercel rewrite("/api-openmeteo/:path*" -> "?__path=:path*")는 내부 캡처 파라미터 `path`를 함께 주입하므로 제외
+    if (k === '__path' || k === 'path' || v === undefined) continue;
     if (!ALLOWED_QUERY_PARAMS.has(k)) {
       return res.status(400).json({ error: `Disallowed query parameter: ${k}` });
     }
