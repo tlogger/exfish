@@ -36,7 +36,7 @@
     },
     {
       "source": "/api-jma-tide",
-      "destination": "/api/jma-tide-proxy"
+      "destination": "/api/openmeteo-proxy?__path=jma-tide"
     },
     {
       "source": "/api/vworld-tile",
