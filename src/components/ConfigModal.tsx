@@ -1,7 +1,8 @@
 import React from 'react';
-import { X, Download, Upload, Sliders, Globe, HardDrive } from 'lucide-react';
+import { X, Download, Upload, Sliders, Globe, HardDrive, User as UserIcon, LogOut, Heart, Check } from 'lucide-react';
 import {
   COUNTRY_MANIFESTS,
+  DEFAULT_FAVORITE_SPECIES_BY_REGION,
   DEFAULT_LOCALE_BY_REGION,
   enforceMapProviderForRegion,
   type AppConfigV2,
@@ -14,15 +15,31 @@ import {
   type UiMode,
   type WeightUnit,
 } from '../core/config/countryManifest';
+import { getActiveFavoriteSpecies } from '../core/config/appConfigStore';
 import { exportExFishBackup, importExFishBackup } from '../core/storage/localPrivateStore';
 import type { CurrentUnit, MapProvider, WindUnit } from '../types';
 import { t } from '../i18n';
+import {
+  clearAuthUser,
+  saveAuthUser,
+  saveUserPreferences,
+  type AuthUser,
+} from './LoginModal';
+import { startSocialAuth, type AuthProvider } from '../services/oauthService';
+import { SPECIES_ENCYCLOPEDIA } from '../utils/speciesDatabase';
+import { JP_SPECIES_DATABASE } from '../data/jpSpeciesDatabase';
+import { localizeSpeciesName } from '../core/ecology/speciesRegistry';
+import { APP_VERSION } from '../version';
 
 interface ConfigModalProps {
   isOpen: boolean;
   config: AppConfigV2;
   onChangeConfig: (next: AppConfigV2) => void;
   onClose: () => void;
+  currentUser?: AuthUser | null;
+  onLogin?: (user: AuthUser) => void;
+  onLogout?: () => void;
+  onUpdateFavorites?: (favorites: string[]) => void;
 }
 
 export const ConfigModal: React.FC<ConfigModalProps> = ({
@@ -30,14 +47,94 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
   config,
   onChangeConfig,
   onClose,
+  currentUser = null,
+  onLogin,
+  onLogout,
+  onUpdateFavorites,
 }) => {
   const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
+  const [nicknameDraft, setNicknameDraft] = React.useState<string>(
+    currentUser?.customNickname || currentUser?.name || ''
+  );
+  const [authError, setAuthError] = React.useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setNicknameDraft(currentUser?.customNickname || currentUser?.name || '');
+      setAuthError(null);
+      setStatusMsg(null);
+    }
+  }, [isOpen, currentUser]);
 
   if (!isOpen) return null;
 
   const locale = config.uiLocale;
   const manifest = COUNTRY_MANIFESTS[config.homeRegion];
+  const activeFavorites = getActiveFavoriteSpecies(config);
+
+  const regionalSpeciesOptions: Array<{ key: string; label: string }> =
+    config.homeRegion === 'JP'
+      ? JP_SPECIES_DATABASE.map((sp) => ({
+          key: sp.names.ja,
+          label: sp.names[locale] || sp.names.ja,
+        }))
+      : Object.keys(SPECIES_ENCYCLOPEDIA).map((name) => ({
+          key: name,
+          label: localizeSpeciesName(name, locale),
+        }));
+
+  const handleToggleFavoriteSpecies = (speciesKey: string) => {
+    const exists = activeFavorites.includes(speciesKey);
+    const nextList = exists
+      ? activeFavorites.filter((s) => s !== speciesKey)
+      : [...activeFavorites, speciesKey];
+    const safeList =
+      nextList.length > 0
+        ? nextList
+        : [...(DEFAULT_FAVORITE_SPECIES_BY_REGION[config.homeRegion] ?? ['우럭'])];
+    update({
+      favoriteSpeciesByRegion: {
+        ...(config.favoriteSpeciesByRegion ?? {}),
+        [config.homeRegion]: safeList,
+      },
+    });
+    onUpdateFavorites?.(safeList);
+    if (currentUser) {
+      const updatedUser: AuthUser = { ...currentUser, favoriteSpecies: safeList };
+      saveAuthUser(updatedUser);
+    }
+  };
+
+  const handleSaveNickname = () => {
+    if (!currentUser) return;
+    const clean = nicknameDraft.trim();
+    if (!clean) return;
+    const updatedUser: AuthUser = { ...currentUser, name: clean, customNickname: clean };
+    saveAuthUser(updatedUser);
+    saveUserPreferences(updatedUser.id, updatedUser.email, {
+      customNickname: clean,
+      favoriteSpecies: activeFavorites,
+    });
+    onLogin?.(updatedUser);
+    setStatusMsg(
+      locale === 'ja' ? 'ニックネームを保存しました。' : locale === 'en' ? 'Nickname saved.' : '닉네임이 저장되었습니다.'
+    );
+  };
+
+  const handleSocialLogin = async (provider: AuthProvider) => {
+    setAuthError(null);
+    try {
+      await startSocialAuth(provider);
+    } catch (err: any) {
+      setAuthError(err?.message || 'Login failed');
+    }
+  };
+
+  const handleLogoutClick = () => {
+    clearAuthUser();
+    onLogout?.();
+  };
   const allowedMaps = manifest.allowedMapProviders;
   const activeWindUnit: WindUnit = config.unitOverrides?.windUnit ?? manifest.unitPreset.windUnit;
   const activeCurrentUnit: CurrentUnit = config.unitOverrides?.currentUnit ?? manifest.unitPreset.currentUnit;
@@ -100,7 +197,14 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2 text-white font-bold text-base">
             <Sliders className="w-4 h-4 text-cyan-400" />
-            {t('config.title', undefined, locale)}
+            <span>
+              {locale === 'ja'
+                ? '設定・アカウント'
+                : locale === 'en'
+                  ? 'Settings & Account'
+                  : '환경 설정 · 계정 정보'}
+            </span>
+            <span className="text-[10px] font-mono text-slate-400 font-normal">v{APP_VERSION}</span>
           </div>
           <button
             type="button"
@@ -110,6 +214,92 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+
+        {/* Unified Account Section */}
+        <div className="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+              <UserIcon className="w-3.5 h-3.5 text-cyan-400" />
+              <span>
+                {locale === 'ja' ? 'アカウント情報' : locale === 'en' ? 'Account' : '계정 정보'}
+              </span>
+            </div>
+            {currentUser && (
+              <button
+                type="button"
+                onClick={handleLogoutClick}
+                className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-950/40 hover:bg-rose-900/50 px-2 py-0.5 text-[10.5px] font-semibold text-rose-300"
+              >
+                <LogOut className="w-3 h-3" />
+                {locale === 'ja' ? 'ログアウト' : locale === 'en' ? 'Sign Out' : '로그아웃'}
+              </button>
+            )}
+          </div>
+
+          {currentUser ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <span className="truncate">{currentUser.email || currentUser.id}</span>
+                {currentUser.isAdmin && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-bold">
+                    ADMIN
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={nicknameDraft}
+                  onChange={(e) => setNicknameDraft(e.target.value)}
+                  placeholder={locale === 'ja' ? 'ニックネーム' : locale === 'en' ? 'Nickname' : '별칭 (닉네임)'}
+                  className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs text-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveNickname}
+                  className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 px-3 py-1.5 text-xs font-semibold text-cyan-200"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  {locale === 'ja' ? '保存' : locale === 'en' ? 'Save' : '저장'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-[11px] text-slate-400">
+                {locale === 'ja'
+                  ? 'ログインするとクラウド同期や釣果ログの共有が使えます。'
+                  : locale === 'en'
+                    ? 'Sign in to sync your spots and catch logs across devices.'
+                    : '로그인하면 포인트·조과 기록을 클라우드에 안전하게 동기화할 수 있습니다.'}
+              </p>
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleSocialLogin('google')}
+                  className="rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 py-1.5 text-[11px] font-bold text-white transition"
+                >
+                  Google
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSocialLogin('kakao')}
+                  className="rounded-lg border border-yellow-500/40 bg-yellow-400/90 hover:bg-yellow-300 py-1.5 text-[11px] font-bold text-slate-950 transition"
+                >
+                  Kakao
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSocialLogin('naver')}
+                  className="rounded-lg border border-emerald-500/40 bg-emerald-500/90 hover:bg-emerald-400 py-1.5 text-[11px] font-bold text-slate-950 transition"
+                >
+                  Naver
+                </button>
+              </div>
+              {authError && <p className="text-[11px] text-rose-400">{authError}</p>}
+            </div>
+          )}
         </div>
 
         {/* Region & Language */}
@@ -125,13 +315,21 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                 const nextRegion = e.target.value as RegionCode;
                 const nextManifest = COUNTRY_MANIFESTS[nextRegion];
                 const nextLocale = DEFAULT_LOCALE_BY_REGION[nextRegion];
+                const nextFavs =
+                  config.favoriteSpeciesByRegion?.[nextRegion] ??
+                  DEFAULT_FAVORITE_SPECIES_BY_REGION[nextRegion];
                 update({
                   homeRegion: nextRegion,
                   uiLocale: nextLocale,
                   mapSecondaryLang: nextLocale,
                   mapProvider: nextManifest.allowedMapProviders[0],
                   unitOverrides: { ...nextManifest.unitPreset },
+                  favoriteSpeciesByRegion: {
+                    ...(config.favoriteSpeciesByRegion ?? {}),
+                    [nextRegion]: [...nextFavs],
+                  },
                 });
+                onUpdateFavorites?.([...nextFavs]);
               }}
               className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white"
             >
@@ -156,6 +354,44 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
               <option value="ja">日本語 (JA)</option>
               <option value="en">English (EN)</option>
             </select>
+          </div>
+        </div>
+
+        {/* Regional Favorite Target Species (Syncs with homeRegion & uiLocale) */}
+        <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+              <Heart className="w-3.5 h-3.5 text-rose-400" />
+              <span>
+                {locale === 'ja'
+                  ? 'マイ注目対象魚'
+                  : locale === 'en'
+                    ? 'My Target Species'
+                    : '나의 관심 대상어종'}
+              </span>
+            </div>
+            <span className="text-[10px] font-mono text-slate-400">
+              {config.homeRegion} · {activeFavorites.length}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+            {regionalSpeciesOptions.map((sp) => {
+              const selected = activeFavorites.includes(sp.key);
+              return (
+                <button
+                  key={sp.key}
+                  type="button"
+                  onClick={() => handleToggleFavoriteSpecies(sp.key)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    selected
+                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                      : 'border-slate-700 bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {selected ? '✓ ' : ''}{sp.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 

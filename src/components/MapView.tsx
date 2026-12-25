@@ -1,12 +1,12 @@
 import React from 'react';
-import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Sliders, Ruler } from 'lucide-react';
+import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Sliders, Ruler, Timer, X } from 'lucide-react';
 import { UnifiedMapOverlay } from './UnifiedMapOverlay';
 import type { BaseMapProps, MapCanvasBridge, MapMode, MeasureSegment, SharedMapCanvasProps } from './mapCanvasTypes';
 import { clampLevelForProvider, computeApproxViewportBounds, normalizeWgs84Center } from '../utils/mapCoordSync';
 import { loadZonesForBounds } from '../utils/zoneCache';
 import { findZoneHitsAtPoint } from '../utils/zoneSpatial';
 import type { ProhibitedZoneFeature } from '../types/prohibitedZone';
-import type { FishingSpot, FishingShop, WeatherData, MarineData, WindUnit, CurrentUnit, TideDayInfo, SweetSpot, MapProvider, MapSecondaryLang } from '../types';
+import type { FishingSpot, FishingShop, WeatherData, MarineData, WindUnit, CurrentUnit, TideDayInfo, SweetSpot, MapProvider, MapSecondaryLang, DepthCalibrationRecord } from '../types';
 
 const KakaoBaseMap = React.lazy(() => import('./KakaoBaseMap'));
 const VWorldBaseMap = React.lazy(() => import('./VWorldBaseMap'));
@@ -21,8 +21,18 @@ import {
 import { resolveUnifiedWaterDepth } from '../utils/depthSinkEngine';
 import { computeCastingLandingPoint, useLandingKhoaDepth } from '../utils/castingLanding';
 import { findNearestKhoaStation, isOverseasCoordinate } from '../utils/tideService';
-import { loadTacklePresetStore, localizePresetDisplayName, saveCurrentRigAsPreset, type TacklePresetStore } from '../utils/tacklePresets';
-import { REEL_SPOOL_DIA_MM, type LineMaterial } from '../utils/physicsEngine';
+import {
+  deleteTacklePreset,
+  formatPresetComboLabel,
+  loadTacklePresetStore,
+  localizePresetDisplayName,
+  MAX_TACKLE_PRESETS,
+  saveCurrentRigAsPreset,
+  selectTacklePreset,
+  type TacklePresetStore,
+} from '../utils/tacklePresets';
+import { resolveRigPhysicsParams } from '../utils/physicsEngine';
+import { DepthCalibratorModal } from './DepthCalibratorModal';
 import type { UiLocale, UiMode } from '../core/config/countryManifest';
 import {
   formatDepthSi,
@@ -171,6 +181,7 @@ interface MapViewProps {
   userCoords?: { lat: number; lng: number } | null;
   uiMode?: UiMode;
   uiLocale?: UiLocale;
+  onUpdateSpotCalibration?: (spotId: string, calib: DepthCalibrationRecord | undefined) => void;
 }
 
 export const MapView: React.FC<MapViewProps> = ({
@@ -211,14 +222,10 @@ export const MapView: React.FC<MapViewProps> = ({
   userCoords = null,
   uiMode = 'basic',
   uiLocale = 'ko',
+  onUpdateSpotCalibration,
 }) => {
   const [presetStore, setPresetStore] = React.useState<TacklePresetStore>(() => loadTacklePresetStore());
-  const [lineMaterial, setLineMaterial] = React.useState<LineMaterial>('PE');
-  const [reelSizeKey, setReelSizeKey] = React.useState<string>('2500');
-  const [showExpertTackle, setShowExpertTackle] = React.useState<boolean>(uiMode === 'expert');
-  React.useEffect(() => {
-    setShowExpertTackle(uiMode === 'expert');
-  }, [uiMode]);
+  const [isDepthCalibratorOpen, setIsDepthCalibratorOpen] = React.useState<boolean>(false);
   const isAdmin = isUserAdmin(currentUser);
   const isStrictAdmin = isStrictPaedrosAdmin(currentUser);
   const [showHaeroadEnc, setShowHaeroadEnc] = React.useState(false);
@@ -1092,7 +1099,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 <GoogleBaseMap {...baseMapProps} />
               )}
             </React.Suspense>
-            <UnifiedMapOverlay mapProvider={mapProvider} {...sharedCanvasProps} />
+            <UnifiedMapOverlay mapProvider={mapProvider} uiMode={uiMode} {...sharedCanvasProps} />
           </div>
         );
       })()}
@@ -1493,126 +1500,113 @@ export const MapView: React.FC<MapViewProps> = ({
                             : `흘림 과도 · ${formatWeightSi(sinkRes.recommendedMinWeightG ?? 0)}+ 증량 권장`}
                       </div>
                     )}
+                    {uiMode === 'expert' && selectedSpot && (
+                      <div className="pt-1.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsDepthCalibratorOpen(true)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-950/60 hover:bg-cyan-900/70 px-2.5 py-1 text-[10.5px] font-semibold text-cyan-200 transition"
+                        >
+                          <Timer size={12} className="text-cyan-400" />
+                          <span>{t('dash.calibrateDepth', undefined, uiLocale)}</span>
+                          {selectedSpot.depth_calibration && (
+                            <span className="text-[10px] font-mono text-emerald-300">
+                              ({formatDepthSi(selectedSpot.depth_calibration.depthM)})
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })()}
             </div>
 
-            {/* [요구사항 2-6-9, 1] 스크롤 가능한 상세 설정 영역 (2-Layer 1-Tap 콤보 + 터미널 리그) */}
+            {/* 스크롤 가능한 상세 설정 영역 (1-Tap 콤보 프리셋 최대 8개 + 가변 미끼/채비) */}
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 pb-6 space-y-3.5 divide-y divide-slate-800/60">
-              {/* Layer 1: 내 1-Tap 콤보 프리셋 (낚싯대 + 릴 + 라인) */}
+              {/* Layer 1: 내 1-Tap 콤보 프리셋 (낚싯대 종류 / 길이 / 합사 호수, 최대 8개 입력/삭제) */}
               <div className="space-y-2 pt-0.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold text-cyan-300">
                     {t('tackle.comboLayer', undefined, uiLocale)}
+                    <span className="ml-1 text-[10px] font-mono text-slate-400">
+                      ({presetStore.presets.length}/{MAX_TACKLE_PRESETS})
+                    </span>
                   </span>
                   <button
                     type="button"
+                    disabled={presetStore.presets.length >= MAX_TACKLE_PRESETS}
                     onClick={() => {
-                      const label = `${tackleConfig.rodPower} · ${reelSizeKey} · ${lineMaterial} ${tackleConfig.peLineSize}`;
+                      const label = formatPresetComboLabel(tackleConfig, uiLocale);
                       const nextStore = saveCurrentRigAsPreset(label, tackleConfig);
                       setPresetStore(nextStore);
                     }}
-                    className="rounded-md border border-cyan-500/40 bg-cyan-950/60 hover:bg-cyan-900/70 px-2 py-0.5 text-[10px] font-semibold text-cyan-200"
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold transition ${
+                      presetStore.presets.length >= MAX_TACKLE_PRESETS
+                        ? 'border-slate-700 bg-slate-900 text-slate-500 cursor-not-allowed'
+                        : 'border-cyan-500/40 bg-cyan-950/60 hover:bg-cyan-900/70 text-cyan-200'
+                    }`}
                   >
                     + {t('tackle.saveCombo', undefined, uiLocale)}
                   </button>
                 </div>
 
-                {/* 1-Tap 기본 3종(Light / Medium / Heavy) + 저장된 내 콤보 슬롯 */}
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { id: 'quick-light', label: 'Light (UL · 2000 · PE 0.4)', rodPower: 'UL' as RodPower, rodLengthM: 2.1, peLineSize: 0.4, weightGrams: 3, reel: '2000' },
-                    { id: 'quick-med', label: 'Medium (ML · 2500 · PE 0.8)', rodPower: 'ML' as RodPower, rodLengthM: 2.6, peLineSize: 0.8, weightGrams: 12, reel: '2500' },
-                    { id: 'quick-heavy', label: 'Heavy (MH · 4000 · PE 1.5)', rodPower: 'MH' as RodPower, rodLengthM: 2.9, peLineSize: 1.5, weightGrams: 30, reel: '4000' },
-                  ].map((q) => (
-                    <button
-                      key={q.id}
-                      type="button"
-                      onClick={() => {
-                        setReelSizeKey(q.reel);
-                        const updated = saveTackleConfig({
-                          ...tackleConfig,
-                          rodPower: q.rodPower,
-                          rodLengthM: q.rodLengthM,
-                          peLineSize: q.peLineSize,
-                          weightGrams: q.weightGrams,
-                        });
-                        setTackleConfig(updated);
-                      }}
-                      className="rounded-lg border border-slate-700 bg-slate-900 hover:border-cyan-400 hover:text-cyan-200 px-2 py-1 text-[10.5px] font-semibold text-slate-200 transition"
-                    >
-                      {q.label}
-                    </button>
-                  ))}
-                  {presetStore.presets.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        const updated = saveTackleConfig(p.rig);
-                        setTackleConfig(updated);
-                      }}
-                      className="rounded-lg border border-emerald-500/40 bg-emerald-950/40 hover:border-emerald-400 px-2 py-1 text-[10.5px] font-semibold text-emerald-200 transition"
-                    >
-                      ★ {localizePresetDisplayName(p, uiLocale)}
-                    </button>
-                  ))}
-                </div>
-
-                {/* 라인 재질 (PE / MONO / FLUORO) & 릴 번수 */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <div className="space-y-1">
-                    <div className="text-[10px] text-slate-400">{t('tackle.lineMaterial', undefined, uiLocale)}</div>
-                    <div className="flex gap-1">
-                      {(['PE', 'MONO', 'FLUORO'] as LineMaterial[]).map((mat) => (
-                        <button
-                          key={mat}
-                          type="button"
-                          onClick={() => setLineMaterial(mat)}
-                          className={`flex-1 rounded-md border py-1 text-[10px] font-bold ${
-                            lineMaterial === mat
-                              ? 'border-cyan-400 bg-cyan-500/20 text-white'
-                              : 'border-slate-700 bg-slate-900 text-slate-400'
+                {/* 저장된 내 콤보 슬롯 (최대 8개, 1-Tap 선택 + 개별 삭제) */}
+                {presetStore.presets.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-slate-700/80 bg-slate-900/40 px-2.5 py-2 text-[10.5px] text-slate-400 text-center">
+                    {uiLocale === 'ja'
+                      ? '下のロッド・PE・仕掛けを設定し「+ コンボ保存」で最大8個まで登録できます。'
+                      : uiLocale === 'en'
+                        ? 'Configure rod/PE/rig below and tap "+ Save Combo" (up to 8 presets).'
+                        : '아래에서 낚싯대·길이·합사를 고른 뒤 "+ 콤보 저장"으로 최대 8개까지 등록하세요.'}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {presetStore.presets.map((p) => {
+                      const isActive = presetStore.activePresetId === p.id;
+                      return (
+                        <div
+                          key={p.id}
+                          className={`inline-flex items-center rounded-lg border transition ${
+                            isActive
+                              ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100 shadow-sm'
+                              : 'border-slate-700 bg-slate-900 hover:border-cyan-500/60 text-slate-200'
                           }`}
                         >
-                          {mat}
-                        </button>
-                      ))}
-                    </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const loaded = selectTacklePreset(p.id);
+                              if (loaded) {
+                                setTackleConfig(loaded);
+                                setPresetStore(loadTacklePresetStore());
+                              }
+                            }}
+                            className="px-2 py-1 text-[10.5px] font-semibold text-left"
+                          >
+                            {localizePresetDisplayName(p, uiLocale)}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const nextStore = deleteTacklePreset(p.id);
+                              setPresetStore(nextStore);
+                            }}
+                            className="pr-1.5 pl-0.5 py-1 text-slate-400 hover:text-rose-400 transition"
+                            aria-label={uiLocale === 'ja' ? 'プリセット削除' : uiLocale === 'en' ? 'Delete preset' : '프리셋 삭제'}
+                            title={uiLocale === 'ja' ? '削除' : uiLocale === 'en' ? 'Delete' : '삭제'}
+                          >
+                            <X size={11} />
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <div className="space-y-1">
-                    <div className="text-[10px] text-slate-400">
-                      {t('tackle.reelSize', undefined, uiLocale)} ({REEL_SPOOL_DIA_MM[reelSizeKey]}mm)
-                    </div>
-                    <select
-                      value={reelSizeKey}
-                      onChange={(e) => setReelSizeKey(e.target.value)}
-                      className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[10.5px] text-white"
-                    >
-                      {Object.keys(REEL_SPOOL_DIA_MM).map((rk) => (
-                        <option key={rk} value={rk}>
-                          {rk} ({REEL_SPOOL_DIA_MM[rk]}mm)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {uiMode === 'basic' && (
-                  <button
-                    type="button"
-                    onClick={() => setShowExpertTackle((v) => !v)}
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900/70 py-1.5 text-[11px] font-semibold text-slate-300 hover:text-cyan-300"
-                  >
-                    {showExpertTackle ? '▲ ' : '▼ '}{t('tackle.expertControls', undefined, uiLocale)}
-                  </button>
                 )}
               </div>
 
-              {/* 1. 로드 구분 (루어대 vs 원투대) — Expert 모드 또는 토글 시 노출 */}
-              {showExpertTackle && (
-              <>
+              {/* 1. 로드 구분 (루어대 vs 원투대) 및 가변 미끼/채비 설정 */}
               <div className="space-y-1.5 pt-2">
                 <div className="flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
                   <button
@@ -2585,12 +2579,28 @@ export const MapView: React.FC<MapViewProps> = ({
                 </span>
                 <div className="h-6 shrink-0" aria-hidden="true" />
               </div>
-              </>
-              )}
             </div>
           </div>
         )}
       </div>
+
+      {/* Expert 전용 카운트다운 수심 보정 모달 (채비 비거리 팝오버에서 호출) */}
+      {uiMode === 'expert' && selectedSpot && (
+        <DepthCalibratorModal
+          isOpen={isDepthCalibratorOpen}
+          locale={uiLocale}
+          sinkInputBase={{
+            rig: resolveRigPhysicsParams(tackleConfig.weightGrams, tackleConfig.baitConfig),
+            peSize: tackleConfig.peLineSize,
+            currentSurfMps: marine?.currentVelocity ?? 0.25,
+            waterTempC: marine?.seaSurfaceTemp ?? 16,
+          }}
+          currentTideM={(tide?.hourlyCurve?.[0]?.height ?? 100) / 100}
+          existingCalibration={selectedSpot.depth_calibration}
+          onSaveCalibration={(nextCalib) => onUpdateSpotCalibration?.(selectedSpot.id, nextCalib)}
+          onClose={() => setIsDepthCalibratorOpen(false)}
+        />
+      )}
 
       {/* 물리 볼륨 키 줌 안내 플로팅 토스트 (Phase 2) */}
       {volumeToast && (

@@ -67,6 +67,7 @@ import { JP_SPECIES_DATABASE } from '../data/jpSpeciesDatabase';
 import { localizeSpeciesName, localizeSpotType, resolveJpEcoregion } from '../core/ecology/speciesRegistry';
 import type { DepthCalibrationRecord } from '../types';
 import type { UiLocale, UiMode } from '../core/config/countryManifest';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 import {
   formatDepthSi,
   formatDistanceSi,
@@ -74,8 +75,6 @@ import {
   formatWeightSi,
 } from '../core/units/siBoundary';
 import { t } from '../i18n';
-import { DepthCalibratorModal } from './DepthCalibratorModal';
-import { resolveRigPhysicsParams } from '../utils/physicsEngine';
 import { SpeciesQuickModal } from './SpeciesQuickModal';
 import { getSpeciesRigInfo } from '../utils/speciesRigs';
 import {
@@ -161,9 +160,8 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
   onOpenCompare,
   uiMode = 'basic',
   uiLocale = 'ko',
-  onUpdateSpotCalibration,
+  onUpdateSpotCalibration: _onUpdateSpotCalibration,
 }) => {
-  const [isDepthCalibratorOpen, setIsDepthCalibratorOpen] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<'DASHBOARD' | 'WEATHER_TIDE' | 'LOGS' | 'DIRECTIONS' | 'MEMOS'>('DASHBOARD');
   const [isSafetyAccordionOpen, setIsSafetyAccordionOpen] = React.useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = React.useState(0);
@@ -1118,8 +1116,8 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                   </h1>
 
                   <div className={hasPhotos ? 'space-y-1' : 'flex flex-wrap items-center gap-1.5'}>
-                    {/* 시뮬레이션 연동 최고 타깃 (대시보드에서는 하단 요약에 표시되므로 생략) */}
-                    {activeTab !== 'DASHBOARD' && syncedTopSpecies && (
+                    {/* 시뮬레이션 연동 최고 타깃 (홈 탭 포함 모든 탭 상단에 통일 표기) */}
+                    {syncedTopSpecies && (
                       <div className="inline-flex items-center gap-1.5 bg-emerald-500/15 px-2 py-0.5 rounded-lg border border-emerald-500/40 text-[11px]">
                         <span className="text-emerald-400 font-black shrink-0">
                           ✨ {uiLocale === 'ja' ? '注目魚種:' : uiLocale === 'en' ? 'Top Target:' : '최고 타깃:'}
@@ -1285,46 +1283,26 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
       {/* 탭 본문 영역 (배경 #0F172A, 카드 간격 6px 고정) */}
       <div className="flex-1 overflow-y-auto p-[6px] space-y-[6px] bg-[#0F172A]">
         {activeTab === 'DASHBOARD' && (
-          <>
-            <SpotDashboardTab
-              spot={spot}
-              allSpots={allSpots}
-              weather={weather}
-              marine={marine}
-              tide={tide}
-              forecast={hourly12Forecast}
-              windUnit={windUnit}
-              uiMode={uiMode}
-              uiLocale={uiLocale}
-              onOpenDepthCalibrator={() => setIsDepthCalibratorOpen(true)}
-              onSelectSpot={onSelectSpot}
-              onOpenCompare={onOpenCompare}
-              onNavigateTab={(tab) => setActiveTab(tab)}
-            />
-            <DepthCalibratorModal
-              isOpen={isDepthCalibratorOpen}
-              locale={uiLocale}
-              sinkInputBase={{
-                rig: resolveRigPhysicsParams(
-                  getSavedTackleConfig().weightGrams,
-                  getSavedTackleConfig().baitConfig
-                ),
-                peSize: getSavedTackleConfig().peLineSize,
-                currentSurfMps: marine?.currentVelocity ?? 0.25,
-                waterTempC: marine?.seaSurfaceTemp ?? 16,
-              }}
-              currentTideM={(tide?.hourlyCurve?.[0]?.height ?? 100) / 100}
-              existingCalibration={spot.depth_calibration}
-              onSaveCalibration={(nextCalib) => onUpdateSpotCalibration?.(spot.id, nextCalib)}
-              onClose={() => setIsDepthCalibratorOpen(false)}
-            />
-          </>
+          <SpotDashboardTab
+            spot={spot}
+            allSpots={allSpots}
+            weather={weather}
+            marine={marine}
+            tide={tide}
+            forecast={hourly12Forecast}
+            windUnit={windUnit}
+            uiMode={uiMode}
+            uiLocale={uiLocale}
+            onSelectSpot={onSelectSpot}
+            onOpenCompare={onOpenCompare}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+          />
         )}
 
         {activeTab === 'WEATHER_TIDE' && (
           <div className="divide-y divide-slate-800/80">
-            {/* 통합 안전 경고 배너 (기상과 물때 탭 최상단) */}
-            {(() => {
+            {/* 통합 안전 경고 배너 (한국 전용: 한국 지역 설정 + 국내 포인트) */}
+            {getCachedAppConfig().homeRegion === 'KR' && !isOverseasCoordinate(spot.lat, spot.lng) && (() => {
               const tabWarnings: string[] = [];
               if (simWindSpeed >= 8 || simWindGust >= 13) {
                 tabWarnings.push(
@@ -1396,8 +1374,8 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               );
             })()}
 
-            {/* [항목 1] 갯바위/석축 들물 고립 방지 탈출 골든타임 카운트다운 타이머 & 비프 경보 (석축, 갯바위, 해변, 백사장에만 적용) */}
-            {tide && (() => {
+            {/* [항목 1] 갯바위/석축 들물 고립 방지 탈출 골든타임 카운트다운 타이머 & 비프 경보 (한국 전용) */}
+            {getCachedAppConfig().homeRegion === 'KR' && !isOverseasCoordinate(spot.lat, spot.lng) && tide && (() => {
               const isHazardTerrain = spot.spot_type === 'ROCK' || spot.spot_type === 'SEAWALL' || spot.spot_type === 'BEACH';
               if (!isHazardTerrain || !tide.lowTides || tide.lowTides.length === 0) return null;
               const now = currentTime;
@@ -1819,8 +1797,8 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               );
             })()}
 
-            {/* 풍속·조류·파고 위험 수준 판정 및 48시간 시뮬레이터 */}
-            {(() => {
+            {/* 풍속·조류·파고 위험 수준 판정 및 48시간 시뮬레이터 (Expert 전용; Basic에서는 Windy.com만 유지) */}
+            {uiMode === 'expert' && (() => {
               const isWindDanger = simWindSpeed >= 9.5 || simWindGust >= 13.0;
               const isWindWarning = !isWindDanger && simWindSpeed >= 6.5;
 
@@ -2000,8 +1978,8 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               );
             })()}
 
-            {/* 3. [제안 6] 현재 시각 기준 연속 조위 변화 곡선 (-6h ~ +36h, 스크롤 없는 반응형 100% 뷰) */}
-            {tide && (
+            {/* 3. [제안 6] 현재 시각 기준 연속 조위 변화 곡선 (-6h ~ +36h, Expert 전용) */}
+            {uiMode === 'expert' && tide && (
               <div className="py-2.5 px-1 space-y-2">
                 <div className="flex justify-between items-center text-xs">
                   <span className="font-bold text-slate-100">
@@ -2136,8 +2114,8 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               </div>
             )}
 
-            {/* 4. 예상 입질 기회 테이블 (일자 D+0/D+1 · 시간 · 이유) */}
-            {tide?.feedingTimes && tide.feedingTimes.length > 0 && (
+            {/* 4. 예상 입질 기회 테이블 (일자 D+0/D+1 · 시간 · 이유, Expert 전용) */}
+            {uiMode === 'expert' && tide?.feedingTimes && tide.feedingTimes.length > 0 && (
               <div className="py-2.5 px-1 space-y-1.5">
                 <div className="text-xs font-bold text-emerald-300">
                   <span>{uiLocale === 'ja' ? '予想時合 (フィーディング)' : uiLocale === 'en' ? 'Expected Bite Windows' : '예상 입질 기회'}</span>
@@ -2219,63 +2197,41 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
         {activeTab === 'LOGS' && (
           <div className="divide-y divide-slate-800/80">
-            <div className="py-2">
-              <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px]">
-                {renderTimelineSimulator()}
-              </div>
-            </div>
-            {/* [요구사항 7] 입질 종합 지수 브리핑 카드 (타임라인 오프셋 연동) */}
-            {effectiveBiteScore && (
-              <div className="py-2.5 px-1 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex flex-col items-center justify-center w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-extrabold shrink-0">
-                    <span className="text-[10px] leading-none opacity-80">
-                      {isNow ? (uiLocale === 'ja' ? '総合' : uiLocale === 'en' ? 'Total' : '종합') : `+${timelineOffsetHours}h`}
-                    </span>
-                    <span className="text-lg leading-none font-mono font-black">{effectiveBiteScore.totalScore}</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-emerald-300 flex items-center gap-1.5 flex-wrap">
-                      <span>
-                        {uiLocale === 'ja'
-                          ? `${isNow ? 'リアルタイム' : '予測'} 総合釣果指数 ${effectiveBiteScore.totalScore}点`
-                          : uiLocale === 'en'
-                            ? `${isNow ? 'Live' : 'Forecast'} Bite Index ${effectiveBiteScore.totalScore}pt`
-                            : `${isNow ? '실시간' : '예측'} 종합 입질 ${effectiveBiteScore.totalScore}점`}
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.2 rounded text-[9px] ${
-                          effectiveBiteScore.windRelation.includes('최적')
-                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'
-                            : 'bg-amber-500/15 text-amber-300 border border-amber-500/40'
-                        }`}
-                      >
-                        {effectiveBiteScore.windRelation === '등바람 (최적)'
-                          ? (uiLocale === 'ja' ? '追い風 (最適)' : uiLocale === 'en' ? 'Tailwind (Optimal)' : '등바람 (최적)')
-                          : effectiveBiteScore.windRelation === '옆바람 (주의)'
-                            ? (uiLocale === 'ja' ? '横風 (注意)' : uiLocale === 'en' ? 'Crosswind (Caution)' : '옆바람 (주의)')
-                            : (uiLocale === 'ja' ? '向かい風・うねり (警戒)' : uiLocale === 'en' ? 'Headwind/Swell (Risk)' : '맞바람/너울 (위험)')}
-                      </span>
-                      {effectiveBiteScore.targetSummaryLabel && (
-                        <span className="px-1.5 py-0.2 rounded text-[9px] bg-[#0F172A] text-slate-300 border border-slate-700/60 break-words">
-                          🎯 {effectiveBiteScore.targetSummaryLabel}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-200 leading-relaxed break-words pt-1">{effectiveBiteScore.verdict}</p>
-                    {effectiveBiteScore.waveSweepWarning && (
-                      <p className="text-[11px] text-amber-300 font-medium leading-relaxed break-words pt-1">
-                        {effectiveBiteScore.waveSweepWarning}
-                      </p>
-                    )}
-                  </div>
+            {uiMode === 'expert' && (
+              <div className="py-2">
+                <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px]">
+                  {renderTimelineSimulator()}
                 </div>
-                {effectiveBiteScore.topSpecies && (
-                  <div className="hidden sm:block text-right shrink-0">
-                    <div className="text-xs font-bold text-emerald-300">
-                      🏆 {uiLocale === 'ja' ? '1位:' : uiLocale === 'en' ? '#1:' : '1순위:'} {effectiveBiteScore.topSpecies.speciesName} ({effectiveBiteScore.topSpecies.score}{uiLocale === 'ja' ? '点' : uiLocale === 'en' ? 'pt' : '점'})
-                    </div>
-                  </div>
+              </div>
+            )}
+            {/* [요구사항 6] 입질 종합 지수 브리핑 (좌측 종합 카드 · 우측 1순위 · 바람 배지 제거, 큰 글씨 강조) */}
+            {effectiveBiteScore && (
+              <div className="py-2.5 px-1 space-y-1.5">
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="text-base sm:text-lg font-black text-emerald-300 tracking-tight">
+                    {uiLocale === 'ja'
+                      ? `${isNow ? 'リアルタイム' : '予測'} 総合釣果指数`
+                      : uiLocale === 'en'
+                        ? `${isNow ? 'Live' : 'Forecast'} Bite Index`
+                        : `${isNow ? '실시간' : '예측'} 종합 입질`}
+                  </span>
+                  <span className="text-2xl sm:text-3xl font-mono font-black text-emerald-400 leading-none tabular-nums">
+                    {effectiveBiteScore.totalScore}
+                    <span className="text-sm font-sans font-bold text-emerald-300/90 ml-0.5">
+                      {uiLocale === 'ja' ? '点' : uiLocale === 'en' ? 'pt' : '점'}
+                    </span>
+                  </span>
+                  {effectiveBiteScore.targetSummaryLabel && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-[#0F172A] text-slate-300 border border-slate-700/60 break-words">
+                      🎯 {effectiveBiteScore.targetSummaryLabel}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-200 leading-relaxed break-words">{effectiveBiteScore.verdict}</p>
+                {effectiveBiteScore.waveSweepWarning && (
+                  <p className="text-[11px] text-amber-300 font-medium leading-relaxed break-words">
+                    {effectiveBiteScore.waveSweepWarning}
+                  </p>
                 )}
               </div>
             )}

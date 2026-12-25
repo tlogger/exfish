@@ -28,39 +28,26 @@ function createId(): string {
   return `preset-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function buildDefaultPresetName(rig: TackleRigConfig, locale?: UiLocale): string {
+export function formatPresetComboLabel(rig: TackleRigConfig, locale?: UiLocale): string {
   const loc = locale ?? getCachedAppConfig().uiLocale ?? 'ko';
-  const bType = rig.baitConfig?.type || 'LURE';
-  if (bType === 'LURE') {
-    const w = rig.baitConfig.jigheadWeightGrams || rig.weightGrams;
-    const inch = rig.baitConfig.lengthInches;
-    if (loc === 'ja') return `${rig.rodPower} ルアー ${w}g${inch ? ` + ${inch}"` : ''}`;
-    if (loc === 'en') return `${rig.rodPower} Lure ${w}g${inch ? ` + ${inch}"` : ''}`;
-    return `${rig.rodPower} 루어 ${w}g${inch ? ` + ${inch}인치` : ''}`;
+  const len = `${Number(rig.rodLengthM || 2.6).toFixed(1)}m`;
+  const pe = Number(rig.peLineSize || 0.8).toFixed(1);
+  const peStr = loc === 'ja' ? `PE ${pe}号` : loc === 'en' ? `PE #${pe}` : `PE ${pe}호`;
+  if (rig.rodType === 'SURF' || rig.rodPower === 'SURF') {
+    const rodLbl = loc === 'ja' ? '投げ竿' : loc === 'en' ? 'Surf' : '원투';
+    return `${rodLbl} / ${len} / ${peStr}`;
   }
-  if (bType === 'METAL') {
-    if (loc === 'ja') return `${rig.rodPower} メタル ${rig.weightGrams}g`;
-    if (loc === 'en') return `${rig.rodPower} Metal ${rig.weightGrams}g`;
-    return `${rig.rodPower} 메탈 ${rig.weightGrams}g`;
-  }
-  if (bType === 'CASTING_BALL') {
-    if (loc === 'ja') return `${rig.rodPower} フロート ${rig.weightGrams}g`;
-    if (loc === 'en') return `${rig.rodPower} Float ${rig.weightGrams}g`;
-    return `${rig.rodPower} 캐스팅볼 ${rig.weightGrams}g`;
-  }
-  if (loc === 'ja') return `${rig.rodPower} 投げ ${rig.weightGrams}g`;
-  if (loc === 'en') return `${rig.rodPower} Surf ${rig.weightGrams}g`;
-  return `${rig.rodPower} 원투/생미끼 ${rig.weightGrams}g`;
+  const rodLbl = loc === 'ja' ? `ルアー ${rig.rodPower}` : loc === 'en' ? `Lure ${rig.rodPower}` : `루어 ${rig.rodPower}`;
+  return `${rodLbl} / ${len} / ${peStr}`;
 }
 
-/** 저장된 자동 프리셋 이름이 한국어인 경우 현재 UI 언어로 동적 변환 */
+export function buildDefaultPresetName(rig: TackleRigConfig, locale?: UiLocale): string {
+  return formatPresetComboLabel(rig, locale);
+}
+
+/** 프리셋 표기: 항상 현재 UI 언어로 '낚싯대 종류 / 길이 / 합사 호수' 형식으로 변환 */
 export function localizePresetDisplayName(preset: TacklePreset, locale?: UiLocale): string {
-  const loc = locale ?? getCachedAppConfig().uiLocale ?? 'ko';
-  if (loc === 'ko') return preset.name;
-  if (/[가-힣]/.test(preset.name)) {
-    return buildDefaultPresetName(preset.rig, loc);
-  }
-  return preset.name;
+  return formatPresetComboLabel(preset.rig, locale);
 }
 
 function getStorageSafe(): Storage | null {
@@ -78,9 +65,9 @@ export function loadTacklePresetStore(): TacklePresetStore {
       const raw = ls.getItem(TACKLE_PRESETS_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as TacklePresetStore;
-        if (parsed && Array.isArray(parsed.presets) && parsed.presets.length > 0) {
+        if (parsed && Array.isArray(parsed.presets)) {
           memoryPresetStore = {
-            activePresetId: parsed.activePresetId || parsed.presets[0].id,
+            activePresetId: parsed.activePresetId || parsed.presets[0]?.id || null,
             presets: parsed.presets.slice(0, MAX_TACKLE_PRESETS),
           };
           return memoryPresetStore;
@@ -145,8 +132,7 @@ export function saveCurrentRigAsPreset(name: string, rigOverride?: TackleRigConf
 export function deleteTacklePreset(presetId: string): TacklePresetStore {
   const store = loadTacklePresetStore();
   const filtered = store.presets.filter((p) => p.id !== presetId);
-  if (filtered.length === 0) return store; // 최소 1개 유지
-  const nextActive = store.activePresetId === presetId ? filtered[0].id : store.activePresetId;
+  const nextActive = store.activePresetId === presetId ? (filtered[0]?.id ?? null) : store.activePresetId;
   const nextStore: TacklePresetStore = { activePresetId: nextActive, presets: filtered };
   saveTacklePresetStore(nextStore);
   return nextStore;

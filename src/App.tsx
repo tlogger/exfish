@@ -7,14 +7,14 @@ import { ShopDetailPanel } from './components/ShopDetailPanel';
 import { ShopFormModal } from './components/ShopFormModal';
 import { CatchLogModal } from './components/CatchLogModal';
 import { MultiSpotCompareModal } from './components/MultiSpotCompareModal';
-import { type AuthUser, getSavedAuthUser, LoginModal } from './components/LoginModal';
+import { type AuthUser, getSavedAuthUser } from './components/LoginModal';
 import { SpotListModal, type SpotRealtimeSummary } from './components/SpotListModal';
 import { BiteScoreHelpModal } from './components/BiteScoreHelpModal';
 import { ChecklistModal } from './components/ChecklistModal';
 import { SplashScreen } from './components/SplashScreen';
 import { CountryOnboardingModal } from './components/CountryOnboardingModal';
 import { ConfigModal } from './components/ConfigModal';
-import { loadAppConfig, saveAppConfig } from './core/config/appConfigStore';
+import { getActiveFavoriteSpecies, loadAppConfig, saveAppConfig } from './core/config/appConfigStore';
 import { COUNTRY_MANIFESTS, type AppConfigV2 } from './core/config/countryManifest';
 import { t } from './i18n';
 import type {
@@ -89,6 +89,7 @@ export function App() {
   // 글로벌 멀티국가 앱 설정 (기존 KR 사용자는 1회성 마이그레이션으로 onboarded=true 자동 유지)
   const [appConfig, setAppConfig] = React.useState<AppConfigV2>(() => loadAppConfig());
   const [isConfigModalOpen, setIsConfigModalOpen] = React.useState(false);
+  const activeFavoriteSpecies = React.useMemo(() => getActiveFavoriteSpecies(appConfig), [appConfig]);
 
   // 한반도(+제주·울릉·독도) 판별 헬퍼 (강릉 주문진 등 KHOA 35km 경계 구간 국내 포인트가 해외로 오분류되는 현상 차단)
   const isKoreanSpot = React.useCallback((s: FishingSpot): boolean => {
@@ -155,7 +156,7 @@ export function App() {
 
   // 로그인 상태 관리 (소셜 로그인 및 30일 세션 유지)
   const [currentUser, setCurrentUser] = React.useState<AuthUser | null>(() => getSavedAuthUser());
-  const [isLoginModalOpen, setIsLoginModalOpen] = React.useState(false);
+  // 로그인 및 회원 설정은 통합 ConfigModal로 일원화됨
 
   // 로그인·계정 전환·로그아웃(초기 마운트/OAuth/딥링크 포함) 시 사용자 채비 쿠키 동기화
   React.useEffect(() => {
@@ -226,7 +227,7 @@ export function App() {
           setCurrentUser(res.user);
           if (res.user.windUnit) setWindUnit(res.user.windUnit);
           if (res.user.currentUnit) setCurrentUnit(res.user.currentUnit);
-          setIsLoginModalOpen(false);
+          setIsConfigModalOpen(false);
         }
       });
     }
@@ -250,7 +251,7 @@ export function App() {
                 setCurrentUser(res.user);
                 if (res.user.windUnit) setWindUnit(res.user.windUnit);
                 if (res.user.currentUnit) setCurrentUnit(res.user.currentUnit);
-                setIsLoginModalOpen(false);
+                setIsConfigModalOpen(false);
               }
             });
           }
@@ -335,8 +336,8 @@ export function App() {
         setIsSpotListModalOpen(false);
         return true;
       }
-      if (isLoginModalOpen) {
-        setIsLoginModalOpen(false);
+      if (isConfigModalOpen) {
+        setIsConfigModalOpen(false);
         return true;
       }
       if (isHelpModalOpen) {
@@ -372,7 +373,7 @@ export function App() {
     isSpotModalOpen,
     isCatchLogModalOpen,
     isSpotListModalOpen,
-    isLoginModalOpen,
+    isConfigModalOpen,
     isHelpModalOpen,
     isChecklistModalOpen,
     microAdjustSpot,
@@ -456,7 +457,7 @@ export function App() {
             const w = weatherRef.current;
             const m = marineRef.current;
             if (w && m) {
-              const score = calculateBiteScore(spot, w, m, kForecast.tideDayInfo, currentUser?.favoriteSpecies);
+              const score = calculateBiteScore(spot, w, m, kForecast.tideDayInfo, activeFavoriteSpecies);
               setBiteScore(score);
             }
           }
@@ -477,7 +478,7 @@ export function App() {
 
         // 3. ExFish AI 입질 지수 도출 (이미 도착한 KHOA 실측 조위가 있으면 덮어쓰지 않고 우선 유지)
         const latestTide = tideRef.current || tideData;
-        const score = calculateBiteScore(spot, weatherData, marineData, latestTide, currentUser?.favoriteSpecies);
+        const score = calculateBiteScore(spot, weatherData, marineData, latestTide, activeFavoriteSpecies);
         setBiteScore(score);
 
         // 4. 오프라인 대비 메타데이터 로컬 캐싱
@@ -824,7 +825,7 @@ export function App() {
 
               const [w, m] = await getGridWeatherMarine(spot.lat, spot.lng);
 
-              const bScore = calculateBiteScore(spot, w, m, tideData, currentUser?.favoriteSpecies);
+              const bScore = calculateBiteScore(spot, w, m, tideData, activeFavoriteSpecies);
               const envScore = calculateEnvironmentScore(spot, w, m);
               const condScore = calculateFishingCondition(envScore, bScore, windUnit, currentUnit);
               const dist = userLocation
@@ -869,7 +870,7 @@ export function App() {
     return () => {
       isMounted = false;
     };
-  }, [isSpotListModalOpen, spots, userLocation, currentUser?.favoriteSpecies]);
+  }, [isSpotListModalOpen, spots, userLocation, activeFavoriteSpecies]);
 
   // 탭/앱 복귀 시 15분 쿨다운 기반 조건부 동기화 (postgres_changes WAL 폴링 제거)
   React.useEffect(() => {
@@ -916,7 +917,7 @@ export function App() {
         setTide(tideData);
 
         if (weather && marine) {
-          const score = calculateBiteScore(selectedSpot, weather, marine, tideData, currentUser?.favoriteSpecies);
+          const score = calculateBiteScore(selectedSpot, weather, marine, tideData, activeFavoriteSpecies);
           setBiteScore(score);
         }
       } catch (err) {
@@ -925,7 +926,7 @@ export function App() {
     }, 10000);
 
     return () => clearInterval(intervalId);
-  }, [selectedSpot, weather, marine, currentUser?.favoriteSpecies]);
+  }, [selectedSpot, weather, marine, activeFavoriteSpecies]);
 
   // 원격 해양/기상 데이터 15분 주기 배경 갱신 (Open-Meteo 모델 주기와 동기화)
   React.useEffect(() => {
@@ -947,13 +948,13 @@ export function App() {
     return () => clearInterval(weatherIntervalId);
   }, [selectedSpot]);
 
-  // 로그인 유저의 관심 어종(favoriteSpecies) 변경 시, 현재 선택된 포인트의 입질 지수 실시간 재연산
+  // 국가별 관심 어종(activeFavoriteSpecies) 변경 시, 현재 선택된 포인트의 입질 지수 실시간 재연산
   React.useEffect(() => {
     if (selectedSpot && weather && marine && tide) {
-      const score = calculateBiteScore(selectedSpot, weather, marine, tide, currentUser?.favoriteSpecies);
+      const score = calculateBiteScore(selectedSpot, weather, marine, tide, activeFavoriteSpecies);
       setBiteScore(score);
     }
-  }, [selectedSpot, weather, marine, tide, currentUser?.favoriteSpecies]);
+  }, [selectedSpot, weather, marine, tide, activeFavoriteSpecies]);
 
   // 지도 클릭을 통한 새 포인트 추가 트리거
   const handleMapClickForNewSpot = (lat: number, lng: number) => {
@@ -1290,12 +1291,12 @@ export function App() {
         const nextTide = res.tideDayInfo;
         setTide(nextTide);
         if (weather && marine) {
-          setBiteScore(calculateBiteScore(selectedSpot, weather, marine, nextTide, currentUser?.favoriteSpecies));
+          setBiteScore(calculateBiteScore(selectedSpot, weather, marine, nextTide, activeFavoriteSpecies));
         }
       })
       .catch(() => {
         if (!cancelled && weather && marine && tide) {
-          setBiteScore(calculateBiteScore(selectedSpot, weather, marine, tide, currentUser?.favoriteSpecies));
+          setBiteScore(calculateBiteScore(selectedSpot, weather, marine, tide, activeFavoriteSpecies));
         }
       });
     return () => {
@@ -1518,27 +1519,22 @@ export function App() {
             )}
         </div>
 
-        {/* 툴바: 환경 설정 + PC 웹 로그인 / 회원 정보 버튼 (국가 선택은 Config 내부 전용) */}
+        {/* 툴바: 통합 환경 설정 · 계정 정보 버튼 (단일 카드) */}
         <div className="flex items-center gap-1.5 shrink-0 text-xs">
           <button
             onClick={() => setIsConfigModalOpen(true)}
-            className="flex items-center justify-center p-2 rounded-lg border border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700 hover:text-white text-xs font-semibold transition"
-            title={t('nav.settings', undefined, appConfig.uiLocale)}
+            className="relative flex items-center justify-center p-2 rounded-lg border border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700 hover:text-white text-xs font-semibold transition"
+            title={
+              currentUser
+                ? `${t('nav.settings', undefined, appConfig.uiLocale)} · ${currentUser.customNickname || currentUser.name}`
+                : t('nav.settings', undefined, appConfig.uiLocale)
+            }
             aria-label={t('nav.settings', undefined, appConfig.uiLocale)}
           >
             <Settings size={15} className="text-cyan-400" />
-          </button>
-          <button
-            onClick={() => setIsLoginModalOpen(true)}
-            className={`hidden md:flex items-center justify-center p-2 rounded-lg border text-xs font-semibold transition ${
-              currentUser
-                ? 'bg-slate-800/90 border-slate-700 text-cyan-300 hover:bg-slate-700 hover:text-white'
-                : 'bg-gradient-to-r from-cyan-600/30 to-blue-600/30 border-cyan-500/50 text-cyan-300 hover:bg-cyan-600/40 hover:text-white shadow-sm'
-            }`}
-            title={currentUser ? `${t('nav.account', undefined, appConfig.uiLocale)}: ${currentUser.id}` : t('nav.login', undefined, appConfig.uiLocale)}
-            aria-label={currentUser ? t('nav.account', undefined, appConfig.uiLocale) : t('nav.login', undefined, appConfig.uiLocale)}
-          >
-            {currentUser ? <User size={16} className="text-cyan-400" /> : <LogIn size={16} className="text-cyan-400" />}
+            {currentUser && (
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 ring-1 ring-slate-900" />
+            )}
           </button>
         </div>
       </header>
@@ -1609,28 +1605,6 @@ export function App() {
               aria-label={t('nav.tackle', undefined, appConfig.uiLocale)}
             >
               <Sliders size={13} />
-            </button>
-
-            {/* 모바일 화면 전용 로그인 버튼 (아이콘 전용) */}
-            <button
-              onClick={() => setIsLoginModalOpen(true)}
-              className={`md:hidden flex items-center justify-center p-1.5 rounded-lg border text-xs font-semibold transition ${
-                currentUser
-                  ? 'bg-slate-800/90 border-slate-700 text-cyan-300'
-                  : 'bg-cyan-600/30 border-cyan-500/50 text-cyan-300'
-              }`}
-              title={
-                currentUser
-                  ? `${t('nav.account', undefined, appConfig.uiLocale)}: ${currentUser.id}`
-                  : t('nav.login', undefined, appConfig.uiLocale)
-              }
-              aria-label={
-                currentUser
-                  ? `${t('nav.account', undefined, appConfig.uiLocale)}: ${currentUser.id}`
-                  : t('nav.login', undefined, appConfig.uiLocale)
-              }
-            >
-              {currentUser ? <User size={14} className="text-cyan-400" /> : <LogIn size={14} className="text-cyan-400" />}
             </button>
           </div>
 
@@ -1768,6 +1742,14 @@ export function App() {
             userCoords={userLocation}
             uiMode={appConfig.uiMode}
             uiLocale={appConfig.uiLocale}
+            onUpdateSpotCalibration={(spotId, calib) => {
+              setSpots((prev) =>
+                prev.map((s) => (s.id === spotId ? { ...s, depth_calibration: calib } : s))
+              );
+              setSelectedSpot((prev) =>
+                prev && prev.id === spotId ? { ...prev, depth_calibration: calib } : prev
+              );
+            }}
           />
         </div>
 
@@ -1781,7 +1763,7 @@ export function App() {
               tide={tide}
               biteScore={biteScore}
               catchLogs={spotLogs}
-              favoriteSpecies={currentUser?.favoriteSpecies}
+              favoriteSpecies={activeFavoriteSpecies}
               windUnit={windUnit}
               currentUnit={currentUnit}
               currentUser={currentUser}
@@ -1840,7 +1822,7 @@ export function App() {
               tide={tide}
               biteScore={biteScore}
               catchLogs={spotLogs}
-              favoriteSpecies={currentUser?.favoriteSpecies}
+              favoriteSpecies={activeFavoriteSpecies}
               windUnit={windUnit}
               currentUnit={currentUnit}
               currentUser={currentUser}
@@ -1967,40 +1949,6 @@ export function App() {
         onSelectSpot={(sp) => handleSelectSpot(sp, true, true)}
       />
 
-      {/* 간편 로그인 및 계정/환경 설정 모달 */}
-      <LoginModal
-        isOpen={isLoginModalOpen}
-        onClose={() => setIsLoginModalOpen(false)}
-        currentUser={currentUser}
-        onLogin={(user) => {
-          setCurrentUser(user);
-          if (user.windUnit) setWindUnit(user.windUnit);
-          if (user.currentUnit) setCurrentUnit(user.currentUnit);
-        }}
-        onLogout={() => {
-          setCurrentUser(null);
-          import('./utils/cloudDb').then((m) => m.clearPrivateLocalCaches()).catch(() => {});
-        }}
-        onUpdateFavorites={(favorites) => {
-          if (currentUser) {
-            setCurrentUser({ ...currentUser, favoriteSpecies: favorites });
-          }
-        }}
-        windUnit={windUnit}
-        currentUnit={currentUnit}
-        onChangeWindUnit={setWindUnit}
-        onChangeCurrentUnit={setCurrentUnit}
-        mapProvider={mapProvider}
-        onChangeMapProvider={handleChangeMapProvider}
-        mapSecondaryLang={mapSecondaryLang}
-        onChangeMapSecondaryLang={handleChangeMapSecondaryLang}
-        uiLocale={appConfig.uiLocale}
-        onOpenConfig={() => {
-          setIsLoginModalOpen(false);
-          setIsConfigModalOpen(true);
-        }}
-      />
-
       {/* 입질 종합 지수 평가 기준 설명 헬프 모달 */}
       <BiteScoreHelpModal
         isOpen={isHelpModalOpen}
@@ -2038,12 +1986,27 @@ export function App() {
         onComplete={handleUpdateAppConfig}
       />
 
-      {/* 글로벌 환경 설정 모달 (Basic/Expert, 국가/언어, .exfish 백업, 데이터 출처) */}
+      {/* 통합 환경 설정 · 계정 정보 모달 (계정, 국가별 관심 어종, Basic/Expert, 단위계, .exfish 백업) */}
       <ConfigModal
         isOpen={isConfigModalOpen}
         config={appConfig}
         onChangeConfig={handleUpdateAppConfig}
         onClose={() => setIsConfigModalOpen(false)}
+        currentUser={currentUser}
+        onLogin={(user) => {
+          setCurrentUser(user);
+          if (user.windUnit) setWindUnit(user.windUnit);
+          if (user.currentUnit) setCurrentUnit(user.currentUnit);
+        }}
+        onLogout={() => {
+          setCurrentUser(null);
+          import('./utils/cloudDb').then((m) => m.clearPrivateLocalCaches()).catch(() => {});
+        }}
+        onUpdateFavorites={(favorites) => {
+          if (currentUser) {
+            setCurrentUser({ ...currentUser, favoriteSpecies: favorites });
+          }
+        }}
       />
     </div>
   );

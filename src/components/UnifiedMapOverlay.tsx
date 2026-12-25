@@ -17,6 +17,7 @@ import { findNearestKhoaStation } from '../utils/tideService';
 import { resolveUnifiedWaterDepth } from '../utils/depthSinkEngine';
 import { triggerHaptic } from '../utils/nativeBridge';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
+import type { UiMode } from '../core/config/countryManifest';
 import { formatDepthSi, formatDistanceSi, formatWeightSi } from '../core/units/siBoundary';
 import { t } from '../i18n';
 import {
@@ -34,6 +35,7 @@ const SCOPE_LABELS: Record<string, string> = {
 
 export interface UnifiedMapOverlayProps extends SharedMapCanvasProps {
   mapProvider: MapProvider;
+  uiMode?: UiMode;
 }
 
 /**
@@ -43,6 +45,7 @@ export interface UnifiedMapOverlayProps extends SharedMapCanvasProps {
  */
 export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
   mapProvider,
+  uiMode: uiModeProp,
   center,
   level,
   digitalZoom,
@@ -555,6 +558,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
     return { target, isConfig, originPt, items, draft };
   })();
 
+  const uiMode: UiMode = uiModeProp ?? getCachedAppConfig().uiMode ?? 'basic';
   const myLocPt = myLocation ? project(myLocation.lat, myLocation.lng) : null;
   const myLocAccPx =
     myLocation && gpsAccuracy && gpsAccuracy > 0
@@ -727,8 +731,8 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                   markerEnd="url(#exfish-arrow-sky)"
                 />
               )}
-              {/* 공기역학 편류 기준 호선 & 오프셋 & 오렌지 실제 착수 호선 */}
-              {tacticalHudData.hasCasting && tacticalHudData.windData && (
+              {/* 공기역학 편류 기준 호선 & 오프셋 & 오렌지 실제 착수 호선 (Expert 전용) */}
+              {uiMode === 'expert' && tacticalHudData.hasCasting && tacticalHudData.windData && (
                 <>
                   {tacticalHudData.windData.targetArcAttr && (
                     <polyline
@@ -793,7 +797,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                     strokeOpacity={0.95}
                     markerEnd="url(#exfish-arrow-blue)"
                   />
-                  {tacticalHudData.subsurfaceEndPt && (
+                  {uiMode === 'expert' && tacticalHudData.subsurfaceEndPt && (
                     <line
                       x1={tacticalHudData.tipPt.x}
                       y1={tacticalHudData.tipPt.y}
@@ -1069,7 +1073,8 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                 </div>
               )}
 
-              {tacticalHudData.hasCasting &&
+              {uiMode === 'expert' &&
+                tacticalHudData.hasCasting &&
                 tacticalHudData.windData?.driftBadges.map((db, idx) =>
                   db.pt ? (
                     <div

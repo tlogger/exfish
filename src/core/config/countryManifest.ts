@@ -35,6 +35,11 @@ export const DEFAULT_LOCALE_BY_REGION: Record<RegionCode, UiLocale> = {
   JP: 'ja',
 };
 
+export const DEFAULT_FAVORITE_SPECIES_BY_REGION: Record<RegionCode, string[]> = {
+  KR: ['우럭', '광어'],
+  JP: ['マアジ', 'アオリイカ'],
+};
+
 export interface AppConfigV2 {
   onboarded: boolean;
   uiLocale: UiLocale;
@@ -44,6 +49,8 @@ export interface AppConfigV2 {
   mapProvider: MapProvider;
   mapSecondaryLang: MapSecondaryLang;
   homeRegion: RegionCode;
+  /** 국가별 관심 대상어종 (국가 전환 시 해당 국가 선택 목록 자동 복원) */
+  favoriteSpeciesByRegion?: Partial<Record<RegionCode, string[]>>;
 }
 
 export interface SpotGeoContext {

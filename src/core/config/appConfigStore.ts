@@ -1,6 +1,7 @@
 import type { MapProvider, MapSecondaryLang } from '../../types';
 import {
   type AppConfigV2,
+  DEFAULT_FAVORITE_SPECIES_BY_REGION,
   type RegionCode,
   enforceMapProviderForRegion,
 } from './countryManifest';
@@ -56,6 +57,12 @@ function parseSecondaryLang(raw: string | null): MapSecondaryLang {
   return 'ko';
 }
 
+export function getActiveFavoriteSpecies(config: AppConfigV2): string[] {
+  const saved = config.favoriteSpeciesByRegion?.[config.homeRegion];
+  if (Array.isArray(saved) && saved.length > 0) return saved;
+  return DEFAULT_FAVORITE_SPECIES_BY_REGION[config.homeRegion] ?? DEFAULT_FAVORITE_SPECIES_BY_REGION.KR;
+}
+
 export function createDefaultAppConfig(homeRegion: RegionCode = 'KR'): AppConfigV2 {
   const isJp = homeRegion === 'JP';
   return {
@@ -66,6 +73,10 @@ export function createDefaultAppConfig(homeRegion: RegionCode = 'KR'): AppConfig
     mapProvider: enforceMapProviderForRegion(isJp ? 'osm' : 'kakao', homeRegion),
     mapSecondaryLang: isJp ? 'ja' : 'ko',
     homeRegion,
+    favoriteSpeciesByRegion: {
+      KR: [...DEFAULT_FAVORITE_SPECIES_BY_REGION.KR],
+      JP: [...DEFAULT_FAVORITE_SPECIES_BY_REGION.JP],
+    },
   };
 }
 
@@ -89,6 +100,10 @@ export function loadAppConfig(storageArg?: Storage | null): AppConfigV2 {
         mapProvider: enforceMapProviderForRegion(parsed.mapProvider ?? (homeRegion === 'JP' ? 'osm' : 'kakao'), homeRegion),
         mapSecondaryLang: parseSecondaryLang(parsed.mapSecondaryLang ?? (homeRegion === 'JP' ? 'ja' : 'ko')),
         homeRegion,
+        favoriteSpeciesByRegion: parsed.favoriteSpeciesByRegion ?? {
+          KR: [...DEFAULT_FAVORITE_SPECIES_BY_REGION.KR],
+          JP: [...DEFAULT_FAVORITE_SPECIES_BY_REGION.JP],
+        },
       };
       cachedConfig = normalized;
       return normalized;
