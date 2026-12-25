@@ -3,7 +3,14 @@ import { findNearestKhoaStation, isOverseasCoordinate } from './tideService';
 import { getCachedKhoaRoms, getCachedKhoaWind, getCachedKhoaWaterTemp } from './khoaCache';
 import { isNativePlatform } from './nativeBridge';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
-import type { UiLocale } from '../core/config/countryManifest';
+import type { DirectionConvention, UiLocale } from '../core/config/countryManifest';
+import {
+  formatCompass16,
+  formatCurrentDirectionSi,
+  formatCurrentSi,
+  formatWindDirectionSi,
+  formatWindSi,
+} from '../core/units/siBoundary';
 
 function activeLocale(locale?: UiLocale): UiLocale {
   return locale ?? getCachedAppConfig().uiLocale ?? 'ko';
@@ -46,24 +53,16 @@ export function getWeatherText(code: number, locale?: UiLocale): string {
 
 /** 0-360° 방위각을 16방위 다국어 텍스트로 변환 */
 export function getCompassDirection(deg: number, locale?: UiLocale): string {
-  const loc = activeLocale(locale);
-  const table: Record<UiLocale, string[]> = {
-    ko: ['북', '북북동', '북동', '동북동', '동', '동남동', '남동', '남남동', '남', '남남서', '남서', '서남서', '서', '서북서', '북서', '북북서'],
-    ja: ['北', '北北東', '北東', '東北東', '東', '東南東', '南東', '南南東', '南', '南南西', '南西', '西南西', '西', '西北西', '北西', '北北西'],
-    en: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'],
-  };
-  const norm = ((Number(deg) || 0) % 360 + 360) % 360;
-  const index = Math.round(norm / 22.5) % 16;
-  return table[loc][index];
+  return formatCompass16(deg, activeLocale(locale));
 }
 
-/** 다국어 풍향 표기 (바람이 불어오는 방위 기준) */
-export function getWindDirectionKor(deg: number, locale?: UiLocale): string {
-  const loc = activeLocale(locale);
-  const dir = getCompassDirection(deg, loc);
-  if (loc === 'ja') return `${dir}風`;
-  if (loc === 'en') return `${dir} wind`;
-  return `${dir}풍`;
+/** 다국어 풍향 표기 (활성 국가/사용자의 풍향 관행 'from' | 'to' 반영 — 내부 입력은 항상 SI FROM 각도) */
+export function getWindDirectionKor(
+  deg: number,
+  locale?: UiLocale,
+  convention?: DirectionConvention
+): string {
+  return formatWindDirectionSi(deg, activeLocale(locale), convention);
 }
 
 /** 풍향 각도(From)로부터 실제 바람이 불어가는 이동 방향(From -> To) 설명 반환 */
@@ -79,17 +78,13 @@ export function getWindFlowDescKor(deg: number, locale?: UiLocale): string {
   return `${dirs8[loc][Math.round(normFrom / 45) % 8]}→${dirs8[loc][Math.round(normTo / 45) % 8]}`;
 }
 
-/** 조류·해류 유향(물이 흘러가는 방향, To) 다국어 표기 */
-export function getCurrentDirectionKor(deg: number, locale?: UiLocale): string {
-  const loc = activeLocale(locale);
-  const table: Record<UiLocale, string[]> = {
-    ko: ['북류', '북동류', '동류', '남동류', '남류', '남서류', '서류', '북서류'],
-    ja: ['北流', '北東流', '東流', '南東流', '南流', '南西流', '西流', '北西流'],
-    en: ['N flow', 'NE flow', 'E flow', 'SE flow', 'S flow', 'SW flow', 'W flow', 'NW flow'],
-  };
-  const norm = ((Number(deg) || 0) % 360 + 360) % 360;
-  const index = Math.round(norm / 45) % 8;
-  return table[loc][index];
+/** 조류·해류 유향 다국어 표기 (활성 국가/사용자의 조류 방향 관행 'to' | 'from' 반영 — 내부 입력은 항상 SI TO 각도) */
+export function getCurrentDirectionKor(
+  deg: number,
+  locale?: UiLocale,
+  convention?: DirectionConvention
+): string {
+  return formatCurrentDirectionSi(deg, activeLocale(locale), convention);
 }
 
 interface CachedItem<T> {
@@ -570,31 +565,13 @@ export function getWindyWebUrl(lat: number, lng: number): string {
   return `https://www.windy.com/${latFormatted}/${lngFormatted}?${latFormatted},${lngFormatted},13,i:pressure,p:cities,m:eHmajGb`;
 }
 
-/** 단위 변환 헬퍼 */
-export function formatWindSpeed(valMs: number, unit: 'ms' | 'knot' | 'kmh' | 'mph'): string {
-  switch (unit) {
-    case 'knot':
-      return `${(valMs * 1.94384).toFixed(1)} kt`;
-    case 'kmh':
-      return `${(valMs * 3.6).toFixed(1)} km/h`;
-    case 'mph':
-      return `${(valMs * 2.23694).toFixed(1)} mph`;
-    case 'ms':
-    default:
-      return `${valMs.toFixed(1)} m/s`;
-  }
+/** 단위 변환 헬퍼 (SI 경계 위임) */
+export function formatWindSpeed(valMs: number, unit?: 'ms' | 'knot' | 'kmh' | 'mph'): string {
+  return formatWindSi(valMs, unit);
 }
 
-export function formatCurrentVelocity(valMs: number, unit: 'knot' | 'ms' | 'cms'): string {
-  switch (unit) {
-    case 'knot':
-      return `${(valMs * 1.94384).toFixed(1)} kt`;
-    case 'cms':
-      return `${(valMs * 100).toFixed(0)} cm/s`;
-    case 'ms':
-    default:
-      return `${valMs.toFixed(2)} m/s`;
-  }
+export function formatCurrentVelocity(valMs: number, unit?: 'knot' | 'ms' | 'cms'): string {
+  return formatCurrentSi(valMs, unit);
 }
 
 export interface SwellRisk {

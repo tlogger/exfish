@@ -16,6 +16,7 @@ export type AuthMode = 'kr_social' | 'hidden_local_only';
 export type WeightUnit = 'g' | 'oz' | 'gou';
 export type DepthUnit = 'm' | 'ft';
 export type TempUnit = 'C' | 'F';
+export type DirectionConvention = 'from' | 'to';
 
 export interface UnitPreset {
   windUnit: WindUnit;
@@ -23,6 +24,10 @@ export interface UnitPreset {
   weightUnit: WeightUnit;
   depthUnit: DepthUnit;
   tempUnit: TempUnit;
+  /** 풍향 표기/입력 관행: 'from'=바람이 불어오는 방향(한국/일본 기상청 표준), 'to'=바람이 불어가는 방향 */
+  windDirectionConvention: DirectionConvention;
+  /** 조류 방향 표기/입력 관행: 'to'=물이 흘러가는 방향(해양학/KHOA/JMA 표준), 'from'=물이 오는 방향 */
+  currentDirectionConvention: DirectionConvention;
 }
 
 export const DEFAULT_LOCALE_BY_REGION: Record<RegionCode, UiLocale> = {
@@ -71,6 +76,8 @@ export const COUNTRY_MANIFESTS: Record<RegionCode, CountryManifest> = {
       weightUnit: 'g',
       depthUnit: 'm',
       tempUnit: 'C',
+      windDirectionConvention: 'from',
+      currentDirectionConvention: 'to',
     },
     visibleRigIds: ['jighead_worm', 'metal_jig', 'hardbait', 'iso_float', 'bombarda', 'egi', 'surf'],
     defaultSurfProfileId: 'kr_default',
@@ -86,6 +93,8 @@ export const COUNTRY_MANIFESTS: Record<RegionCode, CountryManifest> = {
       weightUnit: 'g',
       depthUnit: 'm',
       tempUnit: 'C',
+      windDirectionConvention: 'from',
+      currentDirectionConvention: 'to',
     },
     visibleRigIds: ['jighead_worm', 'metal_jig', 'hardbait', 'iso_float', 'bombarda', 'egi', 'surf'],
     defaultSurfProfileId: 'jp_nage',

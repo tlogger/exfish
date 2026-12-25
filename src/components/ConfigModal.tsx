@@ -6,6 +6,7 @@ import {
   enforceMapProviderForRegion,
   type AppConfigV2,
   type DepthUnit,
+  type DirectionConvention,
   type RegionCode,
   type StorageMode,
   type TempUnit,
@@ -43,6 +44,10 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
   const activeWeightUnit: WeightUnit = config.unitOverrides?.weightUnit ?? manifest.unitPreset.weightUnit;
   const activeDepthUnit: DepthUnit = config.unitOverrides?.depthUnit ?? manifest.unitPreset.depthUnit;
   const activeTempUnit: TempUnit = config.unitOverrides?.tempUnit ?? manifest.unitPreset.tempUnit;
+  const activeWindDirConv: DirectionConvention =
+    config.unitOverrides?.windDirectionConvention ?? manifest.unitPreset.windDirectionConvention;
+  const activeCurrentDirConv: DirectionConvention =
+    config.unitOverrides?.currentDirectionConvention ?? manifest.unitPreset.currentDirectionConvention;
 
   const update = (patch: Partial<AppConfigV2>) => {
     const nextRegion = patch.homeRegion ?? config.homeRegion;
@@ -299,6 +304,56 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                     }`}
                   >
                     °{u}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1">
+              <div className="text-[11px] text-slate-400">
+                {locale === 'ja' ? '風向表記' : locale === 'en' ? 'Wind Dir Convention' : '풍향 표기 관행'}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(['from', 'to'] as DirectionConvention[]).map((conv) => (
+                  <button
+                    key={conv}
+                    type="button"
+                    onClick={() =>
+                      update({ unitOverrides: { ...config.unitOverrides, windDirectionConvention: conv } })
+                    }
+                    className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${
+                      activeWindDirConv === conv
+                        ? 'border-cyan-400 bg-cyan-500/15 text-white'
+                        : 'border-slate-700 bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {conv === 'from'
+                      ? (locale === 'ja' ? '吹いてくる方向 (From)' : locale === 'en' ? 'From (Met)' : '오는 방향 (From)')
+                      : (locale === 'ja' ? '吹いていく方向 (To)' : locale === 'en' ? 'Toward (To)' : '가는 방향 (To)')}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1">
+              <div className="text-[11px] text-slate-400">
+                {locale === 'ja' ? '流向表記' : locale === 'en' ? 'Current Dir Convention' : '조류 방향 관행'}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(['to', 'from'] as DirectionConvention[]).map((conv) => (
+                  <button
+                    key={conv}
+                    type="button"
+                    onClick={() =>
+                      update({ unitOverrides: { ...config.unitOverrides, currentDirectionConvention: conv } })
+                    }
+                    className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${
+                      activeCurrentDirConv === conv
+                        ? 'border-cyan-400 bg-cyan-500/15 text-white'
+                        : 'border-slate-700 bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {conv === 'to'
+                      ? (locale === 'ja' ? '流れる方向 (To)' : locale === 'en' ? 'Toward (Ocean)' : '가는 방향 (To)')
+                      : (locale === 'ja' ? '流れてくる方向 (From)' : locale === 'en' ? 'From' : '오는 방향 (From)')}
                   </button>
                 ))}
               </div>

@@ -1,51 +1,36 @@
 import type { CurrentUnit, WindUnit } from '../types';
-import type { DepthUnit, TempUnit, WeightUnit } from '../core/config/countryManifest';
+import type { DepthUnit, TempUnit, UiLocale, WeightUnit } from '../core/config/countryManifest';
+import {
+  formatCurrentSi,
+  formatDepthSi,
+  formatDistanceSi,
+  formatTempSi,
+  formatWeightSi,
+  formatWindSi,
+} from '../core/units/siBoundary';
 
-export function formatWind(valMs: number, unit: WindUnit): string {
-  switch (unit) {
-    case 'knot':
-      return `${(valMs * 1.94384).toFixed(1)} kt`;
-    case 'kmh':
-      return `${(valMs * 3.6).toFixed(1)} km/h`;
-    case 'mph':
-      return `${(valMs * 2.23694).toFixed(1)} mph`;
-    case 'ms':
-    default:
-      return `${valMs.toFixed(1)} m/s`;
-  }
+export function formatWind(valMs: number, unit?: WindUnit): string {
+  return formatWindSi(valMs, unit);
 }
 
-export function formatCurrent(valMs: number, unit: CurrentUnit): string {
-  switch (unit) {
-    case 'knot':
-      return `${(valMs * 1.94384).toFixed(1)} kt`;
-    case 'cms':
-      return `${(valMs * 100).toFixed(0)} cm/s`;
-    case 'ms':
-    default:
-      return `${valMs.toFixed(2)} m/s`;
-  }
+export function formatCurrent(valMs: number, unit?: CurrentUnit): string {
+  return formatCurrentSi(valMs, unit);
 }
 
-export function formatWeight(grams: number, unit: WeightUnit): string {
-  if (unit === 'oz') {
-    return `${(grams / 28.3495).toFixed(2)} oz`;
-  }
-  return grams >= 10 ? `${Math.round(grams)} g` : `${grams.toFixed(1)} g`;
+export function formatWeight(grams: number, unit?: WeightUnit, locale?: UiLocale): string {
+  return formatWeightSi(grams, unit, locale);
 }
 
-export function formatDepth(meters: number, unit: DepthUnit): string {
-  if (unit === 'ft') {
-    return `${(meters * 3.28084).toFixed(1)} ft`;
-  }
-  return `${meters.toFixed(1)} m`;
+export function formatDepth(meters: number, unit?: DepthUnit): string {
+  return formatDepthSi(meters, unit, 1);
 }
 
-export function formatTemp(celsius: number, unit: TempUnit): string {
-  if (unit === 'F') {
-    return `${((celsius * 9) / 5 + 32).toFixed(1)}°F`;
-  }
-  return `${celsius.toFixed(1)}°C`;
+export function formatDistance(meters: number, unit?: DepthUnit): string {
+  return formatDistanceSi(meters, unit);
+}
+
+export function formatTemp(celsius: number, unit?: TempUnit): string {
+  return formatTempSi(celsius, unit, true);
 }
 
 /** 일본 전통 봉돌/구멍찌 호수(00·B·3B·1号) → 그램(g) 환산표 */

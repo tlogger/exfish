@@ -24,6 +24,14 @@ import { findNearestKhoaStation, isOverseasCoordinate } from '../utils/tideServi
 import { loadTacklePresetStore, saveCurrentRigAsPreset, type TacklePresetStore } from '../utils/tacklePresets';
 import { REEL_SPOOL_DIA_MM, type LineMaterial } from '../utils/physicsEngine';
 import type { UiLocale, UiMode } from '../core/config/countryManifest';
+import {
+  formatDepthSi,
+  formatDistanceSi,
+  formatTempSi,
+  formatWeightSi,
+  getActiveUnitPreset,
+  windDirectionFromSi,
+} from '../core/units/siBoundary';
 import { t } from '../i18n';
 import {
   getSavedTackleConfig,
@@ -1441,14 +1449,14 @@ export const MapView: React.FC<MapViewProps> = ({
                   <div className="bg-slate-950/80 rounded-xl px-2.5 py-2 border border-cyan-500/30 space-y-1 text-[11px] font-mono">
                     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                       <span className="text-slate-300">
-                        {t('tackle.cast', undefined, uiLocale)} <strong className="text-cyan-300 text-xs">{tackleConfig.calibratedDistanceMeters}m</strong>
-                        <span className="text-slate-500 text-[10px]"> ({tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams}g)</span>
+                        {t('tackle.cast', undefined, uiLocale)} <strong className="text-cyan-300 text-xs">{formatDistanceSi(tackleConfig.calibratedDistanceMeters)}</strong>
+                        <span className="text-slate-500 text-[10px]"> ({formatWeightSi(tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams, undefined, uiLocale)})</span>
                       </span>
                       <span className="text-slate-300">
-                        {t('tackle.depth', undefined, uiLocale)} <strong className="text-sky-300">{isExposed ? '0m' : `${depthM.toFixed(1)}m`}</strong>
+                        {t('tackle.depth', undefined, uiLocale)} <strong className="text-sky-300">{isExposed ? '0' : formatDepthSi(depthM)}</strong>
                       </span>
                       <span className="text-slate-300">
-                        {t('tackle.current', undefined, uiLocale)} <strong className="text-emerald-300">{currentVel.toFixed(1)}m/s</strong>
+                        {t('tackle.current', undefined, uiLocale)} <strong className="text-emerald-300">{formatCurrentVelocity(currentVel, currentUnit)}</strong>
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 pt-1 border-t border-slate-800/80 text-[10.5px] sm:text-[11px]">
@@ -2753,10 +2761,10 @@ export const MapView: React.FC<MapViewProps> = ({
               </span>
 
               <span className="font-mono font-bold text-amber-300 text-[13px] leading-none">
-                {weather.temp.toFixed(1)}°
+                {formatTempSi(weather.temp)}
               </span>
 
-              <div className="flex items-center gap-1 text-cyan-300 leading-none font-bold" title={`${uiLocale === 'ja' ? '風向' : uiLocale === 'en' ? 'Wind Dir' : '풍향'} ${Math.round(weather.windDirection)}°`}>
+              <div className="flex items-center gap-1 text-cyan-300 leading-none font-bold" title={`${uiLocale === 'ja' ? '風向' : uiLocale === 'en' ? 'Wind Dir' : '풍향'} ${Math.round(windDirectionFromSi(weather.windDirection, getActiveUnitPreset().windDirectionConvention))}°`}>
                 <div
                   className="w-3.5 h-3.5 flex items-center justify-center text-[10px] font-bold"
                   style={{ transform: `rotate(${weather.windDirection}deg)` }}
@@ -2776,7 +2784,7 @@ export const MapView: React.FC<MapViewProps> = ({
               {marine?.seaSurfaceTemp !== undefined && (
                 <span className="text-[12px] font-mono text-rose-300 font-bold leading-none flex items-center gap-0.5">
                   <span className="text-[11px]">🌡️</span>
-                  <span>{marine.seaSurfaceTemp.toFixed(1)}°</span>
+                  <span>{formatTempSi(marine.seaSurfaceTemp)}</span>
                 </span>
               )}
 

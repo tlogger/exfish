@@ -26,6 +26,7 @@ import {
 import { getDistanceKm } from '../utils/tideEngine';
 import { localizeSpeciesName, localizeSpotType } from '../core/ecology/speciesRegistry';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
+import { formatDepthSi, formatTempSi } from '../core/units/siBoundary';
 import type { UiLocale } from '../core/config/countryManifest';
 
 export type SpotSortOption = 'BITESCORE' | 'DISTANCE' | 'NAME' | 'LATEST';
@@ -392,15 +393,15 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
                         {formatCurrentVelocity(env.currentVel, currentUnit)}
                       </span>
                       <span className="text-slate-600">·</span>
-                      <span className="text-rose-300 font-semibold">{L.sst} {env.seaTemp.toFixed(1)}°</span>
+                      <span className="text-rose-300 font-semibold">{L.sst} {formatTempSi(env.seaTemp)}</span>
                       <span className="text-slate-600">·</span>
                       <span className="text-blue-200 font-sans">
-                        <strong className="font-mono">{env.temp.toFixed(1)}°</strong> {env.weatherText}
+                        <strong className="font-mono">{formatTempSi(env.temp)}</strong> {env.weatherText}
                       </span>
                       <span className="text-slate-600">·</span>
                       <span className="text-cyan-200 font-sans font-semibold">{env.mulText}</span>
                       <span className="text-slate-600">·</span>
-                      <span className="text-indigo-200">{L.wave} {env.waveHeight.toFixed(1)}m</span>
+                      <span className="text-indigo-200">{L.wave} {formatDepthSi(env.waveHeight)}</span>
                       <span className="text-slate-600">·</span>
                       <span className="text-amber-300 font-semibold">{env.tideHeight}cm</span>
                     </div>

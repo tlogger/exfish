@@ -17,6 +17,7 @@ import { findNearestKhoaStation } from '../utils/tideService';
 import { resolveUnifiedWaterDepth } from '../utils/depthSinkEngine';
 import { triggerHaptic } from '../utils/nativeBridge';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
+import { formatDepthSi, formatDistanceSi, formatWeightSi } from '../core/units/siBoundary';
 import { t } from '../i18n';
 import {
   calculateDestinationPoint,
@@ -1014,11 +1015,11 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                             <span>
                               {tacticalHudData.landingDepthInfo.isExposed
                                 ? exposedTxt
-                                : `${t('tackle.depth', undefined, uiLoc)} ${tacticalHudData.landingDepth.toFixed(1)}m`}
+                                : `${t('tackle.depth', undefined, uiLoc)} ${formatDepthSi(tacticalHudData.landingDepth)}`}
                             </span>
                             {tacticalHudData.sinkPhysics.driftDistanceM > 0.3 && (
                               <span className="text-emerald-300">
-                                , {t('tackle.drift', undefined, uiLoc)} +{tacticalHudData.sinkPhysics.driftDistanceM}m
+                                , {t('tackle.drift', undefined, uiLoc)} +{formatDepthSi(tacticalHudData.sinkPhysics.driftDistanceM)}
                               </span>
                             )}
                           </div>
@@ -1032,7 +1033,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                             </span>
                             {tacticalHudData.sinkPhysics.canReachBottom === false && (
                               <span className="text-rose-400">
-                                · {tacticalHudData.sinkPhysics.recommendedMinWeightG}g+ {recTxt}
+                                · {formatWeightSi(tacticalHudData.sinkPhysics.recommendedMinWeightG ?? 0, undefined, uiLoc)}+ {recTxt}
                               </span>
                             )}
                           </div>
@@ -1085,7 +1086,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                         style={counterScaleStyle}
                         className="px-2 py-0.5 rounded-full bg-slate-950/95 text-orange-400 border border-orange-500 font-extrabold font-mono text-[11px] sm:text-xs shadow-xl select-none whitespace-nowrap flex items-center gap-1"
                       >
-                        <span>{db.actualDistanceM}m</span>
+                        <span>{formatDistanceSi(db.actualDistanceM)}</span>
                         {db.driftDistanceM >= 1.0 && (() => {
                           const uiLoc = getCachedAppConfig().uiLocale;
                           const dirTxt = db.driftAngleDeg > 0
@@ -1093,7 +1094,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                             : (uiLoc === 'ja' ? '左' : uiLoc === 'en' ? 'L' : '좌');
                           return (
                             <span className="text-[10px] text-amber-300 font-semibold">
-                              ({dirTxt} {db.driftDistanceM}m)
+                              ({dirTxt} {formatDepthSi(db.driftDistanceM)})
                             </span>
                           );
                         })()}

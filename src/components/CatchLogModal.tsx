@@ -2,7 +2,20 @@ import React from 'react';
 import { ArrowUp, Clock, Compass, RefreshCw, ShieldAlert } from 'lucide-react';
 import type { CatchLog, CurrentUnit, FishingMethod, TideDayInfo, WeatherData, WindUnit } from '../types';
 import { syncCatchEnvironment, getMinAllowedCatchDateStr, isWithinAllowedCatchWindow } from '../utils/catchSync';
-import { formatCurrentVelocity, formatWindSpeed } from '../utils/weatherApi';
+import { formatCurrentVelocity, formatWindSpeed, getWindDirectionKor } from '../utils/weatherApi';
+import {
+  currentVelocityFromSi,
+  currentVelocityToSi,
+  getActiveUnitPreset,
+  getCurrentUnitLabel,
+  getTempUnitLabel,
+  getWindUnitLabel,
+  tempFromSi,
+  tempToSi,
+  windDirectionFromSi,
+  windSpeedFromSi,
+  windSpeedToSi,
+} from '../core/units/siBoundary';
 import { generatePostMortemReport } from '../utils/postMortemEngine';
 import { SPECIES_ENCYCLOPEDIA } from '../utils/speciesDatabase';
 import { compressImageFile } from '../utils/exifExtractor';
@@ -793,7 +806,9 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
             <div className="p-2.5 rounded-lg bg-slate-900/90 border border-blue-900/50 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="text-slate-300 font-medium">당시 풍향</span>
+                  <span className="text-slate-300 font-medium">
+                    당시 풍향 ({getWindDirectionKor(windDirection)} · {Math.round(windDirectionFromSi(windDirection, getActiveUnitPreset().windDirectionConvention))}°)
+                  </span>
                   <div
                     className="w-6 h-6 rounded-full bg-blue-600/30 border border-blue-400 flex items-center justify-center transition-transform duration-300"
                     style={{ transform: `rotate(${(windDirection + 180) % 360}deg)` }}
@@ -845,41 +860,52 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                 />
               </div>
               <div>
-                <label className="text-slate-400 block mb-0.5">당시 표층 수온 (°C)</label>
+                <label className="text-slate-400 block mb-0.5">
+                  당시 표층 수온 ({getTempUnitLabel()})
+                </label>
                 <input
                   type="number"
                   step="any"
-                  value={waterTemp}
-                  onChange={(e) => setWaterTemp(parseFloat(e.target.value) || 0)}
+                  value={Math.round(tempFromSi(waterTemp, getActiveUnitPreset().tempUnit) * 10) / 10}
+                  onChange={(e) => {
+                    const displayVal = parseFloat(e.target.value);
+                    setWaterTemp(Number.isFinite(displayVal) ? tempToSi(displayVal, getActiveUnitPreset().tempUnit) : 0);
+                  }}
                   className="w-full bg-slate-850 border border-slate-700 rounded p-1.5 text-white"
                 />
               </div>
               <div>
                 <label className="text-slate-400 block mb-0.5">
-                  당시 풍속 (m/s 입력 · {formatWindSpeed(windSpeed, windUnit)})
+                  당시 풍속 ({getWindUnitLabel(windUnit)} 입력 · {formatWindSpeed(windSpeed, windUnit)})
                 </label>
                 <input
                   type="number"
                   step="any"
                   min="0"
-                  max="40"
-                  value={windSpeed}
-                  onChange={(e) => setWindSpeed(parseFloat(e.target.value) || 0)}
+                  max="150"
+                  value={Math.round(windSpeedFromSi(windSpeed, windUnit) * 10) / 10}
+                  onChange={(e) => {
+                    const displayVal = parseFloat(e.target.value);
+                    setWindSpeed(Number.isFinite(displayVal) ? windSpeedToSi(displayVal, windUnit) : 0);
+                  }}
                   className="w-full bg-slate-850 border border-slate-700 rounded p-1.5 text-white"
                 />
               </div>
               <div className="col-span-2">
                 <label className="text-slate-400 block mb-0.5">
-                  당시 조류 속도 (m/s · 시작~종료 평균 또는 EXIF 자동계산)
+                  당시 조류 속도 ({getCurrentUnitLabel(currentUnit)} · 시작~종료 평균 또는 EXIF 자동계산)
                 </label>
                 <div className="flex items-center gap-2">
                   <input
                     type="number"
                     step="any"
                     min="0"
-                    max="10"
-                    value={simCurrentVel}
-                    onChange={(e) => setSimCurrentVel(parseFloat(e.target.value) || 0)}
+                    max="500"
+                    value={Math.round(currentVelocityFromSi(simCurrentVel, currentUnit) * 100) / 100}
+                    onChange={(e) => {
+                      const displayVal = parseFloat(e.target.value);
+                      setSimCurrentVel(Number.isFinite(displayVal) ? currentVelocityToSi(displayVal, currentUnit) : 0);
+                    }}
                     className="w-full bg-slate-850 border border-slate-700 rounded p-1.5 text-white"
                   />
                   <span className="text-emerald-400 text-xs shrink-0 font-medium font-mono">

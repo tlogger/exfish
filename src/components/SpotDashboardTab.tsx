@@ -11,6 +11,7 @@ import type {
 } from '../types';
 import { localizeConditionGrade, type HourlyConditionPoint } from '../utils/fishingCondition';
 import { formatWindSpeed } from '../utils/weatherApi';
+import { formatDepthSi, formatTempSi } from '../core/units/siBoundary';
 import { SpotCompareAndWindCard } from './CompactEnvHud';
 
 export interface SpotDashboardTabProps {
@@ -122,7 +123,7 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
             <span>해양/물때 데이터 일시 지연 — 기상·물때 탭에서 재시도</span>
           </div>
           <ul className="space-y-1 text-xs text-slate-300 pl-1">
-            <li>• 기상: {weather.weatherText} · 기온 {weather.temp.toFixed(1)}°C</li>
+            <li>• 기상: {weather.weatherText} · 기온 {formatTempSi(weather.temp)}</li>
             <li>• 풍속: {formatWindSpeed(weather.windSpeed, windUnit)}</li>
           </ul>
         </div>
@@ -250,7 +251,7 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
               <span>{t('dash.calibrateDepth', undefined, uiLocale)}</span>
               {spot.depth_calibration && (
                 <span className="text-[10px] font-mono text-emerald-300">
-                  ({spot.depth_calibration.depthM.toFixed(1)}m)
+                  ({formatDepthSi(spot.depth_calibration.depthM)})
                 </span>
               )}
             </button>

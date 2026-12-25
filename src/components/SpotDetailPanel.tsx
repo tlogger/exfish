@@ -67,6 +67,12 @@ import { JP_SPECIES_DATABASE } from '../data/jpSpeciesDatabase';
 import { localizeSpeciesName, localizeSpotType, resolveJpEcoregion } from '../core/ecology/speciesRegistry';
 import type { DepthCalibrationRecord } from '../types';
 import type { UiLocale, UiMode } from '../core/config/countryManifest';
+import {
+  formatDepthSi,
+  formatDistanceSi,
+  formatTempSi,
+  formatWeightSi,
+} from '../core/units/siBoundary';
 import { t } from '../i18n';
 import { DepthCalibratorModal } from './DepthCalibratorModal';
 import { resolveRigPhysicsParams } from '../utils/physicsEngine';
@@ -1129,9 +1135,9 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         <div className="inline-flex items-center gap-2 bg-[#1E293B] px-2 py-0.5 rounded-lg border border-slate-700/60 text-[11px] font-mono">
                           <span className="text-slate-100 font-sans font-bold">{headerWeatherText}</span>
                           <span className="text-slate-500">·</span>
-                          <span className="text-slate-300 font-semibold">{airLbl} {headerTemp.toFixed(1)}°C</span>
+                          <span className="text-slate-300 font-semibold">{airLbl} {formatTempSi(headerTemp)}</span>
                           <span className="text-slate-500">·</span>
-                          <span className="text-emerald-300 font-semibold">{sstLbl} {headerWaterTemp > 0 ? `${headerWaterTemp.toFixed(1)}°C` : '--'}</span>
+                          <span className="text-emerald-300 font-semibold">{sstLbl} {headerWaterTemp > 0 ? formatTempSi(headerWaterTemp) : '--'}</span>
                         </div>
                       );
                     })()}
@@ -1896,7 +1902,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                           </div>
                           <div className="mt-0.5 flex items-baseline justify-between gap-1 truncate">
                             <span className={`text-xs font-bold ${isWaveDanger || isWaveWarning ? 'text-amber-300' : 'text-slate-100'}`}>
-                              {simWaveHeight.toFixed(1)}m
+                              {formatDepthSi(simWaveHeight)}
                             </span>
                             <span className="text-[10px] text-slate-400">
                               {marine?.wavePeriod ? `${marine.wavePeriod}${uiLocale === 'ja' ? '秒' : uiLocale === 'en' ? 's' : '초'}` : '-'}
@@ -1915,7 +1921,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                           {uiLocale === 'ja' ? '水深・着底時間' : uiLocale === 'en' ? 'Depth & Sink Time' : '수심 및 안착시간'}
                         </span>
                         <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#1E293B] text-emerald-300 border border-slate-700/60 shrink-0">
-                          {tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams}g
+                          {formatWeightSi(tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams, undefined, uiLocale)}
                         </span>
                         <span className="text-[10px] text-slate-400 truncate">
                           {getTackleShortLabel(tackleConfig, uiLocale)}
@@ -1933,14 +1939,14 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     <div className="space-y-1.5 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                         <span className="text-slate-300">
-                          {t('tackle.cast', undefined, uiLocale)} <strong className="text-emerald-300 font-bold">{selectedCastPhysics.distanceM}m</strong>
-                          <span className="text-slate-400"> ({tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams}g)</span>
+                          {t('tackle.cast', undefined, uiLocale)} <strong className="text-emerald-300 font-bold">{formatDistanceSi(selectedCastPhysics.distanceM)}</strong>
+                          <span className="text-slate-400"> ({formatWeightSi(tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams, undefined, uiLocale)})</span>
                         </span>
                         <span className="text-slate-300">
-                          {t('tackle.depth', undefined, uiLocale)} <strong className="text-slate-100 font-bold">{realDepthResult.isExposed ? (uiLocale === 'ja' ? '干出(0m)' : uiLocale === 'en' ? 'Dry(0m)' : '간출(0m)') : `${realDepthResult.realDepthM.toFixed(1)}m`}</strong>
+                          {t('tackle.depth', undefined, uiLocale)} <strong className="text-slate-100 font-bold">{realDepthResult.isExposed ? (uiLocale === 'ja' ? '干出(0)' : uiLocale === 'en' ? 'Dry(0)' : '간출(0)') : formatDepthSi(realDepthResult.realDepthM)}</strong>
                         </span>
                         <span className="text-slate-300">
-                          {t('tackle.current', undefined, uiLocale)} <strong className="text-emerald-300 font-bold">{simCurrentVel.toFixed(1)}m/s</strong>
+                          {t('tackle.current', undefined, uiLocale)} <strong className="text-emerald-300 font-bold">{formatCurrentVelocity(simCurrentVel, currentUnit)}</strong>
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-1 border-t border-slate-800/80">
@@ -1955,7 +1961,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         </span>
                         {selectedSinkPhysics.driftDistanceM > 0.3 && (
                           <span className="text-slate-300">
-                            {t('tackle.drift', undefined, uiLocale)} <strong className="text-emerald-300 font-bold">+{selectedSinkPhysics.driftDistanceM}m</strong>
+                            {t('tackle.drift', undefined, uiLocale)} <strong className="text-emerald-300 font-bold">+{formatDepthSi(selectedSinkPhysics.driftDistanceM)}</strong>
                           </span>
                         )}
                       </div>

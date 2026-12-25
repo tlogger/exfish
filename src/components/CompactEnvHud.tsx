@@ -7,7 +7,8 @@ import {
   resolveCastCenterDeg,
 } from '../utils/spotComparison';
 import { findWindShadowSpots } from '../utils/windShadowPivot';
-import { getWindDirectionKor } from '../utils/weatherApi';
+import { formatCurrentVelocity, formatWindSpeed, getCurrentDirectionKor, getWindDirectionKor } from '../utils/weatherApi';
+import { currentDirectionFromSi, formatDepthSi, getActiveUnitPreset, windDirectionFromSi } from '../core/units/siBoundary';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 interface CompactEnvHudProps {
@@ -56,14 +57,14 @@ export const CompactEnvHud: React.FC<CompactEnvHudProps> = ({
           </div>
           <div className="mt-1 flex items-center justify-between gap-1">
             <span className="font-bold text-slate-100 text-xs leading-tight tabular-nums">
-              {weather ? `${windSpeed.toFixed(1)}m/s` : '-'}
+              {weather ? formatWindSpeed(windSpeed) : '-'}
             </span>
             {weather ? (
               <span
                 className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#1E293B] text-emerald-300 font-bold text-xs leading-none shrink-0"
                 style={{ transform: `rotate(${windDir}deg)` }}
-                title={`풍향 ${getWindDirectionKor(windDir)} (${Math.round(windDir)}°)`}
-                aria-label={`풍향 ${getWindDirectionKor(windDir)}`}
+                title={`${windLabel} ${getWindDirectionKor(windDir, loc)} (${Math.round(windDirectionFromSi(windDir, getActiveUnitPreset().windDirectionConvention))}°)`}
+                aria-label={`${windLabel} ${getWindDirectionKor(windDir, loc)}`}
               >
                 ↓
               </span>
@@ -81,14 +82,14 @@ export const CompactEnvHud: React.FC<CompactEnvHudProps> = ({
           </div>
           <div className="mt-1 flex items-center justify-between gap-1">
             <span className="font-bold text-slate-100 text-xs leading-tight tabular-nums">
-              {marine ? `${marine.currentVelocity.toFixed(2)}m/s` : '-'}
+              {marine ? formatCurrentVelocity(marine.currentVelocity) : '-'}
             </span>
             {marine ? (
               <span
                 className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#1E293B] text-emerald-300 font-bold text-xs leading-none shrink-0"
                 style={{ transform: `rotate(${marine.currentDirection}deg)` }}
-                title={`조류 방향 ${Math.round(marine.currentDirection)}°`}
-                aria-label={`조류 방향 ${Math.round(marine.currentDirection)}도`}
+                title={`${currLabel} ${getCurrentDirectionKor(marine.currentDirection, loc)} (${Math.round(currentDirectionFromSi(marine.currentDirection, getActiveUnitPreset().currentDirectionConvention))}°)`}
+                aria-label={`${currLabel} ${getCurrentDirectionKor(marine.currentDirection, loc)}`}
               >
                 ↑
               </span>
@@ -106,7 +107,7 @@ export const CompactEnvHud: React.FC<CompactEnvHudProps> = ({
           </div>
           <div className="mt-1 flex items-baseline gap-1 truncate">
             <span className="font-bold text-slate-100 text-xs leading-tight tabular-nums truncate">
-              {marine ? `${marine.waveHeight.toFixed(1)}m, ${Math.round(marine.wavePeriod)}sec` : '-'}
+              {marine ? `${formatDepthSi(marine.waveHeight)}, ${Math.round(marine.wavePeriod)}s` : '-'}
             </span>
           </div>
         </div>

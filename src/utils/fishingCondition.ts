@@ -14,6 +14,7 @@ import type {
 } from '../types';
 import { calculateBiteScore } from './biteScore';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
+import { formatDepthSi, formatTempSi } from '../core/units/siBoundary';
 import type { UiLocale } from '../core/config/countryManifest';
 import {
   classifyRelativeWind,
@@ -341,12 +342,13 @@ export function calculateFishingCondition(
   if (env.rainPenalty >= 18) weatherNotes.push(loc === 'ja' ? '雨による減点' : loc === 'en' ? 'Rain penalty' : '강수 감점');
   else if (env.rainPenalty > 0) weatherNotes.push(loc === 'ja' ? '霧雨・小雨' : loc === 'en' ? 'Light rain' : '이슬비/강수');
   if (env.tempComfortPenalty >= 10 && typeof env.apparentTempC === 'number') {
+    const appStr = formatTempSi(env.apparentTempC);
     weatherNotes.push(
       loc === 'ja'
-        ? `体感 ${env.apparentTempC.toFixed(0)}°C`
+        ? `体感 ${appStr}`
         : loc === 'en'
-        ? `Feels ${env.apparentTempC.toFixed(0)}°C`
-        : `체감 ${env.apparentTempC.toFixed(0)}°C`
+        ? `Feels ${appStr}`
+        : `체감 ${appStr}`
     );
   }
   const weatherSuffix = weatherNotes.length > 0 ? ` · ${weatherNotes.join(', ')}` : '';
@@ -358,22 +360,23 @@ export function calculateFishingCondition(
       : ' · 야간/주간 비활성 주의'
     : '';
 
+  const waveStr = formatDepthSi(env.waveHeightM);
   const bullets: [string, string, string] =
     loc === 'ja'
       ? [
           `風: ${env.windLabel} ${formatWindSpeed(env.windSpeedMs, windUnit)}${gustSuffix}${weatherSuffix}`,
-          `波・潮流: ${env.waveHeightM.toFixed(1)}m (${env.wavePeriodS.toFixed(0)}s) · 流速 ${formatCurrentVelocity(env.currentVelocityMs, currentUnit)}`,
+          `波・潮流: ${waveStr} (${env.wavePeriodS.toFixed(0)}s) · 流速 ${formatCurrentVelocity(env.currentVelocityMs, currentUnit)}`,
           `活性: ${resolvedTopName ?? '対象魚'} ${bite.totalScore}点${lockSuffix}`,
         ]
       : loc === 'en'
       ? [
           `Wind: ${env.windLabel} ${formatWindSpeed(env.windSpeedMs, windUnit)}${gustSuffix}${weatherSuffix}`,
-          `Wave & Flow: ${env.waveHeightM.toFixed(1)}m (${env.wavePeriodS.toFixed(0)}s) · ${formatCurrentVelocity(env.currentVelocityMs, currentUnit)}`,
+          `Wave & Flow: ${waveStr} (${env.wavePeriodS.toFixed(0)}s) · ${formatCurrentVelocity(env.currentVelocityMs, currentUnit)}`,
           `Bite: ${resolvedTopName ?? 'Target'} ${bite.totalScore}pt${lockSuffix}`,
         ]
       : [
           `바람: ${env.windLabel} ${formatWindSpeed(env.windSpeedMs, windUnit)}${gustSuffix}${weatherSuffix}`,
-          `파고·조류: ${env.waveHeightM.toFixed(1)}m (${env.wavePeriodS.toFixed(0)}s) · 유속 ${formatCurrentVelocity(env.currentVelocityMs, currentUnit)}`,
+          `파고·조류: ${waveStr} (${env.wavePeriodS.toFixed(0)}s) · 유속 ${formatCurrentVelocity(env.currentVelocityMs, currentUnit)}`,
           `입질: ${resolvedTopName ?? '대상어'} 중심 ${bite.totalScore}점${lockSuffix}`,
         ];
 
