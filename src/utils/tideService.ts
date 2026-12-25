@@ -144,7 +144,7 @@ export interface KhoaTideForecastResult {
   hourlyCurve: TideHourlyPoint[];
   currentHeight: number;
   currentStateText: string;
-  source: 'KHOA_API' | 'KHOA_CACHED' | 'KHOA_HARMONIC' | 'GLOBAL_OPENMETEO';
+  source: 'KHOA_API' | 'KHOA_CACHED' | 'KHOA_HARMONIC' | 'JMA_OFFICIAL' | 'NOAA_COOPS' | 'GLOBAL_OPENMETEO';
   tideDayInfo?: TideDayInfo;
   swtcWeekly?: KhoaSwtcWeeklyResult | null;
 }

@@ -2,7 +2,7 @@
 // 웹(Vercel) 및 네이티브 APK(https://localhost) 모두 동일한 Edge CDN 캐시를 공유하여
 // Open-Meteo 단일 오리진 버스트/타임아웃 및 IP 레이트 리밋을 방지합니다.
 
-import { setCorsHeaders } from './_lib/auth';
+import { setCorsHeaders } from './_lib/auth.js';
 
 const UPSTREAM_MAP: Record<string, string> = {
   forecast: 'https://api.open-meteo.com/v1/forecast',

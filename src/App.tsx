@@ -33,9 +33,10 @@ import type {
   WindUnit
 } from './types';
 import { calculateTideDay, getDistanceKm, updateTideCursor } from './utils/tideEngine';
-import { getKhoaTideForecast, isOverseasCoordinate } from './utils/tideService';
+import { isOverseasCoordinate } from './utils/tideService';
 import type { KhoaSwtcWeeklyResult } from './utils/khoaSwtcApi';
-import { fetchMarineData, fetchWeatherData, getWeatherText } from './utils/weatherApi';
+import { getWeatherText } from './utils/weatherApi';
+import { getEnvironmentData, getTideForecast } from './services/env';
 import { syncTackleWithUserCookie } from './utils/tackleCalibration';
 import { calculateBiteScore } from './utils/biteScore';
 import { calculateEnvironmentScore, calculateFishingCondition } from './utils/fishingCondition';
@@ -445,9 +446,9 @@ export function App() {
       tideRef.current = tideData;
       setTide(tideData);
 
-      // [KHOA 중앙 DB 캐싱 연동] 당일 실측/예측 조위 시계열과 1:1 결합하여 단일 마스터 시계열 캘리브레이션 갱신
+      // [표준 국가별 조석 프로바이더 연동] KR=KHOA, JP=JMA 공식 조위표, 기타=Open-Meteo -> 단일 마스터 시계열 캘리브레이션 갱신
       const khoaRequestId = ++khoaRequestRef.current;
-      getKhoaTideForecast(spot.lat, spot.lng, new Date())
+      getTideForecast(spot.lat, spot.lng, new Date())
         .then((kForecast) => {
           if (khoaRequestId !== khoaRequestRef.current) return;
           if (kForecast?.tideDayInfo) {
@@ -464,12 +465,9 @@ export function App() {
         })
         .catch(() => {});
 
-      // 2. Open-Meteo Weather & Marine API 병렬 Fetch (48h+ 예보 지원)
+      // 2. 표준 국가별 기상·해양 프로바이더 Fetch (48h+ 예보 지원)
       try {
-        const [weatherData, marineData] = await Promise.all([
-          fetchWeatherData(spot.lat, spot.lng),
-          fetchMarineData(spot.lat, spot.lng),
-        ]);
+        const { weather: weatherData, marine: marineData } = await getEnvironmentData(spot.lat, spot.lng);
         if (khoaRequestId !== khoaRequestRef.current) return;
         weatherRef.current = weatherData;
         marineRef.current = marineData;
@@ -806,10 +804,9 @@ export function App() {
         const gKey = `${(Math.round(lat * 50) / 50).toFixed(2)}_${(Math.round(lng * 50) / 50).toFixed(2)}`;
         let p = gridDataPromises.get(gKey);
         if (!p) {
-          p = Promise.all([
-            fetchWeatherData(lat, lng, { forecastDays: 1 }),
-            fetchMarineData(lat, lng, { forecastDays: 1 }),
-          ]);
+          p = getEnvironmentData(lat, lng, { forecastDays: 1 }).then(
+            ({ weather: w, marine: m }) => [w, m] as [WeatherData, MarineData]
+          );
           gridDataPromises.set(gKey, p);
         }
         return p;
@@ -936,10 +933,7 @@ export function App() {
 
     const weatherIntervalId = setInterval(async () => {
       try {
-        const [weatherData, marineData] = await Promise.all([
-          fetchWeatherData(selectedSpot.lat, selectedSpot.lng),
-          fetchMarineData(selectedSpot.lat, selectedSpot.lng),
-        ]);
+        const { weather: weatherData, marine: marineData } = await getEnvironmentData(selectedSpot.lat, selectedSpot.lng);
         setWeather(weatherData);
         setMarine(marineData);
       } catch (err) {
@@ -1287,7 +1281,7 @@ export function App() {
     );
     if (!selectedSpot) return;
     let cancelled = false;
-    getKhoaTideForecast(selectedSpot.lat, selectedSpot.lng, new Date())
+    getTideForecast(selectedSpot.lat, selectedSpot.lng, new Date())
       .then((res) => {
         if (cancelled || !res.tideDayInfo) return;
         const nextTide = res.tideDayInfo;

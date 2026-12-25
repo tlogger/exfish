@@ -149,13 +149,14 @@ async function runWithOpenMeteoLimit<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
-/** 웹은 /api-openmeteo, 네이티브 APK는 Vercel CDN 프록시 절대 URL(429/5xx 폴백 시 직접 호출), 테스트/SSR은 직접 엔드포인트 사용 */
+/** 웹은 /api-openmeteo, 네이티브 APK는 Vercel CDN 프록시 절대 URL 사용. 429/5xx 장애 시 웹·네이티브 모두 Open-Meteo 직접 호출로 자동 우회 */
 export function getOpenMeteoEndpointUrl(endpoint: OpenMeteoEndpoint): string {
+  const proxyFallbackOpen =
+    !isCommercialOpenMeteoEnabled() &&
+    proxyDirectFallbackState[endpoint].openUntil > Date.now();
+
   if (isNativePlatform()) {
-    if (
-      !isCommercialOpenMeteoEnabled() &&
-      proxyDirectFallbackState[endpoint].openUntil > Date.now()
-    ) {
+    if (proxyFallbackOpen) {
       return getDirectOpenMeteoEndpointUrl(endpoint);
     }
     return `https://exfish.vercel.app/api-openmeteo/${endpoint}`;
@@ -166,6 +167,9 @@ export function getOpenMeteoEndpointUrl(endpoint: OpenMeteoEndpoint): string {
     window.location.protocol &&
     window.location.protocol.startsWith('http')
   ) {
+    if (proxyFallbackOpen) {
+      return getDirectOpenMeteoEndpointUrl(endpoint);
+    }
     return `/api-openmeteo/${endpoint}`;
   }
   return getDirectOpenMeteoEndpointUrl(endpoint);
@@ -183,12 +187,12 @@ function createTimeoutSignal(ms: number): AbortSignal | undefined {
 }
 
 async function fetchOpenMeteoWithGuard(endpoint: OpenMeteoEndpoint, url: string): Promise<Response> {
-  const isNativeProxyUrl = isNativePlatform() && url.includes('/api-openmeteo/');
+  const isProxyUrl = url.includes('/api-openmeteo/');
   const proxyFb = proxyDirectFallbackState[endpoint];
   const st = circuitState[endpoint];
   if (st.openUntil > Date.now()) {
-    // 네이티브에서 프록시 429/5xx 폴백이 열린 상태라면 직접 호출로 우회 허용
-    if (!(isNativePlatform() && !isCommercialOpenMeteoEnabled() && proxyFb.openUntil > Date.now() && !isNativeProxyUrl)) {
+    // 프록시 429/5xx 폴백이 열린 상태라면 직접 호출로 우회 허용 (웹/네이티브 공통)
+    if (!(!isCommercialOpenMeteoEnabled() && proxyFb.openUntil > Date.now() && !isProxyUrl)) {
       throw new Error(`Open-Meteo ${endpoint} circuit open`);
     }
   }
@@ -200,18 +204,32 @@ async function fetchOpenMeteoWithGuard(endpoint: OpenMeteoEndpoint, url: string)
       if (res.ok) {
         st.failures = 0;
         st.openUntil = 0;
-        if (isNativeProxyUrl) {
+        if (isProxyUrl) {
           proxyFb.failures = 0;
           proxyFb.openUntil = 0;
         }
       } else if (res.status === 429 || res.status >= 500) {
-        if (isNativeProxyUrl && !isCommercialOpenMeteoEnabled()) {
+        if (isProxyUrl && !isCommercialOpenMeteoEnabled()) {
           proxyFb.failures++;
+          // 웹/네이티브 프록시 5xx/429 시 즉시 직접 Open-Meteo 1회 우회 시도 + 연속 실패 시 5분간 직접 호출 유지
           if (proxyFb.failures >= OPEN_METEO_CIRCUIT_THRESHOLD) {
             proxyFb.openUntil = Date.now() + OPEN_METEO_PROXY_FALLBACK_OPEN_MS;
-            // 직접 호출 전환 직후에는 일반 서킷을 초기화하여 즉시 직접 호출 가능하도록 허용
             st.failures = 0;
             st.openUntil = 0;
+          }
+          const qIdx = url.indexOf('?');
+          if (qIdx >= 0) {
+            const directUrl = `${getDirectOpenMeteoEndpointUrl(endpoint)}${url.slice(qIdx)}`;
+            try {
+              const directSignal = createTimeoutSignal(OPEN_METEO_TIMEOUT_MS);
+              const directRes = await fetch(directUrl, directSignal ? { signal: directSignal } : undefined);
+              if (directRes.ok) {
+                proxyFb.openUntil = Date.now() + OPEN_METEO_PROXY_FALLBACK_OPEN_MS;
+                st.failures = 0;
+                st.openUntil = 0;
+                return directRes;
+              }
+            } catch {}
           }
         } else {
           st.failures++;

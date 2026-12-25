@@ -5,6 +5,7 @@ import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 // 한국 연안 주요 표준항 좌표 및 대략적 조차(Harmonic Constant M2, S2 근사치)
 export interface HarborRef {
+  code?: string; // 공식 관측소 코드 (예: JMA 2자리 영숫자 'TK', 'OS', 'NH')
   name: string;
   lat: number;
   lng: number;
@@ -46,21 +47,57 @@ export const KOREA_HARBORS: HarborRef[] = [
   { name: '서귀포', lat: 33.241, lng: 126.564, meanRange: 220, highLagHours: 9.80, region: 'JEJU' },
 ];
 
-// 일본 기상청(JMA) 공식 조위표(2026~2027) 기반 전국 12개 표준항 (홋카이도 왓카나이 ~ 오키나와 이시가키)
+// 일본 기상청(JMA) 공식 조위표(2026) 실측 검증 전국 42개 표준항 (홋카이도 稚内 ~ 오키나와 石垣)
 // meanRange: tideEngine의 springFactor 평균(0.70)을 역산한 대조기 기준 조차(cm)
 export const JAPAN_HARBORS: HarborRef[] = [
-  { name: '稚内', lat: 45.408, lng: 141.685, meanRange: 32, highLagHours: 2.77, region: 'EAST', meanZ0: 18 },
-  { name: '釧路', lat: 42.976, lng: 144.371, meanRange: 155, highLagHours: 3.06, region: 'SOUTH', meanZ0: 87 },
-  { name: '函館', lat: 41.782, lng: 140.725, meanRange: 100, highLagHours: 3.32, region: 'SOUTH', meanZ0: 57 },
-  { name: '大船渡', lat: 39.019, lng: 141.753, meanRange: 155, highLagHours: 3.37, region: 'SOUTH', meanZ0: 88 },
-  { name: '東京', lat: 35.649, lng: 139.770, meanRange: 205, highLagHours: 4.83, region: 'SOUTH', meanZ0: 120 },
-  { name: '名古屋', lat: 35.088, lng: 136.882, meanRange: 250, highLagHours: 5.86, region: 'SOUTH', meanZ0: 140 },
-  { name: '大阪', lat: 34.655, lng: 135.433, meanRange: 160, highLagHours: 6.71, region: 'SOUTH', meanZ0: 95 },
-  { name: '舞鶴', lat: 35.475, lng: 135.388, meanRange: 36, highLagHours: 2.12, region: 'EAST', meanZ0: 19 },
-  { name: '長崎', lat: 32.735, lng: 129.865, meanRange: 295, highLagHours: 8.01, region: 'SOUTH', meanZ0: 164 },
-  { name: '鹿児島', lat: 31.594, lng: 130.563, meanRange: 285, highLagHours: 7.08, region: 'SOUTH', meanZ0: 155 },
-  { name: '那覇', lat: 26.214, lng: 127.668, meanRange: 220, highLagHours: 7.13, region: 'SOUTH', meanZ0: 118 },
-  { name: '石垣', lat: 24.333, lng: 124.155, meanRange: 188, highLagHours: 7.16, region: 'SOUTH', meanZ0: 107 },
+  // 北海道 (Hokkaido)
+  { code: 'WN', name: '稚内', lat: 45.408, lng: 141.685, meanRange: 31, highLagHours: 2.77, region: 'EAST', meanZ0: 18 },
+  { code: 'AS', name: '網走', lat: 44.017, lng: 144.283, meanRange: 125, highLagHours: 2.56, region: 'EAST', meanZ0: 68 },
+  { code: 'B3', name: '小樽', lat: 43.200, lng: 141.017, meanRange: 30, highLagHours: 3.75, region: 'EAST', meanZ0: 16 },
+  { code: 'HN', name: '花咲', lat: 43.283, lng: 145.567, meanRange: 155, highLagHours: 3.41, region: 'SOUTH', meanZ0: 86 },
+  { code: 'KR', name: '釧路', lat: 42.976, lng: 144.371, meanRange: 153, highLagHours: 3.06, region: 'SOUTH', meanZ0: 87 },
+  { code: 'A8', name: '室蘭', lat: 42.349, lng: 140.949, meanRange: 164, highLagHours: 2.92, region: 'SOUTH', meanZ0: 95 },
+  { code: 'HK', name: '函館', lat: 41.782, lng: 140.725, meanRange: 99, highLagHours: 3.32, region: 'SOUTH', meanZ0: 57 },
+  // 東北 (Tohoku)
+  { code: 'AO', name: '青森', lat: 40.829, lng: 140.768, meanRange: 68, highLagHours: 2.88, region: 'SOUTH', meanZ0: 37 },
+  { code: 'MY', name: '宮古', lat: 39.650, lng: 141.983, meanRange: 154, highLagHours: 2.95, region: 'SOUTH', meanZ0: 83 },
+  { code: 'OF', name: '大船渡', lat: 39.019, lng: 141.753, meanRange: 152, highLagHours: 3.37, region: 'SOUTH', meanZ0: 88 },
+  { code: 'SD', name: '仙台新港', lat: 38.273, lng: 141.022, meanRange: 163, highLagHours: 3.45, region: 'SOUTH', meanZ0: 93 },
+  { code: 'ON', name: '小名浜', lat: 36.938, lng: 140.903, meanRange: 148, highLagHours: 4.45, region: 'SOUTH', meanZ0: 84 },
+  // 関東・東海 (Kanto / Tokai)
+  { code: 'CS', name: '銚子漁港', lat: 35.741, lng: 140.858, meanRange: 152, highLagHours: 4.59, region: 'SOUTH', meanZ0: 90 },
+  { code: 'TT', name: '館山', lat: 34.983, lng: 139.867, meanRange: 169, highLagHours: 5.00, region: 'SOUTH', meanZ0: 100 },
+  { code: 'TK', name: '東京', lat: 35.649, lng: 139.770, meanRange: 204, highLagHours: 4.83, region: 'SOUTH', meanZ0: 120 },
+  { code: 'QS', name: '横浜', lat: 35.467, lng: 139.633, meanRange: 191, highLagHours: 4.95, region: 'SOUTH', meanZ0: 115 },
+  { code: 'SM', name: '清水港', lat: 35.017, lng: 138.500, meanRange: 165, highLagHours: 4.88, region: 'SOUTH', meanZ0: 95 },
+  { code: 'OM', name: '御前崎', lat: 34.614, lng: 138.227, meanRange: 176, highLagHours: 5.03, region: 'SOUTH', meanZ0: 100 },
+  { code: 'NG', name: '名古屋', lat: 35.088, lng: 136.882, meanRange: 248, highLagHours: 5.86, region: 'SOUTH', meanZ0: 140 },
+  { code: 'TB', name: '鳥羽', lat: 34.483, lng: 136.850, meanRange: 215, highLagHours: 5.54, region: 'SOUTH', meanZ0: 120 },
+  { code: 'KS', name: '串本', lat: 33.476, lng: 135.774, meanRange: 186, highLagHours: 5.15, region: 'SOUTH', meanZ0: 105 },
+  // 近畿・瀬戸内・四国 (Kinki / Seto Inland / Shikoku)
+  { code: 'WY', name: '和歌山', lat: 34.217, lng: 135.150, meanRange: 190, highLagHours: 5.37, region: 'SOUTH', meanZ0: 111 },
+  { code: 'OS', name: '大阪', lat: 34.655, lng: 135.433, meanRange: 159, highLagHours: 6.71, region: 'SOUTH', meanZ0: 95 },
+  { code: 'KB', name: '神戸', lat: 34.683, lng: 135.183, meanRange: 153, highLagHours: 6.37, region: 'SOUTH', meanZ0: 95 },
+  { code: 'TA', name: '高松', lat: 34.350, lng: 134.050, meanRange: 274, highLagHours: 10.75, region: 'SOUTH', meanZ0: 140 },
+  { code: 'MT', name: '松山', lat: 33.867, lng: 132.717, meanRange: 369, highLagHours: 8.65, region: 'SOUTH', meanZ0: 190 },
+  { code: 'KC', name: '高知', lat: 33.495, lng: 133.576, meanRange: 196, highLagHours: 5.42, region: 'SOUTH', meanZ0: 108 },
+  { code: 'TS', name: '土佐清水', lat: 32.783, lng: 132.967, meanRange: 203, highLagHours: 5.28, region: 'SOUTH', meanZ0: 112 },
+  { code: 'Q8', name: '広島', lat: 34.350, lng: 132.467, meanRange: 386, highLagHours: 9.10, region: 'SOUTH', meanZ0: 200 },
+  // 日本海 (Hokuriku / San'in)
+  { code: 'S6', name: '新潟', lat: 37.950, lng: 139.067, meanRange: 34, highLagHours: 2.53, region: 'EAST', meanZ0: 17 },
+  { code: 'TY', name: '富山', lat: 36.762, lng: 137.224, meanRange: 34, highLagHours: 1.68, region: 'EAST', meanZ0: 22 },
+  { code: 'MZ', name: '舞鶴', lat: 35.475, lng: 135.388, meanRange: 36, highLagHours: 2.12, region: 'EAST', meanZ0: 19 },
+  { code: 'SK', name: '境', lat: 35.548, lng: 133.249, meanRange: 31, highLagHours: 1.61, region: 'EAST', meanZ0: 17 },
+  { code: 'HA', name: '浜田', lat: 34.897, lng: 132.067, meanRange: 50, highLagHours: 11.99, region: 'EAST', meanZ0: 29 },
+  // 九州・沖縄 (Kyushu / Okinawa)
+  { code: 'QF', name: '博多', lat: 33.617, lng: 130.400, meanRange: 190, highLagHours: 9.27, region: 'SOUTH', meanZ0: 110 },
+  { code: 'NS', name: '長崎', lat: 32.735, lng: 129.865, meanRange: 296, highLagHours: 8.01, region: 'SOUTH', meanZ0: 164 },
+  { code: 'MS', name: '三角', lat: 32.617, lng: 130.450, meanRange: 415, highLagHours: 8.47, region: 'SOUTH', meanZ0: 221 },
+  { code: 'AB', name: '油津', lat: 31.577, lng: 131.409, meanRange: 206, highLagHours: 5.33, region: 'SOUTH', meanZ0: 116 },
+  { code: 'KG', name: '鹿児島', lat: 31.594, lng: 130.563, meanRange: 285, highLagHours: 7.08, region: 'SOUTH', meanZ0: 155 },
+  { code: 'QJ', name: '名瀬', lat: 28.378, lng: 129.499, meanRange: 212, highLagHours: 7.73, region: 'SOUTH', meanZ0: 115 },
+  { code: 'NH', name: '那覇', lat: 26.214, lng: 127.668, meanRange: 219, highLagHours: 7.13, region: 'SOUTH', meanZ0: 118 },
+  { code: 'IS', name: '石垣', lat: 24.333, lng: 124.155, meanRange: 187, highLagHours: 7.16, region: 'SOUTH', meanZ0: 107 },
 ];
 
 /** 좌표가 대한민국 영해(한반도·제주·울릉도·독도) 내인지 판별 */
@@ -315,7 +352,7 @@ export function calculateTideDay(
   const fallbackMul = getMulInfo(todayMoonAge, harbor.region);
   const todayTimes = SunCalc.getTimes(new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), 12, 0, 0), lat, lng);
 
-  const useSwtc = Boolean(isKorean && khoaOverride?.swtcWeekly && khoaOverride.swtcWeekly.allExtremums && khoaOverride.swtcWeekly.allExtremums.length >= 2);
+  const useSwtc = Boolean(khoaOverride?.swtcWeekly && khoaOverride.swtcWeekly.allExtremums && khoaOverride.swtcWeekly.allExtremums.length >= 2);
   const swtc = khoaOverride?.swtcWeekly;
 
   // 당일 공식 물때 결정 (한국: KHOA SWTC -> 한국 7/8물제, 일본/해외: JMA 표준 5단계 潮回り 다국어)
@@ -334,7 +371,7 @@ export function calculateTideDay(
     ? `Lunar Day ${todayLunarDay}`
     : `음력 ${todayLunarDay}일`;
 
-  if (useSwtc && swtc?.days && swtc.days[0]) {
+  if (isKorean && useSwtc && swtc?.days && swtc.days[0]) {
     const swToday = swtc.days[0];
     const parsedOfficial = parseKhoaSwtcMul(harbor.region === 'WEST' ? swToday.mool7 : swToday.mool8, harbor.region);
     if (parsedOfficial) {
@@ -596,8 +633,10 @@ export function calculateTideDay(
 
     if (useSwtc && swtc?.days && swtc.days[d]) {
       const swDay = swtc.days[d];
-      const parsedDayMul = parseKhoaSwtcMul(harbor.region === 'WEST' ? swDay.mool7 : swDay.mool8, harbor.region);
-      const dayMulText = parsedDayMul?.mulText || fallbackMul.mulText;
+      const parsedDayMul = isKorean
+        ? parseKhoaSwtcMul(harbor.region === 'WEST' ? swDay.mool7 : swDay.mool8, harbor.region)
+        : null;
+      const dayMulText = parsedDayMul?.mulText || localizedFallbackMulText;
 
       const dayHighs = swDay.events
         .filter((e) => e.type === 'HIGH')

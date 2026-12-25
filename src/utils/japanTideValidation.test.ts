@@ -63,7 +63,7 @@ describe('Japan Tide Validation Suite (JMA Official 12 Ports × 21 Days: -10d ~ 
 
   it('covers 12 diverse Japanese ports from Hokkaido (Wakkanai) to Okinawa (Ishigaki) over 21 days (-10d..+10d)', () => {
     expect(PORTS.length).toBeGreaterThanOrEqual(12);
-    expect(JAPAN_HARBORS.length).toBe(12);
+    expect(JAPAN_HARBORS.length).toBeGreaterThanOrEqual(40);
 
     const lats = PORTS.map((p) => p.lat);
     expect(Math.max(...lats)).toBeGreaterThan(45.0); // 稚内 (Wakkanai, Hokkaido)

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Plus, Trash2, Clock, Wind, Waves, Fish, Scale } from 'lucide-react';
 import type { CompareSortPreset, FishingSpot, MarineData, WeatherData } from '../types';
-import { fetchMarineData, fetchWeatherData, formatCurrentVelocity, formatWindSpeed, getWindDirectionKor } from '../utils/weatherApi';
+import { formatCurrentVelocity, formatWindSpeed, getWindDirectionKor } from '../utils/weatherApi';
+import { getEnvironmentData } from '../services/env';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
 import { formatDepthSi, formatTempSi } from '../core/units/siBoundary';
 import {
@@ -91,10 +92,7 @@ export const MultiSpotCompareModal: React.FC<MultiSpotCompareModalProps> = ({
     setLoading(true);
     Promise.allSettled(
       missing.map(async (spot) => {
-        const [weather, marine] = await Promise.all([
-          fetchWeatherData(spot.lat, spot.lng, { forecastDays: 4 }),
-          fetchMarineData(spot.lat, spot.lng, { forecastDays: 4 }),
-        ]);
+        const { weather, marine } = await getEnvironmentData(spot.lat, spot.lng, { forecastDays: 4 });
         return { id: spot.id, weather, marine };
       })
     ).then((results) => {

@@ -35,6 +35,10 @@
       "destination": "/api/openmeteo-proxy?__path=:path*"
     },
     {
+      "source": "/api-jma-tide",
+      "destination": "/api/jma-tide-proxy"
+    },
+    {
       "source": "/api/vworld-tile",
       "destination": "/api/haeroad-tile?__provider=vworld"
     },
