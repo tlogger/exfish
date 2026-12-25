@@ -33,7 +33,7 @@ import type {
   WindUnit
 } from './types';
 import { calculateTideDay, getDistanceKm, updateTideCursor } from './utils/tideEngine';
-import { getKhoaTideForecast } from './utils/tideService';
+import { getKhoaTideForecast, isOverseasCoordinate } from './utils/tideService';
 import type { KhoaSwtcWeeklyResult } from './utils/khoaSwtcApi';
 import { fetchMarineData, fetchWeatherData } from './utils/weatherApi';
 import { syncTackleWithUserCookie } from './utils/tackleCalibration';
@@ -90,6 +90,23 @@ export function App() {
   const [appConfig, setAppConfig] = React.useState<AppConfigV2>(() => loadAppConfig());
   const [isConfigModalOpen, setIsConfigModalOpen] = React.useState(false);
 
+  // 한반도(+제주·울릉·독도) 판별 헬퍼 (강릉 주문진 등 KHOA 35km 경계 구간 국내 포인트가 해외로 오분류되는 현상 차단)
+  const isKoreanSpot = React.useCallback((s: FishingSpot): boolean => {
+    if (s.country_code === 'JP') return false;
+    if (s.country_code === 'KR') return true;
+    const inMainlandOrJeju = s.lat >= 33.0 && s.lat <= 38.7 && s.lng >= 124.4 && s.lng <= 129.45;
+    const inUlleungDokdo = s.lat >= 37.1 && s.lat <= 37.65 && s.lng >= 130.7 && s.lng <= 132.0;
+    return inMainlandOrJeju || inUlleungDokdo;
+  }, []);
+
+  // 현재 선택된 국가(homeRegion)에 해당하는 포인트만 엄격 격리 (JP 선택 시 한국 포인트 노출/최단거리 혼입 차단)
+  const activeRegionSpots = React.useMemo(() => {
+    if (appConfig.homeRegion === 'JP') {
+      return spots.filter((s) => !isKoreanSpot(s));
+    }
+    return spots.filter((s) => isKoreanSpot(s));
+  }, [spots, appConfig.homeRegion, isKoreanSpot]);
+
   const handleUpdateAppConfig = React.useCallback((next: AppConfigV2) => {
     const prevRegion = appConfig.homeRegion;
     const saved = saveAppConfig(next);
@@ -109,7 +126,7 @@ export function App() {
     }
   }, [appConfig.homeRegion]);
 
-  // 일본 권역 선택 시 25개 공공 랜드마크 레퍼런스 포인트 동적 청크 로드
+  // 일본 권역 선택 시 25개 공공 랜드마크 레퍼런스 포인트 동적 청크 로드 및 일본 포인트 자동 선택
   React.useEffect(() => {
     if (appConfig.homeRegion !== 'JP') return;
     let cancelled = false;
@@ -122,6 +139,13 @@ export function App() {
           const additions = jpRefs.filter((r) => !existingIds.has(r.id));
           return additions.length > 0 ? [...prev, ...additions] : prev;
         });
+        if (jpRefs.length > 0) {
+          setSelectedSpot((curr) => {
+            if (curr && curr.country_code === 'JP') return curr;
+            const defaultJp = jpRefs.find((r) => r.id === 'jp-ref-tokyo-wakasu') || jpRefs[0];
+            return defaultJp;
+          });
+        }
       })
       .catch(() => {});
     return () => {
@@ -498,9 +522,22 @@ export function App() {
   const reloadData = React.useCallback(async (force: boolean = false) => {
     if (isSyncingRef.current) return;
 
-    const selectInitialSpot = (spotList: FishingSpot[]) => {
+    const filterSpotsForRegion = (list: FishingSpot[]): FishingSpot[] => {
+      const region = loadAppConfig().homeRegion;
+      const isKr = (s: FishingSpot) => {
+        if (s.country_code === 'JP') return false;
+        if (s.country_code === 'KR') return true;
+        const inMainlandOrJeju = s.lat >= 33.0 && s.lat <= 38.7 && s.lng >= 124.4 && s.lng <= 129.45;
+        const inUlleungDokdo = s.lat >= 37.1 && s.lat <= 37.7 && s.lng >= 130.7 && s.lng <= 132.0;
+        return inMainlandOrJeju || inUlleungDokdo;
+      };
+      return region === 'JP' ? list.filter((s) => !isKr(s)) : list.filter((s) => isKr(s));
+    };
+
+    const selectInitialSpot = (rawSpotList: FishingSpot[]) => {
+      const spotList = filterSpotsForRegion(rawSpotList);
       if (spotList.length === 0 || selectedSpotRef.current) return;
-      let targetSpot = spotList[0];
+      let targetSpot = spotList.find((s) => s.id === 'jp-ref-tokyo-wakasu') || spotList[0];
       let shouldCenter = false;
       let hasUrlParam = false;
       if (typeof window !== 'undefined') {
@@ -664,7 +701,10 @@ export function App() {
       const cached = getAllCachedSpots();
       if (cached.length > 0) {
         setSpots(cached);
-        if (!selectedSpotRef.current) handleSelectSpotRef.current(cached[0], false);
+        const regionCached = filterSpotsForRegion(cached);
+        if (!selectedSpotRef.current && regionCached.length > 0) {
+          handleSelectSpotRef.current(regionCached[0], false);
+        }
       }
       const localLogs = loadLogsFromStorage();
       if (localLogs && localLogs.length > 0) {
@@ -694,9 +734,9 @@ export function App() {
       });
   }, []);
 
-  // 2) 위치와 포인트가 모두 준비되었을 때 가장 가까운 포인트 1회 자동 선택
+  // 2) 위치와 포인트가 모두 준비되었을 때 가장 가까운 포인트 1회 자동 선택 (현재 활성 국가 포인트 내에서만 선택)
   React.useEffect(() => {
-    if (!userLocation || spots.length === 0 || hasAutoNearestSpotRef.current) return;
+    if (!userLocation || activeRegionSpots.length === 0 || hasAutoNearestSpotRef.current) return;
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const hasUrlSpot = Boolean(params && params.get('spot'));
     if (hasUrlSpot) {
@@ -705,9 +745,9 @@ export function App() {
     }
 
     hasAutoNearestSpotRef.current = true;
-    let nearestSpot = spots[0];
+    let nearestSpot = activeRegionSpots[0];
     let minDist = Infinity;
-    for (const s of spots) {
+    for (const s of activeRegionSpots) {
       const d = getDistanceKm(userLocation.lat, userLocation.lng, s.lat, s.lng);
       if (d < minDist) {
         minDist = d;
@@ -716,13 +756,13 @@ export function App() {
     }
     handleSelectSpot(nearestSpot, true);
     setRecenterTarget({ lat: nearestSpot.lat, lng: nearestSpot.lng, zoom: 15 });
-  }, [spots, userLocation, handleSelectSpot]);
+  }, [activeRegionSpots, userLocation, handleSelectSpot]);
 
   // 리스트 보기 모달을 열었을 때만 가까운 상위 15개 포인트의 요약 데이터 지연 수집 (부팅 시 80개 일괄 폭격 차단)
   const summaryFetchedAtRef = React.useRef<Record<string, number>>({});
 
   React.useEffect(() => {
-    if (!isSpotListModalOpen || spots.length === 0) return;
+    if (!isSpotListModalOpen || activeRegionSpots.length === 0) return;
 
     let isMounted = true;
     const loadSummaries = async () => {
@@ -732,7 +772,7 @@ export function App() {
       const SUMMARY_TTL_MS = 15 * 60 * 1000;
       const favSet = new Set(favoriteSpotIds);
 
-      const sortedSpots = [...spots].sort((a, b) => {
+      const sortedSpots = [...activeRegionSpots].sort((a, b) => {
         const aFav = favSet.has(a.id) ? 1 : 0;
         const bFav = favSet.has(b.id) ? 1 : 0;
         if (aFav !== bFav) return bFav - aFav;
@@ -1226,8 +1266,42 @@ export function App() {
     }
   };
 
+  // 선택된 포인트가 현재 활성 국가와 불일치할 경우 즉시 해당 국가 첫 포인트로 전환
+  React.useEffect(() => {
+    if (activeRegionSpots.length === 0) return;
+    if (!selectedSpot || !activeRegionSpots.some((s) => s.id === selectedSpot.id)) {
+      const target =
+        activeRegionSpots.find((s) => s.id === 'jp-ref-tokyo-wakasu') || activeRegionSpots[0];
+      handleSelectSpot(target, false, false);
+    }
+  }, [activeRegionSpots, appConfig.homeRegion]);
+
+  // 언어/국가 변경 시 조위(물때명·피딩 이유)·입질 점수 및 요약 실시간 재연산
+  React.useEffect(() => {
+    summaryFetchedAtRef.current = {};
+    if (!selectedSpot) return;
+    let cancelled = false;
+    getKhoaTideForecast(selectedSpot.lat, selectedSpot.lng, new Date())
+      .then((res) => {
+        if (cancelled || !res.tideDayInfo) return;
+        const nextTide = res.tideDayInfo;
+        setTide(nextTide);
+        if (weather && marine) {
+          setBiteScore(calculateBiteScore(selectedSpot, weather, marine, nextTide, currentUser?.favoriteSpecies));
+        }
+      })
+      .catch(() => {
+        if (!cancelled && weather && marine && tide) {
+          setBiteScore(calculateBiteScore(selectedSpot, weather, marine, tide, currentUser?.favoriteSpecies));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [appConfig.uiLocale, appConfig.homeRegion]);
+
   // 필터링된 포인트 목록
-  const filteredSpots = spots.filter((spot) => {
+  const filteredSpots = activeRegionSpots.filter((spot) => {
     if (viewOnlyMySpots) {
       const myId = currentUser?.id;
       if (myId ? spot.user_id !== myId : (spot.user_id !== 'user-me' && spot.user_id !== 'user-esper-1')) {
@@ -1250,12 +1324,12 @@ export function App() {
   const matchedSpotsInDropdown = React.useMemo(() => {
     if (!searchQuery || searchQuery.trim().length < 1) return [];
     const q = searchQuery.trim().toLowerCase();
-    return spots.filter((sp) => {
+    return activeRegionSpots.filter((sp) => {
       const nameMatch = sp.name.toLowerCase().includes(q);
       const speciesMatch = sp.target_species.some((s) => s.toLowerCase().includes(q));
       return nameMatch || speciesMatch;
     }).slice(0, 10);
-  }, [spots, searchQuery]);
+  }, [activeRegionSpots, searchQuery]);
 
   const spotLogs = selectedSpot ? catchLogs.filter((log) => log.spot_id === selectedSpot.id) : [];
 
@@ -1341,10 +1415,12 @@ export function App() {
               <button
                 onClick={() => setIsSpotListModalOpen(true)}
                 className="px-2.5 h-full bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white rounded-full text-[11px] font-bold flex items-center gap-1 transition shadow"
-                title="전체 포인트 리스트 및 실시간 환경 열람"
+                title={t('nav.spotList', undefined, appConfig.uiLocale)}
               >
                 <List size={12} />
-                <span className="hidden sm:inline">리스트</span>
+                <span className="hidden sm:inline">
+                  {appConfig.uiLocale === 'ja' ? '一覧' : appConfig.uiLocale === 'en' ? 'List' : '리스트'}
+                </span>
               </button>
             </div>
           </div>
@@ -1691,7 +1767,7 @@ export function App() {
               onEditSpot={handleEditSpot}
               onDeleteSpot={handleDeleteSpot}
               onClose={() => setSelectedSpot(null)}
-              allSpots={spots}
+              allSpots={activeRegionSpots}
               onSelectSpot={(sp) => handleSelectSpot(sp, true, true)}
               onOpenCompare={handleOpenCompareWithSpots}
               uiMode={appConfig.uiMode}
@@ -1754,7 +1830,7 @@ export function App() {
                 setIsMobileDrawerOpen(false);
               }}
               onMinimize={() => setIsMobileDrawerOpen(false)}
-              allSpots={spots}
+              allSpots={activeRegionSpots}
               onSelectSpot={(sp) => handleSelectSpot(sp, true, true)}
               onOpenCompare={handleOpenCompareWithSpots}
               uiMode={appConfig.uiMode}
@@ -1848,7 +1924,7 @@ export function App() {
       <MultiSpotCompareModal
         isOpen={isCompareModalOpen}
         onClose={() => setIsCompareModalOpen(false)}
-        allSpots={spots}
+        allSpots={activeRegionSpots}
         selectedSpotIds={compareSpotIds}
         favoriteSpotIds={favoriteSpotIds}
         onChangeSpotIds={(ids) => {
@@ -1902,7 +1978,7 @@ export function App() {
       <SpotListModal
         isOpen={isSpotListModalOpen}
         onClose={() => setIsSpotListModalOpen(false)}
-        spots={spots}
+        spots={activeRegionSpots}
         selectedSpot={selectedSpot}
         onSelectSpot={(spot) => handleSelectSpot(spot, true, true)}
         environmentMap={environmentMap}
@@ -1912,6 +1988,7 @@ export function App() {
         userCoords={userLocation}
         favoriteSpotIds={favoriteSpotIds}
         onToggleFavorite={handleToggleFavorite}
+        uiLocale={appConfig.uiLocale}
       />
       {/* 출조 필수품 & 안전 점검 체크리스트 모달 */}
       <ChecklistModal

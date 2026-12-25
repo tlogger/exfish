@@ -16,6 +16,8 @@ import {
 import { findNearestKhoaStation } from '../utils/tideService';
 import { resolveUnifiedWaterDepth } from '../utils/depthSinkEngine';
 import { triggerHaptic } from '../utils/nativeBridge';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import { t } from '../i18n';
 import {
   calculateDestinationPoint,
   calculateDistanceAndBearing,
@@ -1000,35 +1002,43 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                   }}
                 >
                   <div style={counterScaleStyle} className="select-none max-w-[320px] sm:max-w-none">
-                    <div className="px-2.5 py-1 rounded-xl bg-slate-950/95 text-cyan-300 border border-cyan-500/80 text-[9px] sm:text-[10px] font-mono font-bold shadow-lg flex flex-col items-center justify-center leading-tight gap-0.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1">
-                        <span className="text-sky-200">{getTackleShortLabel(tackleConfig)}</span>
-                        <span>
-                          {tacticalHudData.landingDepthInfo.isExposed
-                            ? '간출(0m)'
-                            : `수심 ${tacticalHudData.landingDepth.toFixed(1)}m`}
-                        </span>
-                        {tacticalHudData.sinkPhysics.driftDistanceM > 0.3 && (
-                          <span className="text-emerald-300">
-                            , 흘림 +{tacticalHudData.sinkPhysics.driftDistanceM}m
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sky-300">
-                          착수 {tacticalHudData.windData?.flightTimeSec ?? tackleConfig.flightTimeSec}초
-                        </span>
-                        <span className="text-amber-300">안착 {tacticalHudData.sinkPhysics.fallTimeSec}초</span>
-                        <span className="text-cyan-200">
-                          하강 {Math.round(tacticalHudData.sinkPhysics.effSinkSpeedMps * 100)}cm/s
-                        </span>
-                        {tacticalHudData.sinkPhysics.canReachBottom === false && (
-                          <span className="text-rose-400">
-                            · {tacticalHudData.sinkPhysics.recommendedMinWeightG}g+ 권장
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    {(() => {
+                      const uiLoc = getCachedAppConfig().uiLocale;
+                      const secUnit = uiLoc === 'ja' ? '秒' : uiLoc === 'en' ? 's' : '초';
+                      const exposedTxt = uiLoc === 'ja' ? '干出(0m)' : uiLoc === 'en' ? 'Dry(0m)' : '간출(0m)';
+                      const recTxt = uiLoc === 'ja' ? '推奨' : uiLoc === 'en' ? 'rec.' : '권장';
+                      return (
+                        <div className="px-2.5 py-1 rounded-xl bg-slate-950/95 text-cyan-300 border border-cyan-500/80 text-[9px] sm:text-[10px] font-mono font-bold shadow-lg flex flex-col items-center justify-center leading-tight gap-0.5 whitespace-nowrap">
+                          <div className="flex items-center gap-1">
+                            <span className="text-sky-200">{getTackleShortLabel(tackleConfig, uiLoc)}</span>
+                            <span>
+                              {tacticalHudData.landingDepthInfo.isExposed
+                                ? exposedTxt
+                                : `${t('tackle.depth', undefined, uiLoc)} ${tacticalHudData.landingDepth.toFixed(1)}m`}
+                            </span>
+                            {tacticalHudData.sinkPhysics.driftDistanceM > 0.3 && (
+                              <span className="text-emerald-300">
+                                , {t('tackle.drift', undefined, uiLoc)} +{tacticalHudData.sinkPhysics.driftDistanceM}m
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sky-300">
+                              {t('tackle.splash', undefined, uiLoc)} {tacticalHudData.windData?.flightTimeSec ?? tackleConfig.flightTimeSec}{secUnit}
+                            </span>
+                            <span className="text-amber-300">{t('tackle.bottom', undefined, uiLoc)} {tacticalHudData.sinkPhysics.fallTimeSec}{secUnit}</span>
+                            <span className="text-cyan-200">
+                              {t('tackle.sinkRate', undefined, uiLoc)} {Math.round(tacticalHudData.sinkPhysics.effSinkSpeedMps * 100)}cm/s
+                            </span>
+                            {tacticalHudData.sinkPhysics.canReachBottom === false && (
+                              <span className="text-rose-400">
+                                · {tacticalHudData.sinkPhysics.recommendedMinWeightG}g+ {recTxt}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               )}
@@ -1076,11 +1086,17 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                         className="px-2 py-0.5 rounded-full bg-slate-950/95 text-orange-400 border border-orange-500 font-extrabold font-mono text-[11px] sm:text-xs shadow-xl select-none whitespace-nowrap flex items-center gap-1"
                       >
                         <span>{db.actualDistanceM}m</span>
-                        {db.driftDistanceM >= 1.0 && (
-                          <span className="text-[10px] text-amber-300 font-semibold">
-                            ({db.driftAngleDeg > 0 ? '우' : '좌'} {db.driftDistanceM}m)
-                          </span>
-                        )}
+                        {db.driftDistanceM >= 1.0 && (() => {
+                          const uiLoc = getCachedAppConfig().uiLocale;
+                          const dirTxt = db.driftAngleDeg > 0
+                            ? (uiLoc === 'ja' ? '右' : uiLoc === 'en' ? 'R' : '우')
+                            : (uiLoc === 'ja' ? '左' : uiLoc === 'en' ? 'L' : '좌');
+                          return (
+                            <span className="text-[10px] text-amber-300 font-semibold">
+                              ({dirTxt} {db.driftDistanceM}m)
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
                   ) : null

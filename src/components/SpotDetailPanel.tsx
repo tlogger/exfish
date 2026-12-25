@@ -40,7 +40,7 @@ import type {
 } from '../types';
 import { calculateBiteScore, calculateSingleSpeciesScore } from '../utils/biteScore';
 import { classifyRelativeWind, getRelativeWindLabel, resolveCastCenterDeg } from '../utils/spotComparison';
-import { calculateTideDay } from '../utils/tideEngine';
+import { calculateTideDay, localizeTideState } from '../utils/tideEngine';
 const ChecklistModal = React.lazy(() =>
   import('./ChecklistModal').then((m) => ({ default: m.ChecklistModal }))
 );
@@ -64,7 +64,7 @@ import { isUserAdmin } from '../services/oauthService';
 import { deleteCloudMemo, fetchCloudMemos, saveCloudMemo } from '../utils/cloudDb';
 import { SPECIES_ENCYCLOPEDIA } from '../utils/speciesDatabase';
 import { JP_SPECIES_DATABASE } from '../data/jpSpeciesDatabase';
-import { resolveJpEcoregion } from '../core/ecology/speciesRegistry';
+import { localizeSpeciesName, localizeSpotType, resolveJpEcoregion } from '../core/ecology/speciesRegistry';
 import type { DepthCalibrationRecord } from '../types';
 import type { UiLocale, UiMode } from '../core/config/countryManifest';
 import { t } from '../i18n';
@@ -739,7 +739,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
       const isPeakSeason = ecology.peakMonths ? ecology.peakMonths.includes(evalMonth) : false;
 
       return {
-        name: spName,
+        name: isOverseas ? localizeSpeciesName(spName, uiLocale) : spName,
         ecology,
         scoreInfo,
         isFavorite,
@@ -758,7 +758,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
       return 0;
     });
     return list;
-  }, [spot, catchLogs, favoriteSpecies, weather, marine, simTideSnapshot, isNow, simTemp, simWindSpeed, simWindDir, simWindGust, simPressureHpa, simWaterTemp, simWaveHeight, simCurrentVel, simCurrentDir, targetHour, targetTime, realDepthResult.realDepthM]);
+  }, [spot, catchLogs, favoriteSpecies, weather, marine, simTideSnapshot, isNow, simTemp, simWindSpeed, simWindDir, simWindGust, simPressureHpa, simWaterTemp, simWaveHeight, simCurrentVel, simCurrentDir, targetHour, targetTime, realDepthResult.realDepthM, uiLocale]);
 
   const syncedTopSpecies = scoredList[0]?.scoreInfo ?? effectiveBiteScore?.topSpecies ?? biteScore?.topSpecies;
 
@@ -768,8 +768,12 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
             {isNow
-              ? '⏱️ 실시간 환경'
-              : `⏱️ ${targetMonth}/${targetDate} ${targetHourStr}:00 (+${timelineOffsetHours}시간 예측)`}
+              ? (uiLocale === 'ja' ? '⏱️ リアルタイム環境' : uiLocale === 'en' ? '⏱️ Live Conditions' : '⏱️ 실시간 환경')
+              : (uiLocale === 'ja'
+                  ? `⏱️ ${targetMonth}/${targetDate} ${targetHourStr}:00 (+${timelineOffsetHours}h予測)`
+                  : uiLocale === 'en'
+                    ? `⏱️ ${targetMonth}/${targetDate} ${targetHourStr}:00 (+${timelineOffsetHours}h forecast)`
+                    : `⏱️ ${targetMonth}/${targetDate} ${targetHourStr}:00 (+${timelineOffsetHours}시간 예측)`)}
           </span>
           {!isNow && (
             <button
@@ -777,7 +781,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               onClick={() => setTimelineOffsetHours(0)}
               className="flex items-center gap-1 text-[11px] text-emerald-300 hover:text-emerald-200 font-semibold cursor-pointer"
             >
-              <RotateCcw size={11} /> 현재 시각 복귀
+              <RotateCcw size={11} /> {uiLocale === 'ja' ? '現在時刻に戻る' : uiLocale === 'en' ? 'Back to Now' : '현재 시각 복귀'}
             </button>
           )}
         </div>
@@ -789,8 +793,12 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
               : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
           }`}
-          title={isPlaying ? '시뮬레이션 일시정지' : '미래 예측 자동 재생'}
-          aria-label={isPlaying ? '일시정지' : '재생'}
+          title={
+            isPlaying
+              ? (uiLocale === 'ja' ? '一時停止' : uiLocale === 'en' ? 'Pause simulation' : '시뮬레이션 일시정지')
+              : (uiLocale === 'ja' ? '予測を自動再生' : uiLocale === 'en' ? 'Auto-play forecast' : '미래 예측 자동 재생')
+          }
+          aria-label={isPlaying ? (uiLocale === 'ja' ? '一時停止' : uiLocale === 'en' ? 'Pause' : '일시정지') : (uiLocale === 'ja' ? '再生' : uiLocale === 'en' ? 'Play' : '재생')}
         >
           {isPlaying ? <Pause size={12} /> : <Play size={12} />}
         </button>
@@ -811,11 +819,11 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
           className="w-full h-1.5 bg-[#0F172A] rounded-lg appearance-none cursor-pointer accent-emerald-400"
         />
         <div className="flex justify-between text-[10px] text-slate-400 font-mono">
-          <span>현재 (0h)</span>
+          <span>{uiLocale === 'ja' ? '現在 (0h)' : uiLocale === 'en' ? 'Now (0h)' : '현재 (0h)'}</span>
           <span>+12h</span>
-          <span>내일 (+24h)</span>
+          <span>{uiLocale === 'ja' ? '明日 (+24h)' : uiLocale === 'en' ? 'Tmrw (+24h)' : '내일 (+24h)'}</span>
           <span>+36h</span>
-          <span>모레 (+48h)</span>
+          <span>{uiLocale === 'ja' ? '明後日 (+48h)' : uiLocale === 'en' ? 'D+2 (+48h)' : '모레 (+48h)'}</span>
         </div>
       </div>
     </div>
@@ -848,7 +856,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                     <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#1E293B] text-slate-200 border border-slate-700/70">
-                      {spot.spot_type === 'ROCK' ? '갯바위' : spot.spot_type === 'SEAWALL' ? '석축' : spot.spot_type === 'BREAKWATER' ? '방파제' : spot.spot_type === 'BEACH' ? '해변/백사장' : '선착장'}
+                      {localizeSpotType(spot.spot_type, uiLocale)}
                     </span>
                     {(() => {
                       const rawAuthor = (spot.author_name || '').trim();
@@ -858,12 +866,13 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         /^\d{10,}$/.test(rawAuthor);
                       const displayAuthor =
                         currentUser && spot.user_id === currentUser.id
-                          ? (currentUser.name && !/^(google_|kakao_)/i.test(currentUser.name) ? currentUser.name : '내 포인트')
+                          ? (currentUser.name && !/^(google_|kakao_)/i.test(currentUser.name) ? currentUser.name : t('nav.spotList', undefined, uiLocale))
                           : isMeaninglessId
                             ? null
                             : rawAuthor;
+                      const byLabel = uiLocale === 'ja' ? '作成:' : uiLocale === 'en' ? 'By:' : '작성:';
                       return displayAuthor ? (
-                        <span className="text-[10px] text-slate-400">작성: {displayAuthor}</span>
+                        <span className="text-[10px] text-slate-400">{byLabel} {displayAuthor}</span>
                       ) : null;
                     })()}
                     {isAdmin && (
@@ -1037,7 +1046,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         }
                       }}
                       className="p-1.5 rounded-lg bg-[#1E293B] text-slate-200 hover:text-emerald-300 border border-slate-700/60 transition"
-                      title="공유"
+                      title={uiLocale === 'ja' ? '共有' : uiLocale === 'en' ? 'Share' : '공유'}
                     >
                       <Share2 size={13} />
                     </button>
@@ -1075,7 +1084,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     <button
                       onClick={onMinimize || onClose}
                       className="p-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-400/40 transition md:hidden flex items-center justify-center shadow"
-                      title="상세보기 접기 (아래로 내리기)"
+                      title={uiLocale === 'ja' ? '詳細を閉じる' : uiLocale === 'en' ? 'Minimize details' : '상세보기 접기 (아래로 내리기)'}
                     >
                       <ChevronDown size={16} />
                     </button>
@@ -1092,13 +1101,15 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     {/* 시뮬레이션 연동 최고 타깃 (대시보드에서는 하단 요약에 표시되므로 생략) */}
                     {activeTab !== 'DASHBOARD' && syncedTopSpecies && (
                       <div className="inline-flex items-center gap-1.5 bg-emerald-500/15 px-2 py-0.5 rounded-lg border border-emerald-500/40 text-[11px]">
-                        <span className="text-emerald-400 font-black shrink-0">✨ 최고 타깃:</span>
+                        <span className="text-emerald-400 font-black shrink-0">
+                          ✨ {uiLocale === 'ja' ? '注目魚種:' : uiLocale === 'en' ? 'Top Target:' : '최고 타깃:'}
+                        </span>
                         <button
                           type="button"
                           onClick={() => setQuickModalSpecies(syncedTopSpecies.speciesName)}
                           className="font-bold text-slate-100 underline decoration-emerald-400 underline-offset-2 hover:text-emerald-200"
                         >
-                          {syncedTopSpecies.speciesName} ({syncedTopSpecies.score}점)
+                          {localizeSpeciesName(syncedTopSpecies.speciesName, uiLocale)} ({syncedTopSpecies.score}{uiLocale === 'ko' ? '점' : 'pt'})
                         </button>
                       </div>
                     )}
@@ -1112,13 +1123,15 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                       const headerWeatherText = dashPt ? dashPt.weatherText : simWeatherText;
                       const headerTemp = dashPt ? dashPt.tempC : simTemp;
                       const headerWaterTemp = dashPt ? dashPt.waterTempC : simWaterTemp;
+                      const airLbl = uiLocale === 'ja' ? '気温' : uiLocale === 'en' ? 'Air' : '기온';
+                      const sstLbl = uiLocale === 'ja' ? '水温' : uiLocale === 'en' ? 'SST' : '수온';
                       return (
                         <div className="inline-flex items-center gap-2 bg-[#1E293B] px-2 py-0.5 rounded-lg border border-slate-700/60 text-[11px] font-mono">
                           <span className="text-slate-100 font-sans font-bold">{headerWeatherText}</span>
                           <span className="text-slate-500">·</span>
-                          <span className="text-slate-300 font-semibold">기온 {headerTemp.toFixed(1)}°C</span>
+                          <span className="text-slate-300 font-semibold">{airLbl} {headerTemp.toFixed(1)}°C</span>
                           <span className="text-slate-500">·</span>
-                          <span className="text-emerald-300 font-semibold">수온 {headerWaterTemp > 0 ? `${headerWaterTemp.toFixed(1)}°C` : '--'}</span>
+                          <span className="text-emerald-300 font-semibold">{sstLbl} {headerWaterTemp > 0 ? `${headerWaterTemp.toFixed(1)}°C` : '--'}</span>
                         </div>
                       );
                     })()}
@@ -1212,7 +1225,8 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40 shadow-sm'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#1E293B]'
           }`}
-          title="메모"
+          title={uiLocale === 'ja' ? 'メモ' : uiLocale === 'en' ? 'Memos' : '메모'}
+          aria-label={uiLocale === 'ja' ? 'メモ' : uiLocale === 'en' ? 'Memos' : '메모'}
         >
           <div className="relative">
             <MessageSquare size={20} className={activeTab === 'MEMOS' ? 'text-emerald-400 scale-110' : ''} />
@@ -1236,8 +1250,12 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                 ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40 shadow-sm'
                 : 'text-slate-400 hover:text-emerald-300 hover:bg-[#1E293B]'
             }`}
-            title={isFavorited ? '즐겨찾기(찜) 해제' : '이 포인트 즐겨찾기(찜) 추가'}
-            aria-label="즐겨찾기"
+            title={
+              isFavorited
+                ? (uiLocale === 'ja' ? 'お気に入り解除' : uiLocale === 'en' ? 'Remove favorite' : '즐겨찾기(찜) 해제')
+                : (uiLocale === 'ja' ? 'お気に入りに追加' : uiLocale === 'en' ? 'Add to favorites' : '이 포인트 즐겨찾기(찜) 추가')
+            }
+            aria-label={uiLocale === 'ja' ? 'お気に入り' : uiLocale === 'en' ? 'Favorite' : '즐겨찾기'}
           >
             <Star size={19} className={isFavorited ? 'fill-emerald-400 text-emerald-400 animate-in zoom-in-75' : ''} />
           </button>
@@ -1289,13 +1307,31 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
             {(() => {
               const tabWarnings: string[] = [];
               if (simWindSpeed >= 8 || simWindGust >= 13) {
-                tabWarnings.push(`강풍/돌풍 주의 (${simWindSpeed.toFixed(1)}m/s, 돌풍 ${simWindGust.toFixed(1)}m/s)`);
+                tabWarnings.push(
+                  uiLocale === 'ja'
+                    ? `強風・突風注意 (${simWindSpeed.toFixed(1)}m/s, 突風 ${simWindGust.toFixed(1)}m/s)`
+                    : uiLocale === 'en'
+                      ? `High Wind/Gust Caution (${simWindSpeed.toFixed(1)}m/s, gust ${simWindGust.toFixed(1)}m/s)`
+                      : `강풍/돌풍 주의 (${simWindSpeed.toFixed(1)}m/s, 돌풍 ${simWindGust.toFixed(1)}m/s)`
+                );
               }
               if (simWaveHeight >= 1.5) {
-                tabWarnings.push(`높은 파고/너울 주의 (${simWaveHeight.toFixed(1)}m)`);
+                tabWarnings.push(
+                  uiLocale === 'ja'
+                    ? `高波・うねり注意 (${simWaveHeight.toFixed(1)}m)`
+                    : uiLocale === 'en'
+                      ? `High Wave/Swell Caution (${simWaveHeight.toFixed(1)}m)`
+                      : `높은 파고/너울 주의 (${simWaveHeight.toFixed(1)}m)`
+                );
               }
               if (simCurrentVel >= 0.9) {
-                tabWarnings.push(`급류/채비 쓸림 주의 (${simCurrentVel.toFixed(1)}m/s)`);
+                tabWarnings.push(
+                  uiLocale === 'ja'
+                    ? `急流・仕掛け流され注意 (${simCurrentVel.toFixed(1)}m/s)`
+                    : uiLocale === 'en'
+                      ? `Strong Current Caution (${simCurrentVel.toFixed(1)}m/s)`
+                      : `급류/채비 쓸림 주의 (${simCurrentVel.toFixed(1)}m/s)`
+                );
               }
               const isHazardTerrain = spot.spot_type === 'ROCK' || spot.spot_type === 'SEAWALL' || spot.spot_type === 'BEACH';
               if (isHazardTerrain && tide?.highTides && tide.highTides.length > 0) {
@@ -1305,7 +1341,13 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                   const htMinutes = h * 60 + m;
                   const diff = htMinutes - nowMinutes;
                   if (diff > 0 && diff <= 120) {
-                    tabWarnings.push(`만조(${ht.time}) ${diff}분 전! 퇴로 확보 필수`);
+                    tabWarnings.push(
+                      uiLocale === 'ja'
+                        ? `満潮(${ht.time})まで${diff}分! 退路確保必須`
+                        : uiLocale === 'en'
+                          ? `High tide (${ht.time}) in ${diff}m! Check exit route`
+                          : `만조(${ht.time}) ${diff}분 전! 퇴로 확보 필수`
+                    );
                     break;
                   }
                 }
@@ -1318,7 +1360,9 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     !
                   </div>
                   <div className="flex-1 flex flex-col gap-0.5">
-                    <span className="font-extrabold text-amber-300 text-xs">안전주의:</span>
+                    <span className="font-extrabold text-amber-300 text-xs">
+                      {uiLocale === 'ja' ? '安全注意:' : uiLocale === 'en' ? 'Safety Alert:' : '안전주의:'}
+                    </span>
                     <div className="text-xs text-slate-200 font-medium leading-relaxed flex flex-wrap gap-x-2">
                       {tabWarnings.map((w, idx) => (
                         <span key={idx} className="inline-flex items-center">
@@ -1604,16 +1648,20 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                       <span className="text-xs sm:text-sm text-slate-300 font-medium">({displayLunarDate})</span>
                       <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-[#0F172A] text-slate-300 border border-slate-700/60 font-medium">
                         {isOverseasCoordinate(spot.lat, spot.lng)
-                          ? '글로벌 조위 (Open-Meteo)'
+                          ? (uiLocale === 'ja' ? 'グローバル潮位 (Open-Meteo)' : uiLocale === 'en' ? 'Global Tide (Open-Meteo)' : '글로벌 조위 (Open-Meteo)')
                           : `국립해양조사원 ${nearestStation.station.name} 관측소 (${nearestStation.distanceKm}km)`}
                       </span>
                     </div>
                     {displayCurrentHeight !== undefined && (
                       <div className="text-xs sm:text-sm text-emerald-300 font-mono font-bold bg-[#0F172A] border border-emerald-500/35 px-2.5 py-1 rounded-xl flex items-center gap-1.5">
-                        <span className="text-slate-400 font-sans font-normal text-xs">현재:</span>
+                        <span className="text-slate-400 font-sans font-normal text-xs">
+                          {uiLocale === 'ja' ? '現在:' : uiLocale === 'en' ? 'Now:' : '현재:'}
+                        </span>
                         <span className="text-white font-extrabold">{displayCurrentHeight}cm</span>
                         {currentTidePoint?.stateText && (
-                          <span className="text-emerald-300 font-sans text-xs">({currentTidePoint.stateText})</span>
+                          <span className="text-emerald-300 font-sans text-xs">
+                            ({localizeTideState(currentTidePoint.stateText, uiLocale)})
+                          </span>
                         )}
                       </div>
                     )}
@@ -1623,7 +1671,9 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                   <div className="relative overflow-hidden rounded-xl border border-slate-700/50 bg-[#0F172A] p-2">
                     <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono mb-1 px-1">
                       <span>00:00</span>
-                      <span className="text-emerald-300 font-sans font-semibold">24시간 연속 조위 변화 곡선</span>
+                      <span className="text-emerald-300 font-sans font-semibold">
+                        {uiLocale === 'ja' ? '24時間 連続潮位カーブ' : uiLocale === 'en' ? '24h Continuous Tide Curve' : '24시간 연속 조위 변화 곡선'}
+                      </span>
                       <span>24:00</span>
                     </div>
                     <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-16 overflow-visible">
@@ -1687,9 +1737,9 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     <table className="w-full text-xs text-left border-collapse">
                       <thead>
                         <tr className="border-b border-slate-800 bg-[#1E293B]/60 text-[10px] text-slate-400 font-semibold">
-                          <th className="py-1 px-2.5 w-14 text-center">시간</th>
-                          <th className="py-1 px-2.5 w-14 text-center">구분</th>
-                          <th className="py-1 px-2.5 text-right">조위 (수위 변화)</th>
+                          <th className="py-1 px-2.5 w-14 text-center">{uiLocale === 'ja' ? '時刻' : uiLocale === 'en' ? 'Time' : '시간'}</th>
+                          <th className="py-1 px-2.5 w-14 text-center">{uiLocale === 'ja' ? '区分' : uiLocale === 'en' ? 'Type' : '구분'}</th>
+                          <th className="py-1 px-2.5 text-right">{uiLocale === 'ja' ? '潮位 (変化)' : uiLocale === 'en' ? 'Tide (Delta)' : '조위 (수위 변화)'}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/70 font-mono">
@@ -1709,16 +1759,16 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                               </td>
                               <td className="py-1 px-2.5 text-center whitespace-nowrap">
                                 {isHigh && (
-                                  <span className="font-bold text-amber-400 text-[11px]">만조</span>
+                                  <span className="font-bold text-amber-400 text-[11px]">{uiLocale === 'ja' ? '満潮' : uiLocale === 'en' ? 'High' : '만조'}</span>
                                 )}
                                 {isLow && (
-                                  <span className="font-bold text-emerald-400 text-[11px]">간조</span>
+                                  <span className="font-bold text-emerald-400 text-[11px]">{uiLocale === 'ja' ? '干潮' : uiLocale === 'en' ? 'Low' : '간조'}</span>
                                 )}
                                 {isSunrise && (
-                                  <span className="font-medium text-slate-300 text-[11px]">일출</span>
+                                  <span className="font-medium text-slate-300 text-[11px]">{uiLocale === 'ja' ? '日出' : uiLocale === 'en' ? 'Sunrise' : '일출'}</span>
                                 )}
                                 {isSunset && (
-                                  <span className="font-medium text-slate-400 text-[11px]">일몰</span>
+                                  <span className="font-medium text-slate-400 text-[11px]">{uiLocale === 'ja' ? '日没' : uiLocale === 'en' ? 'Sunset' : '일몰'}</span>
                                 )}
                               </td>
                               <td className="py-1 px-2.5 text-right whitespace-nowrap">
@@ -1765,58 +1815,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                   {/* 48시간 미래 환경 타임라인 시뮬레이터 (제어부이므로 카드 유지) */}
                   <div className="py-2">
                   <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-                          {isNow
-                            ? '⏱️ 실시간 환경'
-                            : `⏱️ ${targetMonth}/${targetDate} ${targetHourStr}:00 (+${timelineOffsetHours}시간 예측)`}
-                        </span>
-                        {!isNow && (
-                          <button
-                            onClick={() => setTimelineOffsetHours(0)}
-                            className="flex items-center gap-1 text-[11px] text-emerald-300 hover:text-emerald-200 font-semibold"
-                          >
-                            <RotateCcw size={11} /> 현재 시각 복귀
-                          </button>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => setIsPlaying(!isPlaying)}
-                        className={`flex items-center justify-center p-1.5 rounded-lg transition shadow ${
-                          isPlaying
-                            ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-                            : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                        }`}
-                        title={isPlaying ? '시뮬레이션 일시정지' : '미래 예측 자동 재생'}
-                        aria-label={isPlaying ? '일시정지' : '재생'}
-                      >
-                        {isPlaying ? <Pause size={12} /> : <Play size={12} />}
-                      </button>
-                    </div>
-
-                    {/* 타임라인 슬라이더 바 (0h ~ 48h) */}
-                    <div className="space-y-1">
-                      <input
-                        type="range"
-                        min="0"
-                        max="48"
-                        step="1"
-                        value={timelineOffsetHours}
-                        onChange={(e) => {
-                          setTimelineOffsetHours(Number(e.target.value));
-                          if (isPlaying) setIsPlaying(false);
-                        }}
-                        className="w-full h-1.5 bg-[#0F172A] rounded-lg appearance-none cursor-pointer accent-emerald-400"
-                      />
-                      <div className="flex justify-between text-[10px] text-slate-400 font-mono">
-                        <span>현재 (0h)</span>
-                        <span>+12h</span>
-                        <span>내일 (+24h)</span>
-                        <span>+36h</span>
-                        <span>모레 (+48h)</span>
-                      </div>
-                    </div>
+                    {renderTimelineSimulator()}
                   </div>
                   </div>
 
@@ -1825,9 +1824,15 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     const castCenter = resolveCastCenterDeg(spot);
                     const { windClass } = classifyRelativeWind(castCenter, simWindDir);
                     const hasCastArc = castCenter !== null;
-                    const relWindLabel = hasCastArc ? getRelativeWindLabel(windClass) : '';
+                    const relWindLabel = hasCastArc ? getRelativeWindLabel(windClass, uiLocale) : '';
                     const currentStateLabel =
-                      simCurrentVel > 0.8 ? '급류' : simCurrentVel > 0.5 ? '본류' : simCurrentVel > 0.2 ? '완만' : '정조·약류';
+                      simCurrentVel > 0.8
+                        ? (uiLocale === 'ja' ? '急流' : uiLocale === 'en' ? 'Strong' : '급류')
+                        : simCurrentVel > 0.5
+                          ? (uiLocale === 'ja' ? '本流' : uiLocale === 'en' ? 'Steady' : '본류')
+                          : simCurrentVel > 0.2
+                            ? (uiLocale === 'ja' ? '緩やか' : uiLocale === 'en' ? 'Mild' : '완만')
+                            : (uiLocale === 'ja' ? '潮止まり・弱流' : uiLocale === 'en' ? 'Slack/Weak' : '정조·약류');
 
                     return (
                       <div className="grid grid-cols-3 divide-x divide-slate-800/80 py-2.5 text-xs">
@@ -1841,7 +1846,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                               >
                                 ↓
                               </span>
-                              <span>바람</span>
+                              <span>{uiLocale === 'ja' ? '風' : uiLocale === 'en' ? 'Wind' : '바람'}</span>
                             </span>
                             {relWindLabel && (
                               <span className={`px-1 rounded text-[9px] font-semibold ${
@@ -1873,7 +1878,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                               >
                                 ↑
                               </span>
-                              <span>조류</span>
+                              <span>{uiLocale === 'ja' ? '潮流' : uiLocale === 'en' ? 'Current' : '조류'}</span>
                             </span>
                             <span className={`text-[9px] font-semibold ${isCurrentDanger || isCurrentWarning ? 'text-amber-300' : 'text-emerald-400'}`}>
                               {currentStateLabel}
@@ -1886,13 +1891,15 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
                         {/* 박스3: 파고, 파고 주기 */}
                         <div className="pl-2">
-                          <div className="text-[10px] text-slate-400 leading-tight">파고·주기</div>
+                          <div className="text-[10px] text-slate-400 leading-tight">
+                            {uiLocale === 'ja' ? '波高・周期' : uiLocale === 'en' ? 'Wave · Period' : '파고·주기'}
+                          </div>
                           <div className="mt-0.5 flex items-baseline justify-between gap-1 truncate">
                             <span className={`text-xs font-bold ${isWaveDanger || isWaveWarning ? 'text-amber-300' : 'text-slate-100'}`}>
                               {simWaveHeight.toFixed(1)}m
                             </span>
                             <span className="text-[10px] text-slate-400">
-                              {marine?.wavePeriod ? `${marine.wavePeriod}초` : '-'}
+                              {marine?.wavePeriod ? `${marine.wavePeriod}${uiLocale === 'ja' ? '秒' : uiLocale === 'en' ? 's' : '초'}` : '-'}
                             </span>
                           </div>
                         </div>
@@ -1905,18 +1912,18 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="font-bold text-xs text-slate-100 shrink-0">
-                          수심 및 안착시간
+                          {uiLocale === 'ja' ? '水深・着底時間' : uiLocale === 'en' ? 'Depth & Sink Time' : '수심 및 안착시간'}
                         </span>
                         <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#1E293B] text-emerald-300 border border-slate-700/60 shrink-0">
                           {tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams}g
                         </span>
                         <span className="text-[10px] text-slate-400 truncate">
-                          {getTackleShortLabel(tackleConfig)}
+                          {getTackleShortLabel(tackleConfig, uiLocale)}
                         </span>
                       </div>
                       <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 shrink-0">
                         {isOverseasCoordinate(spot.lat, spot.lng)
-                          ? '글로벌 · 추정'
+                          ? (uiLocale === 'ja' ? 'グローバル・推定' : uiLocale === 'en' ? 'Global · Est.' : '글로벌 · 추정')
                           : khoaDepthRecord
                           ? `KHOA · ${nearestStationInfo.station.name}`
                           : `추정 · ${nearestStationInfo.station.name}`}
@@ -1926,35 +1933,39 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     <div className="space-y-1.5 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                         <span className="text-slate-300">
-                          비거리 <strong className="text-emerald-300 font-bold">{selectedCastPhysics.distanceM}m</strong>
+                          {t('tackle.cast', undefined, uiLocale)} <strong className="text-emerald-300 font-bold">{selectedCastPhysics.distanceM}m</strong>
                           <span className="text-slate-400"> ({tackleConfig.totalWeightGrams ?? tackleConfig.weightGrams}g)</span>
                         </span>
                         <span className="text-slate-300">
-                          수심 <strong className="text-slate-100 font-bold">{realDepthResult.isExposed ? '간출(0m)' : `${realDepthResult.realDepthM.toFixed(1)}m`}</strong>
+                          {t('tackle.depth', undefined, uiLocale)} <strong className="text-slate-100 font-bold">{realDepthResult.isExposed ? (uiLocale === 'ja' ? '干出(0m)' : uiLocale === 'en' ? 'Dry(0m)' : '간출(0m)') : `${realDepthResult.realDepthM.toFixed(1)}m`}</strong>
                         </span>
                         <span className="text-slate-300">
-                          유속 <strong className="text-emerald-300 font-bold">{simCurrentVel.toFixed(1)}m/s</strong>
+                          {t('tackle.current', undefined, uiLocale)} <strong className="text-emerald-300 font-bold">{simCurrentVel.toFixed(1)}m/s</strong>
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-1 border-t border-slate-800/80">
                         <span className="text-slate-300 whitespace-nowrap">
-                          착수 <strong className="text-sky-300 font-bold">{selectedCastPhysics.flightTimeSec}초</strong>
+                          {t('tackle.splash', undefined, uiLocale)} <strong className="text-sky-300 font-bold">{selectedCastPhysics.flightTimeSec}{uiLocale === 'ja' ? '秒' : uiLocale === 'en' ? 's' : '초'}</strong>
                         </span>
                         <span className="text-slate-300 whitespace-nowrap">
-                          안착 <strong className="text-emerald-300 font-bold">{selectedSinkPhysics.fallTimeSec}초</strong>
+                          {t('tackle.bottom', undefined, uiLocale)} <strong className="text-emerald-300 font-bold">{selectedSinkPhysics.fallTimeSec}{uiLocale === 'ja' ? '秒' : uiLocale === 'en' ? 's' : '초'}</strong>
                         </span>
                         <span className="text-slate-300 whitespace-nowrap">
-                          하강 <strong className="text-slate-100 font-bold">{Math.round(selectedSinkPhysics.effSinkSpeedMps * 100)}cm/s</strong>
+                          {t('tackle.sinkRate', undefined, uiLocale)} <strong className="text-slate-100 font-bold">{Math.round(selectedSinkPhysics.effSinkSpeedMps * 100)}cm/s</strong>
                         </span>
                         {selectedSinkPhysics.driftDistanceM > 0.3 && (
                           <span className="text-slate-300">
-                            흘림 <strong className="text-emerald-300 font-bold">+{selectedSinkPhysics.driftDistanceM}m</strong>
+                            {t('tackle.drift', undefined, uiLocale)} <strong className="text-emerald-300 font-bold">+{selectedSinkPhysics.driftDistanceM}m</strong>
                           </span>
                         )}
                       </div>
                       {selectedSinkPhysics.canReachBottom === false && (
                         <div className="text-[11px] text-amber-300 font-semibold pt-0.5">
-                          흘림 과도 · {selectedSinkPhysics.recommendedMinWeightG}g+ 증량 권장
+                          {uiLocale === 'ja'
+                            ? `流され過大 · ${selectedSinkPhysics.recommendedMinWeightG}g+ 増量推奨`
+                            : uiLocale === 'en'
+                              ? `Excess drift · ${selectedSinkPhysics.recommendedMinWeightG}g+ recommended`
+                              : `흘림 과도 · ${selectedSinkPhysics.recommendedMinWeightG}g+ 증량 권장`}
                         </div>
                       )}
                     </div>
@@ -1974,7 +1985,11 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               <div className="py-2.5 px-1 space-y-2">
                 <div className="flex justify-between items-center text-xs">
                   <span className="font-bold text-slate-100">
-                    조위 변화 곡선 (-6h ~ +36h 실시간 예측)
+                    {uiLocale === 'ja'
+                      ? '潮位カーブ (-6h ~ +36h 予測)'
+                      : uiLocale === 'en'
+                        ? 'Tide Curve (-6h ~ +36h Forecast)'
+                        : '조위 변화 곡선 (-6h ~ +36h 실시간 예측)'}
                   </span>
                 </div>
 
@@ -2015,6 +2030,13 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         fontSize={9}
                         tickLine={false}
                         interval={5}
+                        tickFormatter={(val: string) => {
+                          if (uiLocale === 'ko' || typeof val !== 'string') return val;
+                          return val
+                            .replace(/^오늘/, uiLocale === 'ja' ? '今日' : 'Today')
+                            .replace(/^내일/, uiLocale === 'ja' ? '明日' : 'Tmrw')
+                            .replace(/^모레/, uiLocale === 'ja' ? '明後日' : 'D+2');
+                        }}
                       />
                       <YAxis stroke="#64748b" fontSize={9} tickLine={false} unit="cm" domain={['auto', 'auto']} />
                       <Tooltip
@@ -2033,12 +2055,12 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                                   </span>
                                   {data.isCurrent && (
                                     <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-bold">
-                                      현재
+                                      {uiLocale === 'ja' ? '現在' : uiLocale === 'en' ? 'Now' : '현재'}
                                     </span>
                                   )}
                                 </div>
                                 <div className="font-mono text-sm font-bold text-white">
-                                  {data.stateText} {data.height}cm{diffStr}
+                                  {localizeTideState(data.stateText, uiLocale)} {data.height}cm{diffStr}
                                 </div>
                               </div>
                             );
@@ -2058,7 +2080,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                             strokeWidth={2}
                             strokeDasharray="3 3"
                             label={{
-                              value: `현재 (${curPoint.height}cm)`,
+                              value: `${uiLocale === 'ja' ? '現在' : uiLocale === 'en' ? 'Now' : '현재'} (${curPoint.height}cm)`,
                               position: 'top',
                               fill: '#34d399',
                               fontSize: 10,
@@ -2086,26 +2108,31 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
             {tide?.feedingTimes && tide.feedingTimes.length > 0 && (
               <div className="py-2.5 px-1 space-y-1.5">
                 <div className="text-xs font-bold text-emerald-300">
-                  <span>예상 입질 기회</span>
+                  <span>{uiLocale === 'ja' ? '予想時合 (フィーディング)' : uiLocale === 'en' ? 'Expected Bite Windows' : '예상 입질 기회'}</span>
                 </div>
                 <div className="overflow-hidden rounded-xl border border-slate-700/50 bg-[#0F172A]">
                   <table className="w-full text-[11px] text-left border-collapse">
                     <thead>
                       <tr className="bg-[#1E293B]/60 border-b border-slate-800 text-[10px] text-slate-400">
-                        <th className="py-1 px-2 w-12 text-center">일자</th>
-                        <th className="py-1 px-2 w-32">시간</th>
-                        <th className="py-1 px-2">이유</th>
+                        <th className="py-1 px-2 w-12 text-center">{uiLocale === 'ja' ? '日付' : uiLocale === 'en' ? 'Day' : '일자'}</th>
+                        <th className="py-1 px-2 w-32">{uiLocale === 'ja' ? '時間帯' : uiLocale === 'en' ? 'Window' : '시간'}</th>
+                        <th className="py-1 px-2">{uiLocale === 'ja' ? '理由' : uiLocale === 'en' ? 'Reason' : '이유'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/70">
                       {tide.feedingTimes.map((f, idx) => {
                         const dCode =
                           f.dayLabel === '내일' ? 'D+1' : f.dayLabel === '모레' ? 'D+2' : 'D+0';
-                        const pureTime = f.timeRange.replace(/^\((오늘|내일|모레)\)\s*/, '').trim();
-                        const tideParenMatch = pureTime.match(/\((만조|간조)\)\s*$/);
-                        const timeOnly = pureTime.replace(/\s*\((만조|간조)\)\s*$/, '').trim();
-                        const tideSubLabel = tideParenMatch ? `(${tideParenMatch[1]})` : null;
-                        const cleanReason = f.reason.replace(/[^\w\sㄱ-힣.,·~()]/g, '').trim();
+                        const pureTime = f.timeRange.replace(/^\((오늘|내일|모레|今日|明日|明後日|Today|Tmrw|D\+2)\)\s*/, '').trim();
+                        const tideParenMatch = pureTime.match(/\((만조|간조|満潮|干潮|High|Low)\)\s*$/);
+                        const timeOnly = pureTime.replace(/\s*\((만조|간조|満潮|干潮|High|Low)\)\s*$/, '').trim();
+                        const rawTideWord = tideParenMatch?.[1];
+                        const tideSubLabel = rawTideWord
+                          ? `(${rawTideWord === '만조' || rawTideWord === '満潮' || rawTideWord === 'High'
+                              ? (uiLocale === 'ja' ? '満潮' : uiLocale === 'en' ? 'High' : '만조')
+                              : (uiLocale === 'ja' ? '干潮' : uiLocale === 'en' ? 'Low' : '간조')})`
+                          : null;
+                        const cleanReason = f.reason.replace(/[^\w\sㄱ-힣\u3040-\u30ff\u4e00-\u9faf.,·~()\-/&]/g, '').trim();
                         return (
                           <tr key={idx} className="hover:bg-emerald-500/10">
                             <td className="py-1.5 px-2 text-center font-mono font-bold text-emerald-300 whitespace-nowrap align-top">
@@ -2140,7 +2167,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                   rel="noopener noreferrer"
                   className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-[11px] text-emerald-300 flex items-center gap-1 font-bold transition"
                 >
-                  <span>windy 새창 열기</span>
+                  <span>{uiLocale === 'ja' ? 'Windyを別窓で開く' : uiLocale === 'en' ? 'Open Windy' : 'windy 새창 열기'}</span>
                   <ExternalLink size={10} />
                 </a>
               </div>
@@ -2170,12 +2197,20 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               <div className="py-2.5 px-1 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="flex flex-col items-center justify-center w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-extrabold shrink-0">
-                    <span className="text-[10px] leading-none opacity-80">{isNow ? '종합' : `+${timelineOffsetHours}h`}</span>
+                    <span className="text-[10px] leading-none opacity-80">
+                      {isNow ? (uiLocale === 'ja' ? '総合' : uiLocale === 'en' ? 'Total' : '종합') : `+${timelineOffsetHours}h`}
+                    </span>
                     <span className="text-lg leading-none font-mono font-black">{effectiveBiteScore.totalScore}</span>
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold text-emerald-300 flex items-center gap-1.5 flex-wrap">
-                      <span>{isNow ? '실시간' : '예측'} 종합 입질 {effectiveBiteScore.totalScore}점</span>
+                      <span>
+                        {uiLocale === 'ja'
+                          ? `${isNow ? 'リアルタイム' : '予測'} 総合釣果指数 ${effectiveBiteScore.totalScore}点`
+                          : uiLocale === 'en'
+                            ? `${isNow ? 'Live' : 'Forecast'} Bite Index ${effectiveBiteScore.totalScore}pt`
+                            : `${isNow ? '실시간' : '예측'} 종합 입질 ${effectiveBiteScore.totalScore}점`}
+                      </span>
                       <span
                         className={`px-1.5 py-0.2 rounded text-[9px] ${
                           effectiveBiteScore.windRelation.includes('최적')
@@ -2183,7 +2218,11 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                             : 'bg-amber-500/15 text-amber-300 border border-amber-500/40'
                         }`}
                       >
-                        {effectiveBiteScore.windRelation}
+                        {effectiveBiteScore.windRelation === '등바람 (최적)'
+                          ? (uiLocale === 'ja' ? '追い風 (最適)' : uiLocale === 'en' ? 'Tailwind (Optimal)' : '등바람 (최적)')
+                          : effectiveBiteScore.windRelation === '옆바람 (주의)'
+                            ? (uiLocale === 'ja' ? '横風 (注意)' : uiLocale === 'en' ? 'Crosswind (Caution)' : '옆바람 (주의)')
+                            : (uiLocale === 'ja' ? '向かい風・うねり (警戒)' : uiLocale === 'en' ? 'Headwind/Swell (Risk)' : '맞바람/너울 (위험)')}
                       </span>
                       {effectiveBiteScore.targetSummaryLabel && (
                         <span className="px-1.5 py-0.2 rounded text-[9px] bg-[#0F172A] text-slate-300 border border-slate-700/60 break-words">
@@ -2202,7 +2241,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                 {effectiveBiteScore.topSpecies && (
                   <div className="hidden sm:block text-right shrink-0">
                     <div className="text-xs font-bold text-emerald-300">
-                      🏆 1순위: {effectiveBiteScore.topSpecies.speciesName} ({effectiveBiteScore.topSpecies.score}점)
+                      🏆 {uiLocale === 'ja' ? '1位:' : uiLocale === 'en' ? '#1:' : '1순위:'} {effectiveBiteScore.topSpecies.speciesName} ({effectiveBiteScore.topSpecies.score}{uiLocale === 'ja' ? '点' : uiLocale === 'en' ? 'pt' : '점'})
                     </div>
                   </div>
                 )}
@@ -2221,10 +2260,12 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     <div className="flex items-center gap-1.5">
                       <Fish size={15} className="text-emerald-400" />
                       <span className="text-xs font-bold text-slate-100">
-                        {isNow ? '실시간 어종별 입질 지수' : `+${timelineOffsetHours}h 예측 어종별 입질 지수`}
+                        {isNow
+                          ? (uiLocale === 'ja' ? '魚種別 リアルタイム活性指数' : uiLocale === 'en' ? 'Live Species Bite Index' : '실시간 어종별 입질 지수')
+                          : (uiLocale === 'ja' ? `+${timelineOffsetHours}h 予測 魚種別活性指数` : uiLocale === 'en' ? `+${timelineOffsetHours}h Forecast Species Index` : `+${timelineOffsetHours}h 예측 어종별 입질 지수`)}
                       </span>
                       <span className="text-[10px] text-slate-400 font-mono">
-                        ({scoredList.length}종)
+                        ({scoredList.length}{uiLocale === 'ja' ? '種' : uiLocale === 'en' ? '' : '종'})
                       </span>
                     </div>
                     <ChevronDown
@@ -2251,7 +2292,14 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                           ? 'bg-[#1E293B] text-slate-300 border-slate-700/60'
                           : 'bg-amber-500/15 text-amber-300 border-amber-500/40';
 
-                        const scoreLabel = score >= 80 ? '대박 찬스' : score >= 65 ? '호조황 기대' : score >= 50 ? '무난한 편' : '비활성';
+                        const scoreLabel =
+                          score >= 80
+                            ? (uiLocale === 'ja' ? '激熱' : uiLocale === 'en' ? 'Hot' : '대박 찬스')
+                            : score >= 65
+                              ? (uiLocale === 'ja' ? '好調' : uiLocale === 'en' ? 'Good' : '호조황 기대')
+                              : score >= 50
+                                ? (uiLocale === 'ja' ? '標準' : uiLocale === 'en' ? 'Fair' : '무난한 편')
+                                : (uiLocale === 'ja' ? '低活性' : uiLocale === 'en' ? 'Slow' : '비활성');
 
                         return (
                           <div
@@ -2431,7 +2479,9 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
             {/* 2. 채비 및 수심 공략 팁 (실시간 어종별 입질 지수 아래로 이동) */}
             {spot.description && (
               <div className="py-2.5 px-1 space-y-1">
-                <span className="text-[13.5px] font-bold text-slate-100">💡 채비 및 수심 공략 팁</span>
+                <span className="text-[13.5px] font-bold text-slate-100">
+                  💡 {uiLocale === 'ja' ? '仕掛け・水深攻略ガイド' : uiLocale === 'en' ? 'Rig & Depth Guide' : '채비 및 수심 공략 팁'}
+                </span>
                 <p className="text-sm text-slate-200 leading-relaxed">{spot.description}</p>
               </div>
             )}
@@ -2439,14 +2489,18 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
             {/* 3. 조과 히스토리 및 조과 등록 (실시간 어종별 입질 지수 아래로 이동) */}
             <div className="flex justify-between items-center px-1 pt-0.5">
               <span className="text-xs font-semibold text-slate-300">
-                조과 히스토리 ({catchLogs.length}건)
+                {uiLocale === 'ja'
+                  ? `釣果履歴 (${catchLogs.length}件)`
+                  : uiLocale === 'en'
+                    ? `Catch History (${catchLogs.length})`
+                    : `조과 히스토리 (${catchLogs.length}건)`}
               </span>
               <button
                 onClick={onOpenCatchLogModal}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition active:scale-95 cursor-pointer"
               >
                 <PlusCircle size={14} />
-                <span>조과/꽝 등록</span>
+                <span>{uiLocale === 'ja' ? '釣果・ボウズ記録' : uiLocale === 'en' ? 'Log Catch / Skunk' : '조과/꽝 등록'}</span>
               </button>
             </div>
 
@@ -2712,98 +2766,50 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
           {activeTab === 'DIRECTIONS' && (
           <div className="divide-y divide-slate-800/80 text-sm">
             {/* 목적지 안내 & 도보 진입로/주차 팁 (대시보드처럼 플랫 레이아웃) */}
-            <div className="py-2.5 px-1 space-y-2">
-              <span className="text-xs font-bold text-slate-100">
-                목적지
-              </span>
-              <div className="text-xs space-y-2 pt-0.5">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="truncate">
-                    <strong className="text-slate-400">네비 검색 지명:</strong>{' '}
-                    <a
-                      href={kakaoNaviUrl}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        openExternalUrl(kakaoNaviUrl);
-                      }}
-                      className="text-emerald-300 font-bold hover:text-emerald-200 underline decoration-emerald-500/50 hover:decoration-emerald-300 inline-flex items-center gap-1 transition"
-                      title="카카오맵 길찾기 바로 연결"
-                    >
-                      <span>{destinationName}</span>
-                      <ExternalLink size={12} className="text-emerald-400" />
-                    </a>
-                  </div>
-
-                  {/* 목적지의 '카카오맵'과 '로드뷰'를 같은 줄에 표시 (버튼 아이콘 생략) */}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openExternalUrl(kakaoNaviUrl)}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold transition cursor-pointer"
-                    >
-                      카카오맵
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openExternalUrl(`https://map.kakao.com/link/roadview/${spot.lat},${spot.lng}`)}
-                      className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-slate-800 text-slate-200 border border-slate-700/60 text-[11px] font-bold transition cursor-pointer"
-                    >
-                      로드뷰
-                    </button>
-                    {spot.related_url && (
-                      <button
-                        type="button"
-                        onClick={() => openExternalUrl(spot.related_url!)}
-                        className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-slate-800 text-emerald-300 border border-slate-700/60 text-[11px] font-bold transition cursor-pointer"
-                        title={spot.related_url}
-                      >
-                        관련 URL
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {spot.navi_url && (
-                  <div className="truncate">
-                    <strong className="text-slate-400">현장 네비 URL:</strong>{' '}
-                    <a
-                      href={spot.navi_url}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        openExternalUrl(spot.navi_url!);
-                      }}
-                      className="text-emerald-300 underline"
-                    >
-                      {spot.navi_url}
-                    </a>
-                  </div>
-                )}
-
-                {/* 도보 진입로 및 팁 통합 */}
-                <div className="pt-1.5 space-y-1">
-                  <span className="text-[11px] font-bold text-slate-400">도보 진입로 & 주차 팁</span>
-                  <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">
-                    {spot.directions || '등록된 진입로 정보가 없습니다.'}
-                  </p>
-                </div>
-
-                {/* 캐스팅 공략 방향 안내 */}
-                {spot.casting_directions && spot.casting_directions.length > 0 && (
-                  <div className="pt-1.5 space-y-0.5 text-xs text-slate-300">
-                    <span className="text-[11px] font-bold text-slate-400">캐스팅 공략 방향</span>
-                    <p className="text-emerald-300 font-semibold">
-                      {spot.casting_directions.includes('ALL') ? '전방위 (모든 방향 공략 가능)' : spot.casting_directions.join(', ')}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* 정보 버튼 모음 (목적지 다음 배치, 플랫 레이아웃, 동일 크기 버튼) */}
             {(() => {
+              const isOverseas = isOverseasCoordinate(spot.lat, spot.lng);
+              const googleDirUrl = `https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}`;
+              const googleStreetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${spot.lat},${spot.lng}`;
+              const primaryNavUrl = isOverseas ? googleDirUrl : kakaoNaviUrl;
+              const primaryNavLabel = isOverseas
+                ? uiLocale === 'ja' ? 'Googleマップ' : 'Google Maps'
+                : '카카오맵';
+              const streetViewUrl = isOverseas
+                ? googleStreetViewUrl
+                : `https://map.kakao.com/link/roadview/${spot.lat},${spot.lng}`;
+              const streetViewLabel = isOverseas
+                ? uiLocale === 'ja' ? 'ストリートビュー' : 'Street View'
+                : '로드뷰';
+              const infoL =
+                uiLocale === 'ja'
+                  ? {
+                      dest: '目的地', naviLabel: 'ナビ検索:', related: '関連URL', access: 'アクセス・駐車情報',
+                      noAccess: '登録されたアクセス情報はありません。', castDir: 'キャスト方向', allDir: '全方位',
+                      info: '情報・ガイド', speciesInfo: '魚種図鑑', tideGuide: '潮汐ガイド', beginner: '初心者ルアーガイド',
+                      physics: 'キャスティング物理学', scoreHelp: '釣行スコア基準', checklist: '釣行チェックリスト',
+                      ytBtn: 'YouTube検索', playBtn: 'Google Playアプリ', version: 'システムバージョン',
+                    }
+                  : uiLocale === 'en'
+                  ? {
+                      dest: 'Destination', naviLabel: 'Navigation:', related: 'Link', access: 'Access & Parking',
+                      noAccess: 'No access notes recorded.', castDir: 'Casting Direction', allDir: 'All directions',
+                      info: 'Guides & Info', speciesInfo: 'Species Guide', tideGuide: 'Tide Guide', beginner: 'Beginner Lure Guide',
+                      physics: 'Casting Physics', scoreHelp: 'Score Formula', checklist: 'Pre-Trip Checklist',
+                      ytBtn: 'YouTube Search', playBtn: 'Google Play App', version: 'App Version',
+                    }
+                  : {
+                      dest: '목적지', naviLabel: '네비 검색 지명:', related: '관련 URL', access: '도보 진입로 & 주차 팁',
+                      noAccess: '등록된 진입로 정보가 없습니다.', castDir: '캐스팅 공략 방향', allDir: '전방위 (모든 방향 공략 가능)',
+                      info: '정보', speciesInfo: '어종 정보', tideGuide: '조석의 이해', beginner: '초보 루어낚시 가이드',
+                      physics: '낚시의 물리학', scoreHelp: '낚시 지수 기준', checklist: '낚시 전 체크 리스트',
+                      ytBtn: '유튜브 검색 링크', playBtn: 'Google Play 앱', version: '시스템 버전',
+                    };
+
+              const searchTopicKw = uiLocale === 'ja' ? '釣り ポイント' : uiLocale === 'en' ? 'fishing spot' : '낚시';
+              const localizedTargets = (spot.target_species || []).map((sp) => localizeSpeciesName(sp, uiLocale));
               const youtubeKeywords = Array.from(
                 new Set(
-                  [spot.name, '낚시', ...(spot.target_species || []), ...(favoriteSpecies || [])]
+                  [spot.name, searchTopicKw, ...localizedTargets]
                     .map((kw) => kw?.trim())
                     .filter((kw): kw is string => Boolean(kw))
                 )
@@ -2811,97 +2817,170 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               const youtubeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeKeywords)}`;
 
               return (
-                <div className="py-2.5 px-1 space-y-2">
-                  <span className="text-xs font-bold text-slate-100">
-                    정보
-                  </span>
-                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setIsSpeciesInfoModalOpen(true)}
-                      className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      title="연안 어종 정보 및 채비·금어기 열람"
-                    >
-                      어종 정보
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsTideGuideOpen(true)}
-                      className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      title="지구 자전축·조석·물때·조류·먹이사슬 가이드 열기"
-                    >
-                      조석의 이해
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsBeginnerGuideOpen(true)}
-                      className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      title="처음 시작하는 루어낚시 액션 입문 가이드 열기"
-                    >
-                      초보 루어낚시 가이드
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsFishingPhysicsOpen(true)}
-                      className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      title="낚싯대·채비·바람·조류의 비거리, 착수 시간, 착저 시간 물리학 해설 열기"
-                    >
-                      낚시의 물리학
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsRockfishBaitOpen(true)}
-                      className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      title="늦가을·초겨울 연안 워킹 우럭 낚시와 오징어·그럽웜 비교 가이드 열기"
-                    >
-                      우럭 낚시와 미끼
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsBiteScoreHelpOpen(true)}
-                      className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      title="낚시 여건 및 입질 종합 지수 산출 기준 열람"
-                    >
-                      낚시 지수 기준
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsChecklistOpen(true)}
-                      className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      title="출조 필수품 및 안전 점검 체크 리스트 열기"
-                    >
-                      낚시 전 체크 리스트
-                    </button>
-                    <a
-                      href={youtubeSearchUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      title={`유튜브 검색: ${youtubeKeywords}`}
-                    >
-                      유튜브 검색 링크
-                    </a>
-                    <a
-                      href="https://play.google.com/store/apps/details?id=com.tlogger.exfish"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      title="Google Play 스토어에서 ExFish 앱 설치/업데이트"
-                    >
-                      Google Play 앱
-                    </a>
+                <>
+                  <div className="py-2.5 px-1 space-y-2">
+                    <span className="text-xs font-bold text-slate-100">{infoL.dest}</span>
+                    <div className="text-xs space-y-2 pt-0.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="truncate">
+                          <strong className="text-slate-400">{infoL.naviLabel}</strong>{' '}
+                          <a
+                            href={primaryNavUrl}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              openExternalUrl(primaryNavUrl);
+                            }}
+                            className="text-emerald-300 font-bold hover:text-emerald-200 underline decoration-emerald-500/50 hover:decoration-emerald-300 inline-flex items-center gap-1 transition"
+                            title={primaryNavLabel}
+                          >
+                            <span>{destinationName}</span>
+                            <ExternalLink size={12} className="text-emerald-400" />
+                          </a>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openExternalUrl(primaryNavUrl)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold transition cursor-pointer"
+                          >
+                            {primaryNavLabel}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openExternalUrl(streetViewUrl)}
+                            className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-slate-800 text-slate-200 border border-slate-700/60 text-[11px] font-bold transition cursor-pointer"
+                          >
+                            {streetViewLabel}
+                          </button>
+                          {(spot.related_url || spot.official_source_url) && (
+                            <button
+                              type="button"
+                              onClick={() => openExternalUrl((spot.related_url || spot.official_source_url)!)}
+                              className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-slate-800 text-emerald-300 border border-slate-700/60 text-[11px] font-bold transition cursor-pointer"
+                              title={spot.related_url || spot.official_source_url}
+                            >
+                              {infoL.related}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {spot.navi_url && (
+                        <div className="truncate">
+                          <strong className="text-slate-400">URL:</strong>{' '}
+                          <a
+                            href={spot.navi_url}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              openExternalUrl(spot.navi_url!);
+                            }}
+                            className="text-emerald-300 underline"
+                          >
+                            {spot.navi_url}
+                          </a>
+                        </div>
+                      )}
+
+                      <div className="pt-1.5 space-y-1">
+                        <span className="text-[11px] font-bold text-slate-400">{infoL.access}</span>
+                        <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">
+                          {spot.directions || infoL.noAccess}
+                        </p>
+                      </div>
+
+                      {spot.casting_directions && spot.casting_directions.length > 0 && (
+                        <div className="pt-1.5 space-y-0.5 text-xs text-slate-300">
+                          <span className="text-[11px] font-bold text-slate-400">{infoL.castDir}</span>
+                          <p className="text-emerald-300 font-semibold">
+                            {spot.casting_directions.includes('ALL') ? infoL.allDir : spot.casting_directions.join(', ')}
+                          </p>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
+
+                  <div className="py-2.5 px-1 space-y-2">
+                    <span className="text-xs font-bold text-slate-100">{infoL.info}</span>
+                    <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setIsSpeciesInfoModalOpen(true)}
+                        className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      >
+                        {infoL.speciesInfo}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsTideGuideOpen(true)}
+                        className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      >
+                        {infoL.tideGuide}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsBeginnerGuideOpen(true)}
+                        className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      >
+                        {infoL.beginner}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsFishingPhysicsOpen(true)}
+                        className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      >
+                        {infoL.physics}
+                      </button>
+                      {!isOverseas && (
+                        <button
+                          type="button"
+                          onClick={() => setIsRockfishBaitOpen(true)}
+                          className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                        >
+                          우럭 낚시와 미끼
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setIsBiteScoreHelpOpen(true)}
+                        className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      >
+                        {infoL.scoreHelp}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsChecklistOpen(true)}
+                        className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      >
+                        {infoL.checklist}
+                      </button>
+                      <a
+                        href={youtubeSearchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                        title={youtubeKeywords}
+                      >
+                        {infoL.ytBtn}
+                      </a>
+                      <a
+                        href="https://play.google.com/store/apps/details?id=com.tlogger.exfish"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
+                      >
+                        {infoL.playBtn}
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="py-2.5 px-1 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                    <span>{infoL.version}</span>
+                    <span className="text-emerald-300 font-bold">v{APP_VERSION}</span>
+                  </div>
+                </>
               );
             })()}
-
-            {/* 앱 버전 정보 (플랫 레이아웃) */}
-            <div className="py-2.5 px-1 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-              <span>시스템 버전</span>
-              <span className="text-emerald-300 font-bold">
-                v{APP_VERSION}
-              </span>
-            </div>
           </div>
         )}
 
@@ -2919,7 +2998,9 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                   onClick={() => setIsMemoDrawerOpen(!isMemoDrawerOpen)}
                   className="w-full flex items-center justify-between cursor-pointer select-none py-0.5"
                 >
-                  <span className="font-semibold text-slate-100 text-xs">메모 남기기</span>
+                  <span className="font-semibold text-slate-100 text-xs">
+                    {uiLocale === 'ja' ? 'メモを投稿' : uiLocale === 'en' ? 'Add Field Note' : '메모 남기기'}
+                  </span>
                   <ChevronDown
                     size={15}
                     className={`text-slate-400 transition-transform duration-200 ${
@@ -2932,7 +3013,9 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                   <form onSubmit={handleAddSpotMemo} className="space-y-2 pt-1.5 border-t border-slate-700/60">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="text-[10px] text-slate-400 block mb-0.5">작성자 닉네임</label>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">
+                          {uiLocale === 'ja' ? 'ニックネーム' : uiLocale === 'en' ? 'Author' : '작성자 닉네임'}
+                        </label>
                         <input
                           type="text"
                           required
@@ -2941,7 +3024,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                             if (!isUserLoggedIn) setNewMemoAuthor(e.target.value);
                           }}
                           readOnly={isUserLoggedIn}
-                          placeholder="조사 닉네임"
+                          placeholder={uiLocale === 'ja' ? 'アングラー名' : uiLocale === 'en' ? 'Angler name' : '조사 닉네임'}
                           className={`w-full border rounded-lg px-2.5 py-1.5 text-white font-medium focus:outline-none text-xs ${
                             isUserLoggedIn
                               ? 'bg-[#0F172A]/70 border-slate-700/50 text-slate-400 cursor-not-allowed'
@@ -2950,16 +3033,18 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] text-slate-400 block mb-0.5">메모 유형</label>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">
+                          {uiLocale === 'ja' ? 'カテゴリ' : uiLocale === 'en' ? 'Category' : '메모 유형'}
+                        </label>
                         <select
                           value={newMemoTag}
                           onChange={(e) => setNewMemoTag(e.target.value as SpotMemoTag)}
                           className="w-full bg-[#0F172A] border border-slate-700/60 rounded-lg px-2 py-1.5 text-white focus:outline-none focus:border-emerald-400 text-xs"
                         >
-                          <option value="GENERAL">일반</option>
-                          <option value="SAFETY">안전</option>
-                          <option value="PARKING">이동</option>
-                          <option value="CONDITION">상황</option>
+                          <option value="GENERAL">{uiLocale === 'ja' ? '一般' : uiLocale === 'en' ? 'General' : '일반'}</option>
+                          <option value="SAFETY">{uiLocale === 'ja' ? '安全' : uiLocale === 'en' ? 'Safety' : '안전'}</option>
+                          <option value="PARKING">{uiLocale === 'ja' ? 'アクセス' : uiLocale === 'en' ? 'Access' : '이동'}</option>
+                          <option value="CONDITION">{uiLocale === 'ja' ? '状況' : uiLocale === 'en' ? 'Condition' : '상황'}</option>
                         </select>
                       </div>
                     </div>
@@ -2970,7 +3055,13 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         required
                         value={newMemoContent}
                         onChange={(e) => setNewMemoContent(e.target.value)}
-                        placeholder="예: 간조 2시간 전부터 진입로가 드러납니다. 갯바위 젖은 곳 매우 미끄러우니 안전 유의하세요!"
+                        placeholder={
+                          uiLocale === 'ja'
+                            ? '例: 干潮2時間前から進入可能。濡れたテトラ・磯は滑りやすいので注意!'
+                            : uiLocale === 'en'
+                              ? 'e.g. Trail clears 2h before low tide. Wet rocks are slippery!'
+                              : '예: 간조 2시간 전부터 진입로가 드러납니다. 갯바위 젖은 곳 매우 미끄러우니 안전 유의하세요!'
+                        }
                         className="w-full bg-[#0F172A] border border-slate-700/60 rounded-xl p-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 text-xs leading-relaxed min-h-[110px]"
                       />
                     </div>
@@ -2982,7 +3073,11 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:opacity-40 text-slate-950 font-bold transition cursor-pointer"
                       >
                         <Send size={12} />
-                        <span>{isSubmittingMemo ? '등록 중...' : '등록'}</span>
+                        <span>
+                          {isSubmittingMemo
+                            ? (uiLocale === 'ja' ? '投稿中...' : uiLocale === 'en' ? 'Posting...' : '등록 중...')
+                            : (uiLocale === 'ja' ? '投稿' : uiLocale === 'en' ? 'Post' : '등록')}
+                        </span>
                       </button>
                     </div>
                   </form>
@@ -2992,11 +3087,11 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
               {/* 태그 필터 칩 */}
               <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
                 {[
-                  { id: 'ALL', label: '전체' },
-                  { id: 'SAFETY', label: '안전' },
-                  { id: 'PARKING', label: '진입' },
-                  { id: 'CONDITION', label: '상황' },
-                  { id: 'GENERAL', label: '일반팁' },
+                  { id: 'ALL', label: uiLocale === 'ja' ? 'すべて' : uiLocale === 'en' ? 'All' : '전체' },
+                  { id: 'SAFETY', label: uiLocale === 'ja' ? '安全' : uiLocale === 'en' ? 'Safety' : '안전' },
+                  { id: 'PARKING', label: uiLocale === 'ja' ? 'アクセス' : uiLocale === 'en' ? 'Access' : '진입' },
+                  { id: 'CONDITION', label: uiLocale === 'ja' ? '状況' : uiLocale === 'en' ? 'Condition' : '상황' },
+                  { id: 'GENERAL', label: uiLocale === 'ja' ? 'ヒント' : uiLocale === 'en' ? 'Tips' : '일반팁' },
                 ].map((f) => (
                   <button
                     key={f.id}
@@ -3020,7 +3115,9 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                   return (
                     <div className="p-[10px] py-8 text-center bg-[#1E293B] rounded-[16px] border border-slate-700/60 text-slate-400 space-y-1">
                       <MessageSquare size={28} className="mx-auto text-slate-600" />
-                      <p className="text-xs">현장 팁을 남기세요</p>
+                      <p className="text-xs">
+                        {uiLocale === 'ja' ? '現地のヒントを残しましょう' : uiLocale === 'en' ? 'Share local tips for this spot' : '현장 팁을 남기세요'}
+                      </p>
                     </div>
                   );
                 }
@@ -3140,47 +3237,77 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
         )}
       </React.Suspense>
 
-      {/* 연안 어종 정보 모달 */}
+      {/* 연안 어종 정보 모달 (국가/언어별 현지 어종 팩 연동) */}
       {isSpeciesInfoModalOpen && (() => {
-        const uniqueSpeciesList = Array.from(
-          new Map(Object.values(SPECIES_ENCYCLOPEDIA).map((sp) => [sp.name, sp])).values()
-        );
+        const isOverseas = isOverseasCoordinate(spot.lat, spot.lng);
+        const catLabels: Record<string, string> =
+          uiLocale === 'ja'
+            ? { ALL: 'すべて', ROCKFISH: 'ロックフィッシュ', CEPHALOPOD: 'イカ・タコ', SEA_BREAM: 'タイ・チヌ', PELAGIC: '青物・回遊魚', BENTHIC: 'フラット・底物' }
+            : uiLocale === 'en'
+            ? { ALL: 'All', ROCKFISH: 'Rockfish', CEPHALOPOD: 'Squid', SEA_BREAM: 'Seabream', PELAGIC: 'Pelagic', BENTHIC: 'Flatfish' }
+            : { ALL: '전체', ROCKFISH: '락피시', CEPHALOPOD: '두족류', SEA_BREAM: '도미류', PELAGIC: '회유성', BENTHIC: '저서성' };
+
+        const modalL =
+          uiLocale === 'ja'
+            ? { title: '魚種図鑑', unit: '種', sub: '適水温・レンジ・推奨リグ・シーズン案内', close: '閉じる', peak: 'シーズン', tastiest: '旬', habitat: '生息・レンジ:', activity: '活性・潮流:', rig: '推奨リグ:', reg: '規制:' }
+            : uiLocale === 'en'
+            ? { title: 'Species Guide', unit: ' species', sub: 'Optimal temp, water layer, recommended rig & peak season', close: 'Close', peak: 'Peak', tastiest: 'In Season', habitat: 'Habitat:', activity: 'Activity:', rig: 'Rig:', reg: 'Rules:' }
+            : { title: '어종 정보', unit: '종', sub: '서식·수층·적정 수온·추천 채비·금어기 안내', close: '닫기', peak: '시즌', tastiest: '제철', habitat: '서식·수층:', activity: '활동·조류:', rig: '채비·미끼:', reg: '규정:' };
+
+        const uniqueSpeciesList = isOverseas
+          ? JP_SPECIES_DATABASE.map((jp) => ({
+              name: jp.names[uiLocale] || jp.names.ja,
+              scientificName: jp.scientificName,
+              category: jp.category,
+              categoryName: catLabels[jp.category] || jp.category,
+              bottomName: jp.bottomType,
+              waterLayerName: jp.waterLayer,
+              activityName: jp.activityPeriod,
+              currentPrefName: jp.currentPref,
+              tempRange: jp.tempRange,
+              peakMonths: jp.peakMonths,
+              tastiestMonths: undefined as number[] | undefined,
+              tastiestDesc: undefined as string | undefined,
+              description: `${jp.scientificName} · ${jp.recommendedRig}`,
+              recommendedBait: jp.recommendedRig,
+              minLengthCm: undefined as number | undefined,
+              prohibitedPeriod: undefined as string | undefined,
+            }))
+          : Array.from(
+              new Map(Object.values(SPECIES_ENCYCLOPEDIA).map((sp) => [sp.name, sp])).values()
+            );
+
         return (
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
             <div className="bg-[#0F172A] border border-slate-700/60 rounded-[16px] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
               <header className="flex items-center justify-between px-4 py-3 border-b border-slate-800 shrink-0 bg-[#0F172A]">
                 <div className="min-w-0">
-                  <h2 className="text-base font-bold text-white truncate">어종 정보 ({uniqueSpeciesList.length}종)</h2>
-                  <p className="text-[11px] text-slate-400 truncate">서식·수층·적정 수온·추천 채비·금어기 안내</p>
+                  <h2 className="text-base font-bold text-white truncate">
+                    {modalL.title} ({uniqueSpeciesList.length}{modalL.unit})
+                  </h2>
+                  <p className="text-[11px] text-slate-400 truncate">{modalL.sub}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsSpeciesInfoModalOpen(false)}
                   className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/60 text-xs font-semibold transition cursor-pointer shrink-0"
                 >
-                  닫기
+                  {modalL.close}
                 </button>
               </header>
               <div className="p-3 border-b border-slate-800/80 flex gap-1.5 overflow-x-auto text-xs shrink-0">
-                {[
-                  { id: 'ALL', label: '전체' },
-                  { id: 'ROCKFISH', label: '락피시' },
-                  { id: 'CEPHALOPOD', label: '두족류' },
-                  { id: 'SEA_BREAM', label: '도미류' },
-                  { id: 'PELAGIC', label: '회유성' },
-                  { id: 'BENTHIC', label: '저서성' },
-                ].map((cat) => (
+                {(['ALL', 'ROCKFISH', 'CEPHALOPOD', 'SEA_BREAM', 'PELAGIC', 'BENTHIC'] as const).map((catId) => (
                   <button
                     type="button"
-                    key={cat.id}
-                    onClick={() => setEncyclopediaCategory(cat.id)}
+                    key={catId}
+                    onClick={() => setEncyclopediaCategory(catId)}
                     className={`px-2.5 py-1 rounded-lg shrink-0 transition font-medium cursor-pointer ${
-                      encyclopediaCategory === cat.id
+                      encyclopediaCategory === catId
                         ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-bold'
                         : 'bg-[#1E293B] text-slate-400 border border-slate-700/60 hover:text-slate-200'
                     }`}
                   >
-                    {cat.label}
+                    {catLabels[catId]}
                   </button>
                 ))}
               </div>
@@ -3204,7 +3331,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                             <span className="text-[11px] text-slate-400 shrink-0">{sp.categoryName.split('(')[0]}</span>
                             {(isTastiest || isPeak) && (
                               <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300 font-semibold shrink-0">
-                                {isTastiest ? '제철' : '시즌'}
+                                {isTastiest ? modalL.tastiest : modalL.peak}
                               </span>
                             )}
                           </div>
@@ -3217,16 +3344,16 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                           <div className="pb-2.5 pt-1.5 space-y-2 text-[13.5px] text-slate-300 leading-relaxed">
                             <p className="text-slate-100">{sp.description}</p>
                             <ul className="space-y-1.5">
-                              <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">서식·수층:</span> {[sp.bottomName, sp.waterLayerName].filter(Boolean).join(' · ')}</li>
-                              <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">활동·조류:</span> {sp.activityName} · {sp.currentPrefName}</li>
+                              <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">{modalL.habitat}</span> {[sp.bottomName, sp.waterLayerName].filter(Boolean).join(' · ')}</li>
+                              <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">{modalL.activity}</span> {sp.activityName} · {sp.currentPrefName}</li>
                               {sp.recommendedBait && (
-                                <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">채비·미끼:</span> <span className="text-emerald-300">{sp.recommendedBait}</span></li>
+                                <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">{modalL.rig}</span> <span className="text-emerald-300">{sp.recommendedBait}</span></li>
                               )}
                               {(sp.minLengthCm || sp.prohibitedPeriod) && (
-                                <li><span className="text-slate-500 mr-1.5">•</span><span className="text-amber-300">규정:</span> {[sp.minLengthCm ? `${sp.minLengthCm}cm 이하 방생` : null, sp.prohibitedPeriod ? `금어기 ${sp.prohibitedPeriod}` : null].filter(Boolean).join(' · ')}</li>
+                                <li><span className="text-slate-500 mr-1.5">•</span><span className="text-amber-300">{modalL.reg}</span> {[sp.minLengthCm ? `${sp.minLengthCm}cm` : null, sp.prohibitedPeriod ? sp.prohibitedPeriod : null].filter(Boolean).join(' · ')}</li>
                               )}
                               {sp.tastiestDesc && (
-                                <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">제철:</span> {sp.tastiestDesc} ({sp.tastiestMonths?.join(', ')}월)</li>
+                                <li><span className="text-slate-500 mr-1.5">•</span><span className="text-slate-400">{modalL.tastiest}:</span> {sp.tastiestDesc} ({sp.tastiestMonths?.join(', ')})</li>
                               )}
                             </ul>
                           </div>

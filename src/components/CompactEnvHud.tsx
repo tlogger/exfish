@@ -8,6 +8,7 @@ import {
 } from '../utils/spotComparison';
 import { findWindShadowSpots } from '../utils/windShadowPivot';
 import { getWindDirectionKor } from '../utils/weatherApi';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 interface CompactEnvHudProps {
   spot: FishingSpot;
@@ -23,6 +24,10 @@ export const CompactEnvHud: React.FC<CompactEnvHudProps> = ({
   weather,
   marine,
 }) => {
+  const loc = getCachedAppConfig().uiLocale ?? 'ko';
+  const windLabel = loc === 'ja' ? '風' : loc === 'en' ? 'Wind' : '바람';
+  const currLabel = loc === 'ja' ? '潮流' : loc === 'en' ? 'Current' : '조류';
+  const waveLabel = loc === 'ja' ? '波・うねり' : loc === 'en' ? 'Wave' : '파고·너울';
   const windSpeed = weather?.windSpeed ?? 0;
   const windDir = weather?.windDirection ?? 0;
   const castCenter = useMemo(() => resolveCastCenterDeg(spot), [spot]);
@@ -43,7 +48,7 @@ export const CompactEnvHud: React.FC<CompactEnvHudProps> = ({
           <div className="flex items-center justify-between text-[10px] text-slate-400 leading-tight">
             <span className="flex items-center gap-1">
               <Wind className="w-3 h-3 text-slate-400" />
-              바람
+              {windLabel}
             </span>
             <span className={`px-1 py-0 rounded border text-[9px] font-semibold leading-tight ${windBadgeStyle}`}>
               {getRelativeWindLabel(windClass)}
@@ -72,7 +77,7 @@ export const CompactEnvHud: React.FC<CompactEnvHudProps> = ({
         <div className="rounded-xl bg-[#0F172A] px-2 py-1.5 border border-slate-700/50">
           <div className="flex items-center gap-1 text-[10px] text-slate-400 leading-tight">
             <Compass className="w-3 h-3 text-slate-400" />
-            조류
+            {currLabel}
           </div>
           <div className="mt-1 flex items-center justify-between gap-1">
             <span className="font-bold text-slate-100 text-xs leading-tight tabular-nums">
@@ -97,7 +102,7 @@ export const CompactEnvHud: React.FC<CompactEnvHudProps> = ({
         <div className="rounded-xl bg-[#0F172A] px-2 py-1.5 border border-slate-700/50">
           <div className="flex items-center gap-1 text-[10px] text-slate-400 leading-tight">
             <Waves className="w-3 h-3 text-slate-400" />
-            파고·너울
+            {waveLabel}
           </div>
           <div className="mt-1 flex items-baseline gap-1 truncate">
             <span className="font-bold text-slate-100 text-xs leading-tight tabular-nums truncate">
@@ -128,7 +133,14 @@ export const SpotCompareAndWindCard: React.FC<SpotCompareAndWindCardProps> = ({
   onSelectSpot,
   onOpenCompare,
 }) => {
+  const loc = getCachedAppConfig().uiLocale ?? 'ko';
   const [showPivotList, setShowPivotList] = useState(false);
+  const L =
+    loc === 'ja'
+      ? { compare: 'ポイント比較', shelter: '風裏を探す', radius: '半径20km 風裏候補', close: '閉じる', tail: '追い風', cross: '横風', fallback: '候補リスト', empty: '候補なし' }
+      : loc === 'en'
+      ? { compare: 'Compare Spots', shelter: 'Wind Shelter', radius: '20km Sheltered Spots', close: 'Close', tail: 'Tailwind', cross: 'Crosswind', fallback: 'Candidates', empty: 'No sheltered spots nearby' }
+      : { compare: '포인트 비교', shelter: '바람 피하기', radius: '반경 20km 바람 피하기', close: '닫기', tail: '등바람', cross: '옆바람', fallback: '후보 리스트', empty: '후보 리스트 없음' };
 
   const windSpeed = weather?.windSpeed ?? 0;
   const windDir = weather?.windDirection ?? 0;
@@ -151,7 +163,7 @@ export const SpotCompareAndWindCard: React.FC<SpotCompareAndWindCardProps> = ({
           disabled={!onOpenCompare}
           className="py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-40 text-xs text-emerald-300 border border-emerald-500/40 flex items-center justify-center font-bold transition cursor-pointer"
         >
-          <span>포인트 비교</span>
+          <span>{L.compare}</span>
         </button>
 
         <button
@@ -163,7 +175,7 @@ export const SpotCompareAndWindCard: React.FC<SpotCompareAndWindCardProps> = ({
               : 'bg-[#1E293B] hover:bg-slate-800 text-slate-200 border-slate-700/60'
           }`}
         >
-          <span>바람 피하기</span>
+          <span>{L.shelter}</span>
         </button>
       </div>
 
@@ -171,13 +183,13 @@ export const SpotCompareAndWindCard: React.FC<SpotCompareAndWindCardProps> = ({
       {showPivotList && pivotResult && (
         <div className="rounded-xl bg-[#0F172A] border border-amber-500/35 p-2.5 space-y-1.5 text-xs">
           <div className="font-semibold text-amber-300 flex items-center justify-between">
-            <span>반경 20km 바람 피하기 ({getWindDirectionKor(windDir)} 기준)</span>
+            <span>{L.radius} ({getWindDirectionKor(windDir, loc)})</span>
             <button
               type="button"
               onClick={() => setShowPivotList(false)}
               className="text-[10px] text-slate-400 hover:text-slate-200"
             >
-              닫기
+              {L.close}
             </button>
           </div>
           {pivotResult.tailwindSpots.length > 0 ? (
@@ -191,14 +203,14 @@ export const SpotCompareAndWindCard: React.FC<SpotCompareAndWindCardProps> = ({
                 >
                   <span className="font-medium text-slate-100 truncate">{c.spot.name}</span>
                   <span className="shrink-0 text-[10px] text-emerald-300 ml-2">
-                    등바람 {c.relativeWindAngleDeg}° · {c.distanceKm}km
+                    {L.tail} {c.relativeWindAngleDeg}° · {c.distanceKm}km
                   </span>
                 </button>
               ))}
             </div>
           ) : pivotResult.crosswindFallback.length > 0 ? (
             <div className="space-y-1">
-              <div className="text-[10px] text-amber-300 font-semibold">후보 리스트</div>
+              <div className="text-[10px] text-amber-300 font-semibold">{L.fallback}</div>
               {pivotResult.crosswindFallback.map((c) => (
                 <button
                   key={c.spot.id}
@@ -208,13 +220,13 @@ export const SpotCompareAndWindCard: React.FC<SpotCompareAndWindCardProps> = ({
                 >
                   <span className="text-slate-200 truncate">{c.spot.name}</span>
                   <span className="text-[10px] text-amber-300 ml-2">
-                    옆바람 {c.relativeWindAngleDeg}° · {c.distanceKm}km
+                    {L.cross} {c.relativeWindAngleDeg}° · {c.distanceKm}km
                   </span>
                 </button>
               ))}
             </div>
           ) : (
-            <div className="text-[11px] text-slate-400">후보 리스트 없음</div>
+            <div className="text-[11px] text-slate-400">{L.empty}</div>
           )}
         </div>
       )}

@@ -24,6 +24,9 @@ import {
   getCurrentDirectionKor,
 } from '../utils/weatherApi';
 import { getDistanceKm } from '../utils/tideEngine';
+import { localizeSpeciesName, localizeSpotType } from '../core/ecology/speciesRegistry';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import type { UiLocale } from '../core/config/countryManifest';
 
 export type SpotSortOption = 'BITESCORE' | 'DISTANCE' | 'NAME' | 'LATEST';
 
@@ -56,6 +59,7 @@ interface SpotListModalProps {
   userCoords?: { lat: number; lng: number } | null;
   favoriteSpotIds?: string[];
   onToggleFavorite?: (spotId: string) => void;
+  uiLocale?: UiLocale;
 }
 
 export const SpotListModal: React.FC<SpotListModalProps> = ({
@@ -71,7 +75,33 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
   userCoords,
   favoriteSpotIds = [],
   onToggleFavorite,
+  uiLocale,
 }) => {
+  const loc: UiLocale = uiLocale ?? getCachedAppConfig().uiLocale ?? 'ko';
+  const L =
+    loc === 'ja'
+      ? {
+          title: '釣りポイント一覧', count: '件', genre: '釣法', all: 'すべて', lure: '🎣 ルアー', surf: '⚓ 投げ', float: '🔴 ウキ',
+          fav: 'お気に入り', mine: 'マイポイント', mineOn: '✓ マイポイント', filterPh: 'ポイント名・魚種で絞り込み...',
+          sort: '並び替え', cond: '釣行スコア', dist: '近い順', gpsNeed: ' (GPS必要)', name: '名前順', latest: '新着順',
+          empty: '条件に一致するポイントがありません。', dest: '目的地', species: '魚種', cast: '方向', allDir: '全方位',
+          scoreTag: '指数', sst: '水温', wave: '波高', loading: 'リアルタイム海況を取得中...',
+        }
+      : loc === 'en'
+      ? {
+          title: 'Fishing Spots', count: '', genre: 'Style', all: 'All', lure: '🎣 Lure', surf: '⚓ Surf', float: '🔴 Float',
+          fav: 'Saved', mine: 'My Spots', mineOn: '✓ My Spots', filterPh: 'Filter by spot or species...',
+          sort: 'Sort', cond: 'Condition', dist: 'Nearest', gpsNeed: ' (GPS)', name: 'Name', latest: 'Newest',
+          empty: 'No fishing spots match your filters.', dest: 'Dest', species: 'Species', cast: 'Cast', allDir: 'All',
+          scoreTag: 'Cond', sst: 'SST', wave: 'Wave', loading: 'Loading live marine conditions...',
+        }
+      : {
+          title: '낚시 포인트 리스트', count: '곳', genre: '장르', all: '전체', lure: '🎣 루어', surf: '⚓ 원투', float: '🔴 찌낚',
+          fav: '즐겨찾기', mine: '내 포인트만', mineOn: '✓ 내 포인트만', filterPh: '목록 내 명칭·어종 필터...',
+          sort: '정렬', cond: '낚시 여건', dist: '가까운 순', gpsNeed: ' (GPS 필요)', name: '가나다 순', latest: '최신 순',
+          empty: '선택한 조건에 부합하는 포인트가 없습니다.', dest: '목적지', species: '어종', cast: '투척', allDir: '전방위',
+          scoreTag: '여건', sst: '수온', wave: '파고', loading: '실시간 환경 데이터 수신 중...',
+        };
   const [filterMethod, setFilterMethod] = React.useState<FishingMethod | 'ALL'>('ALL');
   const [onlyMySpots, setOnlyMySpots] = React.useState(false);
   const [onlyFavorites, setOnlyFavorites] = React.useState(false);
@@ -136,9 +166,9 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                낚시 포인트 리스트
+                {L.title}
                 <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800 font-mono">
-                  {sorted.length}곳
+                  {sorted.length}{L.count}
                 </span>
               </h2>
             </div>
@@ -157,13 +187,13 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-slate-400 flex items-center gap-1 text-[11px]">
-                <Filter size={11} /> 장르:
+                <Filter size={11} /> {L.genre}:
               </span>
               {[
-                { id: 'ALL', label: '전체' },
-                { id: 'LURE', label: '🎣 루어' },
-                { id: 'SURF', label: '⚓ 원투' },
-                { id: 'FLOAT', label: '🔴 찌낚' },
+                { id: 'ALL', label: L.all },
+                { id: 'LURE', label: L.lure },
+                { id: 'SURF', label: L.surf },
+                { id: 'FLOAT', label: L.float },
               ].map((m) => (
                 <button
                   key={m.id}
@@ -187,7 +217,7 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
                 }`}
               >
                 <Star size={11} className={onlyFavorites ? 'fill-amber-400 text-amber-400' : ''} />
-                <span>즐겨찾기</span>
+                <span>{L.fav}</span>
               </button>
               <button
                 onClick={() => setOnlyMySpots(!onlyMySpots)}
@@ -197,14 +227,14 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
                     : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
                 }`}
               >
-                {onlyMySpots ? '✓ 내 포인트만' : '내 포인트만'}
+                {onlyMySpots ? L.mineOn : L.mine}
               </button>
             </div>
 
             {/* 내부 검색 인풋 */}
             <input
               type="text"
-              placeholder="목록 내 명칭·어종 필터..."
+              placeholder={L.filterPh}
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-400 w-full sm:w-44"
@@ -214,13 +244,13 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
           {/* 소팅(정렬) 옵션 탭 */}
           <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] pt-1 border-t border-slate-800/60">
             <span className="text-slate-400 flex items-center gap-1 shrink-0">
-              <SlidersHorizontal size={11} /> 정렬:
+              <SlidersHorizontal size={11} /> {L.sort}:
             </span>
             {[
-              { id: 'BITESCORE', label: '낚시 여건' },
-              { id: 'DISTANCE', label: `가까운 순${userCoords ? '' : ' (GPS 필요)'}` },
-              { id: 'NAME', label: '가나다 순' },
-              { id: 'LATEST', label: '최신 순' },
+              { id: 'BITESCORE', label: L.cond },
+              { id: 'DISTANCE', label: `${L.dist}${userCoords ? '' : L.gpsNeed}` },
+              { id: 'NAME', label: L.name },
+              { id: 'LATEST', label: L.latest },
             ].map((s) => (
               <button
                 key={s.id}
@@ -241,7 +271,7 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
         <div className="flex-1 overflow-y-auto p-2 sm:p-3 space-y-2">
           {sorted.length === 0 ? (
             <div className="p-8 text-center text-slate-500 text-xs">
-              선택한 조건에 부합하는 포인트가 없습니다.
+              {L.empty}
             </div>
           ) : (
             sorted.map((spot) => {
@@ -266,7 +296,7 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap mb-1">
                         <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-cyan-600/30 text-cyan-300 border border-cyan-500/40">
-                          {spot.spot_type === 'ROCK' ? '갯바위' : spot.spot_type === 'SEAWALL' ? '석축' : spot.spot_type === 'BREAKWATER' ? '방파제' : spot.spot_type === 'BEACH' ? '해변/백사장' : '선착장'}
+                          {localizeSpotType(spot.spot_type, loc)}
                         </span>
                         <h3 className="font-bold text-sm sm:text-base text-white group-hover:text-cyan-300 transition truncate">
                           {spot.name}
@@ -282,7 +312,7 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
                       <div className="flex items-center gap-2 text-[11px] text-slate-400 flex-wrap">
                         {spot.navi_name ? (
                           <span className="text-amber-300 font-medium truncate max-w-[200px]">
-                            목적지: {spot.navi_name}
+                            {L.dest}: {spot.navi_name}
                           </span>
                         ) : (
                           <span className="truncate max-w-[200px] flex items-center gap-0.5">
@@ -292,13 +322,13 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
                         )}
                         <span className="text-slate-600">|</span>
                         <span className="text-slate-300 truncate">
-                          어종: {spot.target_species.join(', ')}
+                          {L.species}: {spot.target_species.map((s) => localizeSpeciesName(s, loc)).join(', ')}
                         </span>
                         {spot.casting_directions && spot.casting_directions.length > 0 && (
                           <>
                             <span className="text-slate-600">|</span>
                             <span className="text-cyan-400 text-[10px]">
-                              투척: {spot.casting_directions.includes('ALL') ? '전방위' : spot.casting_directions.join(',')}
+                              {L.cast}: {spot.casting_directions.includes('ALL') ? L.allDir : spot.casting_directions.join(',')}
                             </span>
                           </>
                         )}
@@ -331,8 +361,8 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
 
                       {/* ExFish 낚시 여건 점수 뱃지 */}
                       {env && (
-                        <div className="flex flex-col items-center justify-center w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-600 to-blue-700 text-white font-black shadow shrink-0" title="낚시 여건 점수">
-                          <span className="text-[9px] opacity-80 leading-none">여건</span>
+                        <div className="flex flex-col items-center justify-center w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-600 to-blue-700 text-white font-black shadow shrink-0" title={L.cond}>
+                          <span className="text-[9px] opacity-80 leading-none">{L.scoreTag}</span>
                           <span className="text-base leading-none">{env.conditionScore ?? env.biteScore}</span>
                         </div>
                       )}
@@ -362,7 +392,7 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
                         {formatCurrentVelocity(env.currentVel, currentUnit)}
                       </span>
                       <span className="text-slate-600">·</span>
-                      <span className="text-rose-300 font-semibold">수온 {env.seaTemp.toFixed(1)}°</span>
+                      <span className="text-rose-300 font-semibold">{L.sst} {env.seaTemp.toFixed(1)}°</span>
                       <span className="text-slate-600">·</span>
                       <span className="text-blue-200 font-sans">
                         <strong className="font-mono">{env.temp.toFixed(1)}°</strong> {env.weatherText}
@@ -370,13 +400,13 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
                       <span className="text-slate-600">·</span>
                       <span className="text-cyan-200 font-sans font-semibold">{env.mulText}</span>
                       <span className="text-slate-600">·</span>
-                      <span className="text-indigo-200">파고 {env.waveHeight.toFixed(1)}m</span>
+                      <span className="text-indigo-200">{L.wave} {env.waveHeight.toFixed(1)}m</span>
                       <span className="text-slate-600">·</span>
                       <span className="text-amber-300 font-semibold">{env.tideHeight}cm</span>
                     </div>
                   ) : (
                     <div className="mt-2 text-[11px] text-slate-500 animate-pulse">
-                      실시간 환경 데이터 수신 중...
+                      {L.loading}
                     </div>
                   )}
                 </div>

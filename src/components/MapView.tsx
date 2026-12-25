@@ -2756,7 +2756,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 {weather.temp.toFixed(1)}°
               </span>
 
-              <div className="flex items-center gap-1 text-cyan-300 leading-none font-bold" title={`풍향 ${Math.round(weather.windDirection)}°`}>
+              <div className="flex items-center gap-1 text-cyan-300 leading-none font-bold" title={`${uiLocale === 'ja' ? '風向' : uiLocale === 'en' ? 'Wind Dir' : '풍향'} ${Math.round(weather.windDirection)}°`}>
                 <div
                   className="w-3.5 h-3.5 flex items-center justify-center text-[10px] font-bold"
                   style={{ transform: `rotate(${weather.windDirection}deg)` }}
@@ -2805,7 +2805,13 @@ export const MapView: React.FC<MapViewProps> = ({
 
       {/* [요구사항 10.1] 지도 좌하단 포인트 조작 안내 칩 (카카오맵 로고·축척 바와 겹치지 않도록 상단 여백 확보) */}
       <div className="absolute bottom-10 left-3 z-20 bg-slate-950/80 backdrop-blur-sm border border-slate-800/90 rounded-full px-2.5 py-1 text-[10px] text-slate-300 flex items-center gap-1.5 shadow-md select-none pointer-events-none">
-        <span>포인트 클릭=보기, 길게 클릭=메뉴</span>
+        <span>
+          {uiLocale === 'ja'
+            ? 'タップ=詳細 / 長押し=メニュー'
+            : uiLocale === 'en'
+            ? 'Tap=Details · Long-press=Menu'
+            : '포인트 클릭=보기, 길게 클릭=메뉴'}
+        </span>
       </div>
     </div>
   );

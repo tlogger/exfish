@@ -9,6 +9,8 @@ import {
   simulateCast3D,
   simulateSink3D,
 } from './physicsEngine';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import type { UiLocale } from '../core/config/countryManifest';
 
 export type RodType = 'LURE' | 'SURF';
 export type RodPower = 'UL' | 'L' | 'ML' | 'M' | 'MH' | 'H' | 'SURF';
@@ -1316,28 +1318,43 @@ export function syncTackleWithUserCookie(userId: string | null): TackleRigConfig
 }
 
 /** 캐스팅 레이더 및 상세 패널에 표시할 현재 선택 채비 요약 라벨 */
-export function getTackleShortLabel(config: TackleRigConfig): string {
+export function getTackleShortLabel(config: TackleRigConfig, locale?: UiLocale): string {
+  const loc = locale ?? getCachedAppConfig().uiLocale;
   const bc = config.baitConfig;
   if (bc.type === 'LURE') {
     if (bc.lureSubMode === 'JUKKUMI') {
       const sinker = bc.sinkerWeightGrams ?? 0;
+      if (loc === 'ja') return sinker > 0 ? `エギ ${bc.egiWeightGrams ?? 15}g+${sinker}g` : `エギ ${bc.egiWeightGrams ?? 15}g`;
+      if (loc === 'en') return sinker > 0 ? `Egi ${bc.egiWeightGrams ?? 15}g+${sinker}g` : `Egi ${bc.egiWeightGrams ?? 15}g`;
       return sinker > 0 ? `에기 ${bc.egiWeightGrams ?? 15}g+봉돌${sinker}g` : `에기 ${bc.egiWeightGrams ?? 15}g`;
     }
     if (bc.lureSubMode === 'JIG') {
+      if (loc === 'ja') return `ジグヘッド ${config.weightGrams}g`;
+      if (loc === 'en') return `Jighead ${config.weightGrams}g`;
       return `지그헤드 ${config.weightGrams}g`;
     }
+    if (loc === 'ja') return `ルアー ${config.weightGrams}g`;
+    if (loc === 'en') return `Lure ${config.weightGrams}g`;
     return `루어 ${config.weightGrams}g`;
   }
   if (bc.type === 'METAL') {
+    if (loc === 'ja') return `メタル ${config.weightGrams}g`;
+    if (loc === 'en') return `Metal ${config.weightGrams}g`;
     return `메탈 ${config.weightGrams}g`;
   }
   if (bc.type === 'CASTING_BALL') {
     if (bc.castingBallSubMode === 'VARIANT_FLOAT') {
+      if (loc === 'ja') return `円錐ウキ ${bc.castingBallHo ?? 1}号`;
+      if (loc === 'en') return `Float #${bc.castingBallHo ?? 1}`;
       return `구멍찌 ${bc.castingBallHo ?? 1}호`;
     }
+    if (loc === 'ja') return `フロート(${bc.castingBallSinkType ?? 'F'}) ${bc.castingBallWeightGrams ?? config.weightGrams}g`;
+    if (loc === 'en') return `Bombarda(${bc.castingBallSinkType ?? 'F'}) ${bc.castingBallWeightGrams ?? config.weightGrams}g`;
     return `던질찌(${bc.castingBallSinkType ?? 'F'}) ${bc.castingBallWeightGrams ?? config.weightGrams}g`;
   }
   const ho = Math.round((config.weightGrams / 3.75) * 10) / 10;
+  if (loc === 'ja') return ho >= 1 ? `投げ ${ho}号(${config.weightGrams}g)` : `エサ ${config.weightGrams}g`;
+  if (loc === 'en') return `Surf ${config.weightGrams}g`;
   return ho >= 1 ? `원투 ${ho}호(${config.weightGrams}g)` : `생미끼 ${config.weightGrams}g`;
 }
 

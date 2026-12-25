@@ -163,12 +163,13 @@ export function evaluateDayNightFeeding(
   let activityMatch = '';
   let isStrictlyInactiveTime = false;
 
+  const loc: UiLocale = getCachedAppConfig().uiLocale ?? 'ko';
   // 해창 피딩 타임 우선 평가
   if (isGoldenFeeding) {
     timeScore = 25;
     activityMatch = isMorningCrepuscular
-      ? '🌅 아침 여명/해창 골든타임 (폭발적 피딩)'
-      : '🌇 저녁 일몰/해창 골든타임 (폭발적 피딩)';
+      ? (loc === 'ja' ? '🌅 朝マズメ ゴールデンタイム (高活性)' : loc === 'en' ? '🌅 Dawn Golden Hour (Peak Feeding)' : '🌅 아침 여명/해창 골든타임 (폭발적 피딩)')
+      : (loc === 'ja' ? '🌇 夕マズメ ゴールデンタイム (高活性)' : loc === 'en' ? '🌇 Dusk Golden Hour (Peak Feeding)' : '🌇 저녁 일몰/해창 골든타임 (폭발적 피딩)');
     return { timeScore, activityMatch, isStrictlyInactiveTime: false, isGoldenFeeding: true };
   }
 
@@ -177,35 +178,35 @@ export function evaluateDayNightFeeding(
     if (profile.restriction === 'STRICT_DAY') {
       if (isDay) {
         timeScore = isProfilePeak ? 25 : isProfileActive ? 20 : 16;
-        activityMatch = `주간 정상 먹이활동 시간대 (${profile.timeNote})`;
+        activityMatch = loc === 'ja' ? '日中の通常捕食時間帯' : loc === 'en' ? 'Active daytime feeding window' : `주간 정상 먹이활동 시간대 (${profile.timeNote})`;
       } else {
         timeScore = 2;
-        activityMatch = `야간 비활성/휴면 (입질 전무: ${profile.timeNote})`;
+        activityMatch = loc === 'ja' ? '夜間休眠・低活性' : loc === 'en' ? 'Inactive at night' : `야간 비활성/휴면 (입질 전무: ${profile.timeNote})`;
         isStrictlyInactiveTime = true;
       }
     } else if (profile.restriction === 'STRICT_NIGHT') {
       if (isNight) {
         timeScore = isProfilePeak ? 25 : isProfileActive ? 20 : 16;
-        activityMatch = `야간 집중 먹이 사냥 골든타임 (${profile.timeNote})`;
+        activityMatch = loc === 'ja' ? '夜間集中捕食ゴールデンタイム' : loc === 'en' ? 'Peak nocturnal feeding window' : `야간 집중 먹이 사냥 골든타임 (${profile.timeNote})`;
       } else if (depthM !== undefined && depthM >= 15) {
         timeScore = 15;
-        activityMatch = `주간 심수심(15m 이상) 바닥권 입질 가능 (${profile.timeNote})`;
+        activityMatch = loc === 'ja' ? '日中深場(15m+)ボトム反応あり' : loc === 'en' ? 'Deep bottom bites possible (15m+)' : `주간 심수심(15m 이상) 바닥권 입질 가능 (${profile.timeNote})`;
       } else {
         timeScore = 2;
-        activityMatch = `주간 은신/매몰 상태 (15m 미만 입질 저조: ${profile.timeNote})`;
+        activityMatch = loc === 'ja' ? '日中潜伏・低活性 (15m未満)' : loc === 'en' ? 'Sheltered in daytime (<15m)' : `주간 은신/매몰 상태 (15m 미만 입질 저조: ${profile.timeNote})`;
         isStrictlyInactiveTime = true;
       }
     } else if (profile.restriction === 'CREPUSCULAR_PEAK') {
       if (isDay) {
         timeScore = 15;
-        activityMatch = '낮 시간대 완만한 활동 (은신처 주변)';
+        activityMatch = loc === 'ja' ? '日中は緩やかな活性' : loc === 'en' ? 'Moderate daytime activity' : '낮 시간대 완만한 활동 (은신처 주변)';
       } else {
         timeScore = 17;
-        activityMatch = '야간 완만한 피딩';
+        activityMatch = loc === 'ja' ? '夜間は緩やかな捕食' : loc === 'en' ? 'Steady night feeding' : '야간 완만한 피딩';
       }
     } else {
       timeScore = isProfilePeak ? 22 : 16;
-      activityMatch = `통상 활동 시간대 (${profile.timeNote})`;
+      activityMatch = loc === 'ja' ? '通常活動時間帯' : loc === 'en' ? 'Standard active window' : `통상 활동 시간대 (${profile.timeNote})`;
     }
     return { timeScore, activityMatch, isStrictlyInactiveTime, isGoldenFeeding: false };
   }
@@ -214,28 +215,30 @@ export function evaluateDayNightFeeding(
   if (species.activityPeriod === 'NOCTURNAL') {
     if (isNight) {
       timeScore = 24;
-      activityMatch = '야간 먹이활동 집중 (최고 활성)';
+      activityMatch = loc === 'ja' ? '夜間捕食集中 (最高活性)' : loc === 'en' ? 'Peak nocturnal feeding' : '야간 먹이활동 집중 (최고 활성)';
     } else if (depthM !== undefined && depthM >= 15) {
       timeScore = 15;
-      activityMatch = '주간 심수심(15m 이상) 바닥권 입질 가능';
+      activityMatch = loc === 'ja' ? '日中深場(15m+)ボトム狙い可' : loc === 'en' ? 'Deep bottom bites possible (15m+)' : '주간 심수심(15m 이상) 바닥권 입질 가능';
     } else {
       timeScore = 3;
-      activityMatch = '주간 은신 상태 (15m 미만 얕은 수심 입질 뜸함)';
+      activityMatch = loc === 'ja' ? '日中潜伏 (浅場は低活性)' : loc === 'en' ? 'Sheltered in daytime (<15m)' : '주간 은신 상태 (15m 미만 얕은 수심 입질 뜸함)';
       isStrictlyInactiveTime = true;
     }
   } else if (species.activityPeriod === 'DIURNAL') {
     if (isDay) {
       timeScore = 24;
-      activityMatch = '주간 시각 사냥 최적';
+      activityMatch = loc === 'ja' ? '日中の視覚捕食に最適' : loc === 'en' ? 'Optimal daytime sight-feeding' : '주간 시각 사냥 최적';
     } else {
       timeScore = 3;
-      activityMatch = '야간 시야 부재 (입질 저하/휴면)';
+      activityMatch = loc === 'ja' ? '夜間は視界不良で低活性' : loc === 'en' ? 'Low visibility at night (dormant)' : '야간 시야 부재 (입질 저하/휴면)';
       isStrictlyInactiveTime = true;
     }
   } else {
     // CREPUSCULAR
     timeScore = isNight ? 17 : 15;
-    activityMatch = isNight ? '야간 완만한 활동' : '주간 잔잔한 입질';
+    activityMatch = isNight
+      ? (loc === 'ja' ? '夜間は緩やかな活性' : loc === 'en' ? 'Steady night activity' : '야간 완만한 활동')
+      : (loc === 'ja' ? '日中は穏やかなアタリ' : loc === 'en' ? 'Steady daytime bites' : '주간 잔잔한 입질');
   }
 
   return { timeScore, activityMatch, isStrictlyInactiveTime, isGoldenFeeding: false };
@@ -253,24 +256,40 @@ export function evaluateWaveRigSweep(waveHeight: number): {
   sweepWarning: string | null;
   status: 'OPTIMAL' | 'MODERATE' | 'HEAVY' | 'DANGEROUS';
 } {
+  const loc: UiLocale = getCachedAppConfig().uiLocale ?? 'ko';
   if (waveHeight >= 1.8) {
     return {
       penalty: 14,
-      sweepWarning: `🌊 파고 ${waveHeight.toFixed(1)}m 극심: 채비 쓸림/날림으로 바닥 안착 불가 (낚시 위험)`,
+      sweepWarning:
+        loc === 'ja'
+          ? `🌊 波高 ${waveHeight.toFixed(1)}m 警戒: 高波・うねりで底取り困難 (釣行危険)`
+          : loc === 'en'
+            ? `🌊 Severe Swell ${waveHeight.toFixed(1)}m: Cannot hold bottom (unsafe)`
+            : `🌊 파고 ${waveHeight.toFixed(1)}m 극심: 채비 쓸림/날림으로 바닥 안착 불가 (낚시 위험)`,
       status: 'DANGEROUS',
     };
   }
   if (waveHeight >= 1.2) {
     return {
       penalty: 6,
-      sweepWarning: `🌊 파고 ${waveHeight.toFixed(1)}m 주의: 너울성 파도로 채비 쓸림 발생 (봉돌 1~2호 증량 권장)`,
+      sweepWarning:
+        loc === 'ja'
+          ? `🌊 波高 ${waveHeight.toFixed(1)}m 注意: うねりで仕掛け流され注意 (重めシンカー推奨)`
+          : loc === 'en'
+            ? `🌊 Swell ${waveHeight.toFixed(1)}m Caution: Heavy rig drift (use heavier weight)`
+            : `🌊 파고 ${waveHeight.toFixed(1)}m 주의: 너울성 파도로 채비 쓸림 발생 (봉돌 1~2호 증량 권장)`,
       status: 'HEAVY',
     };
   }
   if (waveHeight >= 0.8) {
     return {
       penalty: 2,
-      sweepWarning: `🌊 파고 ${waveHeight.toFixed(1)}m: 약간의 너울성 출렁임`,
+      sweepWarning:
+        loc === 'ja'
+          ? `🌊 波高 ${waveHeight.toFixed(1)}m: ややうねりあり`
+          : loc === 'en'
+            ? `🌊 Wave ${waveHeight.toFixed(1)}m: Mild swell`
+            : `🌊 파고 ${waveHeight.toFixed(1)}m: 약간의 너울성 출렁임`,
       status: 'MODERATE',
     };
   }
@@ -700,18 +719,53 @@ function findJpSpeciesEntry(name: string): JpSpeciesEntry | undefined {
 
   // 브리핑 평결 생성
   let verdict = '';
+  const localizedTargets = targetNames.slice(0, 2).map((n) => {
+    if (spotRegion === 'JP') {
+      const hit = findJpSpeciesEntry(n);
+      if (hit) return hit.names[activeLocale] || hit.names.ja;
+    }
+    return n;
+  });
   const targetLabel = isCustom
-    ? `내 관심어종 [${targetNames.slice(0, 2).join(', ')}${targetNames.length > 2 ? ` 외 ${targetNames.length - 2}` : ''}]`
-    : `포인트 대상어 [${targetNames.slice(0, 2).join(', ')}]`;
+    ? activeLocale === 'ja'
+      ? `お気に入り魚種 [${localizedTargets.join(', ')}${targetNames.length > 2 ? ` 他${targetNames.length - 2}` : ''}]`
+      : activeLocale === 'en'
+        ? `Favorites [${localizedTargets.join(', ')}${targetNames.length > 2 ? ` +${targetNames.length - 2}` : ''}]`
+        : `내 관심어종 [${targetNames.slice(0, 2).join(', ')}${targetNames.length > 2 ? ` 외 ${targetNames.length - 2}` : ''}]`
+    : activeLocale === 'ja'
+      ? `対象魚 [${localizedTargets.join(', ')}]`
+      : activeLocale === 'en'
+        ? `Targets [${localizedTargets.join(', ')}]`
+        : `포인트 대상어 [${targetNames.slice(0, 2).join(', ')}]`;
 
   if (topSpecies && topSpecies.score >= 80) {
-    verdict = `🔥 현재 [${topSpecies.speciesName}] 입질 확률 최고 (${topSpecies.score}점)! ${topSpecies.activityMatch}`;
+    verdict =
+      activeLocale === 'ja'
+        ? `🔥 現在 [${topSpecies.speciesName}] のヒット確率最高 (${topSpecies.score}点)! ${topSpecies.activityMatch}`
+        : activeLocale === 'en'
+          ? `🔥 Peak bite chance for [${topSpecies.speciesName}] (${topSpecies.score}pt)! ${topSpecies.activityMatch}`
+          : `🔥 현재 [${topSpecies.speciesName}] 입질 확률 최고 (${topSpecies.score}점)! ${topSpecies.activityMatch}`;
   } else if (totalScore >= 70) {
-    verdict = `✨ 양호한 입질 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 위주 공략 추천` : '물때와 수온이 안정적입니다.'}`;
+    verdict =
+      activeLocale === 'ja'
+        ? `✨ 良好な釣況 (${totalScore}点)。${topSpecies ? `${topSpecies.speciesName}中心の攻略がおすすめ` : '潮汐と水温が安定しています。'}`
+        : activeLocale === 'en'
+          ? `✨ Strong bite outlook (${totalScore}pt). ${topSpecies ? `Focus on ${topSpecies.speciesName}.` : 'Tide & water temp are favorable.'}`
+          : `✨ 양호한 입질 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 위주 공략 추천` : '물때와 수온이 안정적입니다.'}`;
   } else if (totalScore >= 50) {
-    verdict = `⚖️ 무난한 입질 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 입질 타이밍을 노려보세요.` : '중들물 시간대 집중 요망'}`;
+    verdict =
+      activeLocale === 'ja'
+        ? `⚖️ 標準的な釣況 (${totalScore}点)。${topSpecies ? `${topSpecies.speciesName}の時合を狙いましょう。` : '上げ潮のタイミングに注目。'}`
+        : activeLocale === 'en'
+          ? `⚖️ Moderate bite outlook (${totalScore}pt). ${topSpecies ? `Time your casts for ${topSpecies.speciesName}.` : 'Focus on incoming tide windows.'}`
+          : `⚖️ 무난한 입질 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 입질 타이밍을 노려보세요.` : '중들물 시간대 집중 요망'}`;
   } else {
-    verdict = `⚠️ 까다로운 입질 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 활동 시간대 확인 필요.` : '수온/물때에 유의하세요.'}`;
+    verdict =
+      activeLocale === 'ja'
+        ? `⚠️ 渋めの釣況 (${totalScore}点)。${topSpecies ? `${topSpecies.speciesName}の活性時間帯を確認してください。` : '水温・潮汐の変化に注意。'}`
+        : activeLocale === 'en'
+          ? `⚠️ Tough bite outlook (${totalScore}pt). ${topSpecies ? `Check active hours for ${topSpecies.speciesName}.` : 'Watch water temp & tide shifts.'}`
+          : `⚠️ 까다로운 입질 여건 (${totalScore}점). ${topSpecies ? `${topSpecies.speciesName} 활동 시간대 확인 필요.` : '수온/물때에 유의하세요.'}`;
   }
 
   return {

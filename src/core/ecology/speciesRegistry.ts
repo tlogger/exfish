@@ -1,6 +1,7 @@
 import { SPECIES_ENCYCLOPEDIA, type SpeciesEcology } from '../../utils/speciesDatabase';
-import { resolveRegionByCoord } from '../config/countryManifest';
-import type { JpEcoregion, JpSpeciesEntry } from '../../data/jpSpeciesDatabase';
+import { resolveRegionByCoord, type UiLocale } from '../config/countryManifest';
+import { JP_SPECIES_DATABASE, type JpEcoregion, type JpSpeciesEntry } from '../../data/jpSpeciesDatabase';
+import type { SpotType } from '../../types';
 
 export interface CanonicalSpeciesProfile {
   canonicalId: string;
@@ -169,4 +170,41 @@ export function resolveSpotSpeciesPool(
   const pinned = allKr.filter((sp) => pinnedSet.has(sp.displayName));
   const rest = allKr.filter((sp) => !pinnedSet.has(sp.displayName));
   return [...pinned, ...rest];
+}
+
+/**
+ * 어종명(일본어·한국어·영문·별칭·canonicalId)을 현재 UI 언어(ko/ja/en)로 정규화 변환
+ * 예: JP+en에서 "シーバス" -> "Japanese Seabass", "アオリイカ" -> "Bigfin Reef Squid"
+ */
+export function localizeSpeciesName(rawName: string, locale: UiLocale = 'ko'): string {
+  const trimmed = rawName.trim();
+  if (!trimmed) return rawName;
+  const lower = trimmed.toLowerCase();
+
+  const jpHit = JP_SPECIES_DATABASE.find(
+    (sp) =>
+      sp.canonicalId === lower ||
+      sp.scientificName.toLowerCase() === lower ||
+      sp.names.ja === trimmed ||
+      sp.names.ko === trimmed ||
+      sp.names.en.toLowerCase() === lower ||
+      sp.aliases.some((a) => a.toLowerCase() === lower) ||
+      sp.names.ja.includes(trimmed)
+  );
+  if (jpHit) {
+    return jpHit.names[locale] || jpHit.names.en;
+  }
+  return rawName;
+}
+
+/**
+ * 지형 유형(SpotType)을 현재 UI 언어(ko/ja/en)로 표기
+ */
+export function localizeSpotType(spotType: SpotType, locale: UiLocale = 'ko'): string {
+  const table: Record<UiLocale, Record<SpotType, string>> = {
+    ko: { ROCK: '갯바위', SEAWALL: '석축', BREAKWATER: '방파제', BEACH: '해변/백사장', PIER: '선착장' },
+    ja: { ROCK: '磯', SEAWALL: '護岸', BREAKWATER: '防波堤', BEACH: 'サーフ', PIER: '桟橋・ふ頭' },
+    en: { ROCK: 'Rocky Shore', SEAWALL: 'Seawall', BREAKWATER: 'Breakwater', BEACH: 'Surf Beach', PIER: 'Pier' },
+  };
+  return table[locale]?.[spotType] ?? spotType;
 }

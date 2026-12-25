@@ -1,6 +1,7 @@
 import * as SunCalc from 'suncalc';
 import type { TideCurvePoint, TideDayInfo, TideDaySummary } from '../types';
 import type { KhoaSwtcWeeklyResult } from './khoaSwtcApi';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 // 한국 연안 주요 표준항 좌표 및 대략적 조차(Harmonic Constant M2, S2 근사치)
 export interface HarborRef {
@@ -611,20 +612,38 @@ export function calculateTideDay(
     endDisplayTime?: string;
   }[] = [];
 
+  const uiLoc = getCachedAppConfig().uiLocale;
   for (let d = 0; d < 3; d++) {
     const dayDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + d, 12, 0, 0);
     const dayTimes = SunCalc.getTimes(dayDate, lat, lng);
     const daySummary = threeDays[d];
     const prefix = d === 0 ? '오늘' : d === 1 ? '내일' : '모레';
+    const prefixDisp =
+      uiLoc === 'ja'
+        ? d === 0 ? '今日' : d === 1 ? '明日' : '明後日'
+        : uiLoc === 'en'
+          ? d === 0 ? 'Today' : d === 1 ? 'Tmrw' : 'D+2'
+          : prefix;
+    const highLabel = uiLoc === 'ja' ? '満潮' : uiLoc === 'en' ? 'High' : '만조';
 
     // (1) 아침 해창 피딩
     if (dayTimes.sunrise && !isNaN(dayTimes.sunrise.getTime())) {
       const srStart = new Date(dayTimes.sunrise.getTime() - 40 * 60000);
       const srEnd = new Date(dayTimes.sunrise.getTime() + 60 * 60000);
       allFeedingTimes.push({
-        label: `🌅 ${prefix} 아침 해창`,
-        timeRange: `${d > 0 ? `(${prefix}) ` : ''}${formatTime(srStart)} ~ ${formatTime(srEnd)}`,
-        reason: '일출 전후 먹이활동 집중 (시각 어종 활성)',
+        label:
+          uiLoc === 'ja'
+            ? `🌅 ${prefixDisp} 朝マズメ`
+            : uiLoc === 'en'
+              ? `🌅 ${prefixDisp} Dawn Bite`
+              : `🌅 ${prefix} 아침 해창`,
+        timeRange: `${d > 0 ? `(${prefixDisp}) ` : ''}${formatTime(srStart)} ~ ${formatTime(srEnd)}`,
+        reason:
+          uiLoc === 'ja'
+            ? '日の出前後の捕食集中 (視覚魚種が活発)'
+            : uiLoc === 'en'
+              ? 'Dawn feeding peak (sight feeders active)'
+              : '일출 전후 먹이활동 집중 (시각 어종 활성)',
         startHour: srStart.getHours() + d * 24,
         endHour: Math.max(srEnd.getHours() + d * 24, srStart.getHours() + d * 24 + 1),
         startTimeStr: `${padZero(srStart.getMonth() + 1)}/${padZero(srStart.getDate())} ${padZero(srStart.getHours())}:00`,
@@ -642,9 +661,19 @@ export function calculateTideDay(
         const htDate = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), hHour, hMin, 0);
         const htStartDate = new Date(htDate.getTime() - 2 * 3600 * 1000);
         allFeedingTimes.push({
-          label: `🌊 ${prefix} 들물 피딩${daySummary.highTides.length > 1 ? ` (${htIdx + 1}차)` : ''}`,
-          timeRange: `${d > 0 ? `(${prefix}) ` : ''}${formatTime(htStartDate)} ~ ${formatTime(htDate)} (만조)`,
-          reason: '만조 직전 본류대 유입 및 베이트피시 연안 접근',
+          label:
+            uiLoc === 'ja'
+              ? `🌊 ${prefixDisp} 上げ潮フィーディング${daySummary.highTides.length > 1 ? ` (${htIdx + 1})` : ''}`
+              : uiLoc === 'en'
+                ? `🌊 ${prefixDisp} Incoming Tide${daySummary.highTides.length > 1 ? ` (#${htIdx + 1})` : ''}`
+                : `🌊 ${prefix} 들물 피딩${daySummary.highTides.length > 1 ? ` (${htIdx + 1}차)` : ''}`,
+          timeRange: `${d > 0 ? `(${prefixDisp}) ` : ''}${formatTime(htStartDate)} ~ ${formatTime(htDate)} (${highLabel})`,
+          reason:
+            uiLoc === 'ja'
+              ? '満潮前の潮流流入・ベイト接岸'
+              : uiLoc === 'en'
+                ? 'Pre-high main current & baitfish push inshore'
+                : '만조 직전 본류대 유입 및 베이트피시 연안 접근',
           startHour: htStartDate.getHours() + d * 24,
           endHour: Math.max(hHour + d * 24, htStartDate.getHours() + d * 24 + 1),
           startTimeStr: `${padZero(htStartDate.getMonth() + 1)}/${padZero(htStartDate.getDate())} ${padZero(htStartDate.getHours())}:00`,
@@ -661,9 +690,19 @@ export function calculateTideDay(
       const ssStart = new Date(dayTimes.sunset.getTime() - 40 * 60000);
       const ssEnd = new Date(dayTimes.sunset.getTime() + 40 * 60000);
       allFeedingTimes.push({
-        label: `🌇 ${prefix} 저녁 일몰`,
-        timeRange: `${d > 0 ? `(${prefix}) ` : ''}${formatTime(ssStart)} ~ ${formatTime(ssEnd)}`,
-        reason: '일몰 골든아워 (포식성 어종 연안 접근)',
+        label:
+          uiLoc === 'ja'
+            ? `🌇 ${prefixDisp} 夕マズメ`
+            : uiLoc === 'en'
+              ? `🌇 ${prefixDisp} Dusk Bite`
+              : `🌇 ${prefix} 저녁 일몰`,
+        timeRange: `${d > 0 ? `(${prefixDisp}) ` : ''}${formatTime(ssStart)} ~ ${formatTime(ssEnd)}`,
+        reason:
+          uiLoc === 'ja'
+            ? '日没ゴールデンアワー (捕食魚が接岸)'
+            : uiLoc === 'en'
+              ? 'Sunset golden hour (predators move shallow)'
+              : '일몰 골든아워 (포식성 어종 연안 접근)',
         startHour: ssStart.getHours() + d * 24,
         endHour: Math.max(ssEnd.getHours() + d * 24, ssStart.getHours() + d * 24 + 1),
         startTimeStr: `${padZero(ssStart.getMonth() + 1)}/${padZero(ssStart.getDate())} ${padZero(ssStart.getHours())}:00`,
@@ -766,6 +805,36 @@ export function formatJapanTideName(lunarDay: number): '大潮' | '中潮' | '�
   if ((d >= 7 && d <= 9) || (d >= 22 && d <= 24)) return '小潮';
   if (d === 1 || d === 2 || (d >= 14 && d <= 17) || d >= 29) return '大潮';
   return '中潮';
+}
+
+export function formatJapanTideNameLocalized(lunarDay: number, locale: 'ko' | 'ja' | 'en' = 'ja'): string {
+  const jp = formatJapanTideName(lunarDay);
+  if (locale === 'ja') return jp;
+  if (locale === 'en') {
+    const enMap: Record<typeof jp, string> = {
+      '大潮': 'Spring Tide',
+      '中潮': 'Moderate Tide',
+      '小潮': 'Neap Tide',
+      '長潮': 'Long Tide',
+      '若潮': 'Young Tide',
+    };
+    return enMap[jp];
+  }
+  const koMap: Record<typeof jp, string> = {
+    '大潮': '대조 (大潮)',
+    '中潮': '중조 (中潮)',
+    '小潮': '소조 (小潮)',
+    '長潮': '장조 (長潮)',
+    '若潮': '약조 (若潮)',
+  };
+  return koMap[jp];
+}
+
+export function localizeTideState(stateText: string, locale: 'ko' | 'ja' | 'en' = 'ko'): string {
+  if (locale === 'ko') return stateText;
+  if (stateText.includes('들물')) return locale === 'ja' ? '上げ潮' : 'Rising';
+  if (stateText.includes('날물')) return locale === 'ja' ? '下げ潮' : 'Falling';
+  return locale === 'ja' ? '潮止まり' : 'Slack';
 }
 
 /**

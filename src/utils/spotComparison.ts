@@ -13,6 +13,8 @@ import {
   type TackleRigConfig,
 } from './tackleCalibration';
 import { calculateSwellRisk } from './weatherApi';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import type { UiLocale } from '../core/config/countryManifest';
 
 function describeWeatherCode(code: number): string {
   if (code === 0) return '맑음';
@@ -96,7 +98,24 @@ export function classifyRelativeWind(
   return { angleDiff, windClass: 'CROSSWIND' };
 }
 
-export function getRelativeWindLabel(windClass: RelativeWindClass): string {
+export function getRelativeWindLabel(windClass: RelativeWindClass, locale?: UiLocale): string {
+  const loc = locale ?? getCachedAppConfig().uiLocale ?? 'ko';
+  if (loc === 'ja') {
+    switch (windClass) {
+      case 'TAILWIND': return '追い風 (良好)';
+      case 'CROSSWIND': return '横風 (注意)';
+      case 'HEADWIND': return '向かい風 (不利)';
+      case 'NO_ARC': default: return '方向未設定';
+    }
+  }
+  if (loc === 'en') {
+    switch (windClass) {
+      case 'TAILWIND': return 'Tailwind (Good)';
+      case 'CROSSWIND': return 'Crosswind';
+      case 'HEADWIND': return 'Headwind';
+      case 'NO_ARC': default: return 'Direction Unset';
+    }
+  }
   switch (windClass) {
     case 'TAILWIND': return '등바람';
     case 'CROSSWIND': return '옆바람';

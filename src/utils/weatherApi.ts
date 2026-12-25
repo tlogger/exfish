@@ -2,85 +2,94 @@ import { MarineData, WeatherData } from '../types';
 import { findNearestKhoaStation, isOverseasCoordinate } from './tideService';
 import { getCachedKhoaRoms, getCachedKhoaWind, getCachedKhoaWaterTemp } from './khoaCache';
 import { isNativePlatform } from './nativeBridge';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import type { UiLocale } from '../core/config/countryManifest';
 
-/** WMO Weather Code를 사람이 읽기 쉬운 한국어 텍스트 및 이모지로 변환 */
-export function getWeatherText(code: number): string {
-  switch (code) {
-    case 0: return '맑음 ☀️';
-    case 1: return '대체로 맑음 🌤️';
-    case 2: return '구름 조금 ⛅';
-    case 3: return '흐림 ☁️';
-    case 45:
-    case 48: return '안개 🌫️';
-    case 51:
-    case 53:
-    case 55: return '이슬비 🌧️';
-    case 61:
-    case 63:
-    case 65: return '비 🌧️';
-    case 71:
-    case 73:
-    case 75: return '눈 ❄️';
-    case 80:
-    case 81:
-    case 82: return '소나기 🌦️';
-    case 95: return '뇌우 ⛈️';
-    default: return '보통 🌤️';
-  }
+function activeLocale(locale?: UiLocale): UiLocale {
+  return locale ?? getCachedAppConfig().uiLocale ?? 'ko';
 }
 
-/** 0-360° 방위각을 16방위 순수 한국어 텍스트로 변환 */
-export function getCompassDirection(deg: number): string {
-  const directions = [
-    '북', '북북동', '북동', '동북동',
-    '동', '동남동', '남동', '남남동',
-    '남', '남남서', '남서', '서남서',
-    '서', '서북서', '북서', '북북서'
-  ];
+/** WMO Weather Code를 국가/언어별 텍스트 및 이모지로 변환 */
+export function getWeatherText(code: number, locale?: UiLocale): string {
+  const loc = activeLocale(locale);
+  const map: Record<UiLocale, Record<number, string> & { def: string }> = {
+    ko: {
+      0: '맑음 ☀️', 1: '대체로 맑음 🌤️', 2: '구름 조금 ⛅', 3: '흐림 ☁️',
+      45: '안개 🌫️', 48: '안개 🌫️',
+      51: '이슬비 🌧️', 53: '이슬비 🌧️', 55: '이슬비 🌧️',
+      61: '비 🌧️', 63: '비 🌧️', 65: '비 🌧️',
+      71: '눈 ❄️', 73: '눈 ❄️', 75: '눈 ❄️',
+      80: '소나기 🌦️', 81: '소나기 🌦️', 82: '소나기 🌦️',
+      95: '뇌우 ⛈️', def: '보통 🌤️',
+    },
+    ja: {
+      0: '快晴 ☀️', 1: '晴れ 🌤️', 2: '薄曇り ⛅', 3: '曇り ☁️',
+      45: '霧 🌫️', 48: '霧 🌫️',
+      51: '霧雨 🌧️', 53: '霧雨 🌧️', 55: '霧雨 🌧️',
+      61: '雨 🌧️', 63: '雨 🌧️', 65: '大雨 🌧️',
+      71: '雪 ❄️', 73: '雪 ❄️', 75: '雪 ❄️',
+      80: 'にわか雨 🌦️', 81: 'にわか雨 🌦️', 82: '強い雨 🌦️',
+      95: '雷雨 ⛈️', def: '穏やか 🌤️',
+    },
+    en: {
+      0: 'Clear ☀️', 1: 'Mostly Clear 🌤️', 2: 'Partly Cloudy ⛅', 3: 'Overcast ☁️',
+      45: 'Fog 🌫️', 48: 'Fog 🌫️',
+      51: 'Drizzle 🌧️', 53: 'Drizzle 🌧️', 55: 'Drizzle 🌧️',
+      61: 'Rain 🌧️', 63: 'Rain 🌧️', 65: 'Heavy Rain 🌧️',
+      71: 'Snow ❄️', 73: 'Snow ❄️', 75: 'Snow ❄️',
+      80: 'Showers 🌦️', 81: 'Showers 🌦️', 82: 'Heavy Showers 🌦️',
+      95: 'Thunderstorm ⛈️', def: 'Fair 🌤️',
+    },
+  };
+  return map[loc][code] ?? map[loc].def;
+}
+
+/** 0-360° 방위각을 16방위 다국어 텍스트로 변환 */
+export function getCompassDirection(deg: number, locale?: UiLocale): string {
+  const loc = activeLocale(locale);
+  const table: Record<UiLocale, string[]> = {
+    ko: ['북', '북북동', '북동', '동북동', '동', '동남동', '남동', '남남동', '남', '남남서', '남서', '서남서', '서', '서북서', '북서', '북북서'],
+    ja: ['北', '北北東', '北東', '東北東', '東', '東南東', '南東', '南南東', '南', '南南西', '南西', '西南西', '西', '西北西', '北西', '北北西'],
+    en: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'],
+  };
   const norm = ((Number(deg) || 0) % 360 + 360) % 360;
   const index = Math.round(norm / 22.5) % 16;
-  return directions[index];
+  return table[loc][index];
 }
 
-/**
- * 한국 기상청 표준 풍향 표기 (바람이 불어오는 방위 기준 '~풍')
- * 예: 0° -> '북풍' (북->남으로 부는 바람), 90° -> '동풍' (동->서로 부는 바람), 270° -> '서풍' (서->동으로 부는 바람)
- */
-export function getWindDirectionKor(deg: number): string {
-  return `${getCompassDirection(deg)}풍`;
+/** 다국어 풍향 표기 (바람이 불어오는 방위 기준) */
+export function getWindDirectionKor(deg: number, locale?: UiLocale): string {
+  const loc = activeLocale(locale);
+  const dir = getCompassDirection(deg, loc);
+  if (loc === 'ja') return `${dir}風`;
+  if (loc === 'en') return `${dir} wind`;
+  return `${dir}풍`;
 }
 
-/**
- * 풍향 각도(From)로부터 실제 바람이 불어가는 이동 방향(From -> To) 한국어 설명 반환
- * 예: 90°(동풍) -> '동→서', 270°(서풍) -> '서→동', 0°(북풍) -> '북→남'
- */
-export function getWindFlowDescKor(deg: number): string {
-  const directions8 = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+/** 풍향 각도(From)로부터 실제 바람이 불어가는 이동 방향(From -> To) 설명 반환 */
+export function getWindFlowDescKor(deg: number, locale?: UiLocale): string {
+  const loc = activeLocale(locale);
+  const dirs8: Record<UiLocale, string[]> = {
+    ko: ['북', '북동', '동', '남동', '남', '남서', '서', '북서'],
+    ja: ['北', '北東', '東', '南東', '南', '南西', '西', '北西'],
+    en: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
+  };
   const normFrom = ((Number(deg) || 0) % 360 + 360) % 360;
   const normTo = (normFrom + 180) % 360;
-  const fromStr = directions8[Math.round(normFrom / 45) % 8];
-  const toStr = directions8[Math.round(normTo / 45) % 8];
-  return `${fromStr}→${toStr}`;
+  return `${dirs8[loc][Math.round(normFrom / 45) % 8]}→${dirs8[loc][Math.round(normTo / 45) % 8]}`;
 }
 
-/**
- * 조류·해류 유향(물이 흘러가는 방향, To)을 한국식 조류 방향으로 변환 (단순 방향 표기)
- * 예: 90° -> '동류', 180° -> '남류', 270° -> '서류'
- */
-export function getCurrentDirectionKor(deg: number): string {
-  const currentDirs8 = [
-    '북류',
-    '북동류',
-    '동류',
-    '남동류',
-    '남류',
-    '남서류',
-    '서류',
-    '북서류',
-  ];
+/** 조류·해류 유향(물이 흘러가는 방향, To) 다국어 표기 */
+export function getCurrentDirectionKor(deg: number, locale?: UiLocale): string {
+  const loc = activeLocale(locale);
+  const table: Record<UiLocale, string[]> = {
+    ko: ['북류', '북동류', '동류', '남동류', '남류', '남서류', '서류', '북서류'],
+    ja: ['北流', '北東流', '東流', '南東流', '南流', '南西流', '西流', '北西流'],
+    en: ['N flow', 'NE flow', 'E flow', 'SE flow', 'S flow', 'SW flow', 'W flow', 'NW flow'],
+  };
   const norm = ((Number(deg) || 0) % 360 + 360) % 360;
   const index = Math.round(norm / 45) % 8;
-  return currentDirs8[index];
+  return table[loc][index];
 }
 
 interface CachedItem<T> {
@@ -597,32 +606,48 @@ export interface SwellRisk {
 }
 
 /** 유의파고(m) 및 파주기(s) 결합 너울성(Swell) 위험도 판정 */
-export function calculateSwellRisk(waveHeight: number, wavePeriod: number): SwellRisk {
+export function calculateSwellRisk(waveHeight: number, wavePeriod: number, locale?: UiLocale): SwellRisk {
+  const loc = activeLocale(locale);
   const energy = (waveHeight ** 2) * wavePeriod;
   if (energy >= 12 || waveHeight >= 1.6 || (wavePeriod >= 9 && waveHeight >= 0.9)) {
     return {
       level: 'DANGER',
-      title: '너울성 파도 경보',
+      title: loc === 'ja' ? 'うねり・高波警報' : loc === 'en' ? 'High Swell Warning' : '너울성 파도 경보',
       badgeColor: 'bg-rose-500/20 text-rose-300 border-rose-500/50',
       energyScore: Math.round(energy * 10) / 10,
-      description: '긴 파주기의 너울이 갯바위를 덮칠 수 있습니다. 간출여 진입을 절대 금지하세요.',
+      description:
+        loc === 'ja'
+          ? '長周期のうねりが堤防・磯を洗う恐れがあります。危険な先端部への立入は避けてください。'
+          : loc === 'en'
+          ? 'Long-period swell may wash over exposed rocks and breakwaters. Stay clear of low ledges.'
+          : '긴 파주기의 너울이 갯바위를 덮칠 수 있습니다. 간출여 진입을 절대 금지하세요.',
     };
   }
   if (energy >= 5.5 || waveHeight >= 1.0 || wavePeriod >= 7.5) {
     return {
       level: 'CAUTION',
-      title: '너울 주의보',
+      title: loc === 'ja' ? 'うねり注意' : loc === 'en' ? 'Swell Caution' : '너울 주의보',
       badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/50',
       energyScore: Math.round(energy * 10) / 10,
-      description: '간헐적인 세트 너울이 발생할 수 있습니다. 구명조끼를 필히 착용하고 발판 침수에 유의하세요.',
+      description:
+        loc === 'ja'
+          ? '断続的なセットうねりに注意してください。ライフジャケットを着用し足元を確認してください。'
+          : loc === 'en'
+          ? 'Intermittent swell sets possible. Wear a PFD and watch footing near the waterline.'
+          : '간헐적인 세트 너울이 발생할 수 있습니다. 구명조끼를 필히 착용하고 발판 침수에 유의하세요.',
     };
   }
   return {
     level: 'SAFE',
-    title: '해상 파도 양호',
+    title: loc === 'ja' ? '波・うねり良好' : loc === 'en' ? 'Calm Seas' : '해상 파도 양호',
     badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50',
     energyScore: Math.round(energy * 10) / 10,
-    description: '너울 에너지가 낮아 도보 포인트 및 갯바위 진입에 양호한 상태입니다.',
+    description:
+      loc === 'ja'
+        ? 'うねりエネルギーが低く、岸壁・防波堤からの釣行に良好な海況です。'
+        : loc === 'en'
+        ? 'Low swell energy. Favorable sea state for shore and breakwater fishing.'
+        : '너울 에너지가 낮아 도보 포인트 및 갯바위 진입에 양호한 상태입니다.',
   };
 }
 

@@ -13,6 +13,8 @@ import type {
   WindUnit,
 } from '../types';
 import { calculateBiteScore } from './biteScore';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import type { UiLocale } from '../core/config/countryManifest';
 import {
   classifyRelativeWind,
   resolveCastCenterDeg,
@@ -85,7 +87,24 @@ function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
-function getEnvWindLabel(windClass: RelativeWindClass): string {
+function getEnvWindLabel(windClass: RelativeWindClass, locale?: UiLocale): string {
+  const loc = locale ?? getCachedAppConfig().uiLocale ?? 'ko';
+  if (loc === 'ja') {
+    switch (windClass) {
+      case 'TAILWIND': return '追い風';
+      case 'CROSSWIND': return '横風';
+      case 'HEADWIND': return '向かい風';
+      case 'NO_ARC': default: return '方向未設定';
+    }
+  }
+  if (loc === 'en') {
+    switch (windClass) {
+      case 'TAILWIND': return 'Tailwind';
+      case 'CROSSWIND': return 'Crosswind';
+      case 'HEADWIND': return 'Headwind';
+      case 'NO_ARC': default: return 'Unset';
+    }
+  }
   switch (windClass) {
     case 'TAILWIND':
       return '등바람';
@@ -97,6 +116,24 @@ function getEnvWindLabel(windClass: RelativeWindClass): string {
     default:
       return '방향 미설정';
   }
+}
+
+export function localizeConditionGrade(
+  grade: FishingConditionBreakdown['grade'],
+  locale?: UiLocale
+): string {
+  const loc = locale ?? getCachedAppConfig().uiLocale ?? 'ko';
+  if (loc === 'ko') return grade;
+  if (loc === 'ja') {
+    if (grade === '출조 추천') return '釣行おすすめ';
+    if (grade === '무난') return '良好';
+    if (grade === '주의') return '注意';
+    return '釣行非推奨';
+  }
+  if (grade === '출조 추천') return 'Go';
+  if (grade === '무난') return 'Fair';
+  if (grade === '주의') return 'Caution';
+  return 'No-Go';
 }
 
 /**
@@ -294,22 +331,51 @@ export function calculateFishingCondition(
   else if (conditionScore >= 35) grade = '주의';
   else grade = '출조 비추천';
 
+  const loc = getCachedAppConfig().uiLocale ?? 'ko';
   const resolvedTopName = topSpeciesName ?? bite.topSpecies?.speciesName;
-  const gustSuffix = env.windGustMs >= 11 ? ' · 돌풍 주의' : '';
+  const gustSuffix =
+    env.windGustMs >= 11
+      ? loc === 'ja' ? ' · 突風注意' : loc === 'en' ? ' · Gusts' : ' · 돌풍 주의'
+      : '';
   const weatherNotes: string[] = [];
-  if (env.rainPenalty >= 18) weatherNotes.push('강수 감점');
-  else if (env.rainPenalty > 0) weatherNotes.push('이슬비/강수');
+  if (env.rainPenalty >= 18) weatherNotes.push(loc === 'ja' ? '雨による減点' : loc === 'en' ? 'Rain penalty' : '강수 감점');
+  else if (env.rainPenalty > 0) weatherNotes.push(loc === 'ja' ? '霧雨・小雨' : loc === 'en' ? 'Light rain' : '이슬비/강수');
   if (env.tempComfortPenalty >= 10 && typeof env.apparentTempC === 'number') {
-    weatherNotes.push(`체감 ${env.apparentTempC.toFixed(0)}°C`);
+    weatherNotes.push(
+      loc === 'ja'
+        ? `体感 ${env.apparentTempC.toFixed(0)}°C`
+        : loc === 'en'
+        ? `Feels ${env.apparentTempC.toFixed(0)}°C`
+        : `체감 ${env.apparentTempC.toFixed(0)}°C`
+    );
   }
   const weatherSuffix = weatherNotes.length > 0 ? ` · ${weatherNotes.join(', ')}` : '';
-  const lockSuffix = bite.topSpeciesSubFactors?.isStrictlyInactive ? ' · 야간/주간 비활성 주의' : '';
+  const lockSuffix = bite.topSpeciesSubFactors?.isStrictlyInactive
+    ? loc === 'ja'
+      ? ' · 非活性時間帯'
+      : loc === 'en'
+      ? ' · Off-peak hours'
+      : ' · 야간/주간 비활성 주의'
+    : '';
 
-  const bullets: [string, string, string] = [
-    `바람: ${env.windLabel} ${formatWindSpeed(env.windSpeedMs, windUnit)}${gustSuffix}${weatherSuffix}`,
-    `파고·조류: ${env.waveHeightM.toFixed(1)}m (${env.wavePeriodS.toFixed(0)}s) · 유속 ${formatCurrentVelocity(env.currentVelocityMs, currentUnit)}`,
-    `입질: ${resolvedTopName ?? '대상어'} 중심 ${bite.totalScore}점${lockSuffix}`,
-  ];
+  const bullets: [string, string, string] =
+    loc === 'ja'
+      ? [
+          `風: ${env.windLabel} ${formatWindSpeed(env.windSpeedMs, windUnit)}${gustSuffix}${weatherSuffix}`,
+          `波・潮流: ${env.waveHeightM.toFixed(1)}m (${env.wavePeriodS.toFixed(0)}s) · 流速 ${formatCurrentVelocity(env.currentVelocityMs, currentUnit)}`,
+          `活性: ${resolvedTopName ?? '対象魚'} ${bite.totalScore}点${lockSuffix}`,
+        ]
+      : loc === 'en'
+      ? [
+          `Wind: ${env.windLabel} ${formatWindSpeed(env.windSpeedMs, windUnit)}${gustSuffix}${weatherSuffix}`,
+          `Wave & Flow: ${env.waveHeightM.toFixed(1)}m (${env.wavePeriodS.toFixed(0)}s) · ${formatCurrentVelocity(env.currentVelocityMs, currentUnit)}`,
+          `Bite: ${resolvedTopName ?? 'Target'} ${bite.totalScore}pt${lockSuffix}`,
+        ]
+      : [
+          `바람: ${env.windLabel} ${formatWindSpeed(env.windSpeedMs, windUnit)}${gustSuffix}${weatherSuffix}`,
+          `파고·조류: ${env.waveHeightM.toFixed(1)}m (${env.wavePeriodS.toFixed(0)}s) · 유속 ${formatCurrentVelocity(env.currentVelocityMs, currentUnit)}`,
+          `입질: ${resolvedTopName ?? '대상어'} 중심 ${bite.totalScore}점${lockSuffix}`,
+        ];
 
   return {
     conditionScore,
@@ -470,14 +536,30 @@ export function build12HourConditionForecast(
       bite.topSpecies?.speciesName
     );
 
+    const loc = getCachedAppConfig().uiLocale ?? 'ko';
     const mLabel = tDate.getMonth() + 1;
     const dLabel = tDate.getDate();
     const hhLabel = String(tHour).padStart(2, '0');
-    const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+    const dayNames =
+      loc === 'ja'
+        ? ['日', '月', '火', '水', '木', '金', '土']
+        : loc === 'en'
+        ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+        : ['일', '월', '화', '수', '목', '금', '토'];
     const dow = dayNames[tDate.getDay()];
-    const hourLabel = `${mLabel}/${dLabel} ${hhLabel}시`;
+    const hourLabel =
+      loc === 'ja'
+        ? `${mLabel}/${dLabel} ${hhLabel}時`
+        : loc === 'en'
+        ? `${mLabel}/${dLabel} ${hhLabel}:00`
+        : `${mLabel}/${dLabel} ${hhLabel}시`;
     const dateTimeLabel = `${tDate.getFullYear()}.${String(mLabel).padStart(2, '0')}.${String(dLabel).padStart(2, '0')} (${dow}) ${hhLabel}:00`;
-    const inlineSummary = `${hourLabel} · 여건 ${condition.conditionScore} (환경 ${env.totalScore} / 입질 ${bite.totalScore}) · ${env.windLabel} ${formatWindSpeed(env.windSpeedMs, windUnit)}`;
+    const inlineSummary =
+      loc === 'ja'
+        ? `${hourLabel} · 指数 ${condition.conditionScore} (環境 ${env.totalScore} / 活性 ${bite.totalScore}) · ${env.windLabel} ${formatWindSpeed(env.windSpeedMs, windUnit)}`
+        : loc === 'en'
+        ? `${hourLabel} · Cond ${condition.conditionScore} (Env ${env.totalScore} / Bite ${bite.totalScore}) · ${env.windLabel} ${formatWindSpeed(env.windSpeedMs, windUnit)}`
+        : `${hourLabel} · 여건 ${condition.conditionScore} (환경 ${env.totalScore} / 입질 ${bite.totalScore}) · ${env.windLabel} ${formatWindSpeed(env.windSpeedMs, windUnit)}`;
 
     points.push({
       offsetHours: offset,

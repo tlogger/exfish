@@ -2,6 +2,7 @@ import React from 'react';
 import { X, Navigation, Store, Edit2, Trash2, MessageSquarePlus, Eye } from 'lucide-react';
 import type { FishingShop, ShopMemo, ShopMemoTag } from '../types';
 import { fetchShopMemos, saveShopMemo, deleteShopMemo } from '../utils/cloudDb';
+import { isOverseasCoordinate } from '../utils/tideService';
 
 interface ShopDetailPanelProps {
   shop: FishingShop;
@@ -60,12 +61,16 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
     }
   };
 
+  const isOverseas = isOverseasCoordinate(shop.lat, shop.lng);
   const destName = shop.navi_name && shop.navi_name.trim().length > 0 ? shop.navi_name.trim() : shop.name;
-  const kakaoNaviUrl =
-    shop.navi_url && shop.navi_url.trim().length > 0
+  const kakaoNaviUrl = isOverseas
+    ? `https://www.google.com/maps/dir/?api=1&destination=${shop.lat},${shop.lng}`
+    : shop.navi_url && shop.navi_url.trim().length > 0
       ? shop.navi_url
       : `https://map.kakao.com/link/to/${encodeURIComponent(destName)},${shop.lat},${shop.lng}`;
-  const roadviewUrl = `https://map.kakao.com/link/roadview/${shop.lat},${shop.lng}`;
+  const roadviewUrl = isOverseas
+    ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${shop.lat},${shop.lng}`
+    : `https://map.kakao.com/link/roadview/${shop.lat},${shop.lng}`;
 
   const isPromoActive =
     Boolean(shop.is_promoted) &&

@@ -9,7 +9,7 @@ import type {
   WeatherData,
   WindUnit,
 } from '../types';
-import type { HourlyConditionPoint } from '../utils/fishingCondition';
+import { localizeConditionGrade, type HourlyConditionPoint } from '../utils/fishingCondition';
 import { formatWindSpeed } from '../utils/weatherApi';
 import { SpotCompareAndWindCard } from './CompactEnvHud';
 
@@ -193,16 +193,18 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
       <section className="py-2.5 space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2">
-            <span className="text-[11px] font-semibold text-slate-400">낚시 여건</span>
+            <span className="text-[11px] font-semibold text-slate-400">
+              {uiLocale === 'ja' ? '釣行指数' : uiLocale === 'en' ? 'Condition' : '낚시 여건'}
+            </span>
             <span className={`text-3xl font-black tabular-nums leading-none ${getScoreTextColor(selectedCond.conditionScore)}`}>
               {selectedCond.conditionScore}
             </span>
             <span className={`px-2 py-0.5 rounded-full border text-[11px] font-bold ${getGradeBadgeClass(selectedCond.grade)}`}>
-              {selectedCond.grade}
+              {localizeConditionGrade(selectedCond.grade, uiLocale)}
             </span>
             {selectedCond.isCapped && (
               <span className="px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[10px] font-semibold">
-                환경 제한
+                {uiLocale === 'ja' ? '環境制限' : uiLocale === 'en' ? 'Env Cap' : '환경 제한'}
               </span>
             )}
           </div>

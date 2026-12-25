@@ -1,11 +1,13 @@
 import * as SunCalc from 'suncalc';
 import {
   calculateTideDay,
+  formatJapanTideNameLocalized,
   getAstronomicalHighHour,
   getDistanceKm,
   getMoonAge,
   getMulInfo,
 } from './tideEngine';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 import { getCachedKhoaTideSeries } from './khoaCache';
 import { fetchKhoaSwtcWeekly, KhoaSwtcWeeklyResult } from './khoaSwtcApi';
 import type { TideDayInfo } from '../types';
@@ -450,9 +452,10 @@ export async function getKhoaTideForecast(
 
   // 0. 해외 포인트(KHOA 관측소 반경 35km 초과) 자동 감지 -> Open-Meteo 글로벌 해수면 조위(sea_level_height_msl) 사용
   if (!correction && nearestDist > OVERSEAS_KHOA_CUTOFF_KM) {
+    const activeLoc = getCachedAppConfig().uiLocale ?? 'ja';
     const gLatStr = (Math.round(lat * 50) / 50).toFixed(2); // 0.02°(~2.2km) 격자 통일
     const gLngStr = (Math.round(lng * 50) / 50).toFixed(2);
-    const globalCacheKey = `exfish_global_tide_v2_${gLatStr}_${gLngStr}_${dateKey}`;
+    const globalCacheKey = `exfish_global_tide_v4_${activeLoc}_${gLatStr}_${gLngStr}_${dateKey}`;
 
     if (typeof window !== 'undefined') {
       try {
@@ -468,7 +471,8 @@ export async function getKhoaTideForecast(
 
     const noonDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), 12, 0, 0);
     const moonAge = getMoonAge(noonDate);
-    const { mulText, lunarDay } = getMulInfo(moonAge, 'SOUTH');
+    const { lunarDay } = getMulInfo(moonAge, 'SOUTH');
+    const mulText = formatJapanTideNameLocalized(lunarDay, activeLoc);
     const sunTimes = SunCalc.getTimes(noonDate, lat, lng);
     const sunrise = sunTimes.sunrise && !isNaN(sunTimes.sunrise.getTime())
       ? `${padZero(sunTimes.sunrise.getHours())}:${padZero(sunTimes.sunrise.getMinutes())}`
@@ -476,7 +480,13 @@ export async function getKhoaTideForecast(
     const sunset = sunTimes.sunset && !isNaN(sunTimes.sunset.getTime())
       ? `${padZero(sunTimes.sunset.getHours())}:${padZero(sunTimes.sunset.getMinutes())}`
       : '18:30';
-    const lunarDateStr = `음력 ${Math.max(1, Math.min(30, Math.floor(lunarDay)))}일`;
+    const clampedLunar = Math.max(1, Math.min(30, Math.floor(lunarDay)));
+    const lunarDateStr =
+      activeLoc === 'ja'
+        ? `月齢 ${Math.round(moonAge * 10) / 10}`
+        : activeLoc === 'en'
+        ? `Lunar Day ${clampedLunar}`
+        : `음력 ${clampedLunar}일`;
 
     let globalExtracted: ReturnType<typeof extractTideFromSeaLevelSeries> = null;
     try {
@@ -498,7 +508,12 @@ export async function getKhoaTideForecast(
 
     const virtualStation: KhoaTideStation = {
       code: 'GLOBAL_OM',
-      name: '글로벌 조위 (Open-Meteo)',
+      name:
+        activeLoc === 'ja'
+          ? '潮位予報 (Open-Meteo)'
+          : activeLoc === 'en'
+          ? 'Tide Forecast (Open-Meteo)'
+          : '글로벌 조위 (Open-Meteo)',
       region: 'SOUTH',
       lat,
       lng,
@@ -507,12 +522,17 @@ export async function getKhoaTideForecast(
       datumZ0: 0,
     };
 
-    const unifiedTide = globalExtracted
+    const rawUnifiedTide = globalExtracted
       ? calculateTideDay(lat, lng, baseDate, {
           events: globalExtracted.events,
           hourlyCurve: globalExtracted.hourlyCurve,
         })
       : calculateTideDay(lat, lng, baseDate);
+    const unifiedTide = {
+      ...rawUnifiedTide,
+      mulText,
+      lunarDateStr,
+    };
 
     const events = globalExtracted?.events ?? [
       ...(unifiedTide.highTides || []).map((h) => ({ type: 'HIGH' as const, typeLabel: '만조' as const, time: h.time, height: h.height })),
@@ -532,9 +552,21 @@ export async function getKhoaTideForecast(
     });
     const currentStateText = nextEv
       ? nextEv.type === 'HIGH'
-        ? `${nextEv.time} 만조 향해 들물 진행 중`
-        : `${nextEv.time} 간조 향해 날물 진행 중`
-      : '조석 안정기';
+        ? activeLoc === 'ja'
+          ? `${nextEv.time} 満潮に向けて上げ潮`
+          : activeLoc === 'en'
+          ? `Rising toward ${nextEv.time} High Tide`
+          : `${nextEv.time} 만조 향해 들물 진행 중`
+        : activeLoc === 'ja'
+          ? `${nextEv.time} 干潮に向けて下げ潮`
+          : activeLoc === 'en'
+          ? `Falling toward ${nextEv.time} Low Tide`
+          : `${nextEv.time} 간조 향해 날물 진행 중`
+      : activeLoc === 'ja'
+        ? '潮止まり'
+        : activeLoc === 'en'
+        ? 'Slack Tide'
+        : '조석 안정기';
 
     const globalResult: KhoaTideForecastResult = {
       station: virtualStation,
