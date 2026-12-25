@@ -1140,10 +1140,14 @@ export const MapView: React.FC<MapViewProps> = ({
             className="p-3 bg-slate-900/95 backdrop-blur-md border border-cyan-500/60 rounded-xl shadow-2xl text-white text-xs font-sans space-y-2 animate-in fade-in zoom-in-95 duration-150 min-w-[210px] pointer-events-auto select-none"
           >
             <div className="flex items-center gap-1.5 font-bold text-cyan-300">
-              <span>📍 새 포인트 등록</span>
+              <span>📍 {uiLocale === 'ja' ? '新規ポイント登録' : uiLocale === 'en' ? 'Add New Spot' : '새 포인트 등록'}</span>
             </div>
             <div className="text-[11px] text-slate-300 font-mono">
-              위도 {pendingNewSpot.lat.toFixed(4)}, 경도 {pendingNewSpot.lng.toFixed(4)}
+              {uiLocale === 'ja'
+                ? `緯度 ${pendingNewSpot.lat.toFixed(4)}, 経度 ${pendingNewSpot.lng.toFixed(4)}`
+                : uiLocale === 'en'
+                  ? `Lat ${pendingNewSpot.lat.toFixed(4)}, Lng ${pendingNewSpot.lng.toFixed(4)}`
+                  : `위도 ${pendingNewSpot.lat.toFixed(4)}, 경도 ${pendingNewSpot.lng.toFixed(4)}`}
             </div>
             <div className="flex items-center gap-1.5 pt-1">
               <button
@@ -1154,7 +1158,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 }}
                 className="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition text-[11px] cursor-pointer"
               >
-                취소
+                {uiLocale === 'ja' ? 'キャンセル' : uiLocale === 'en' ? 'Cancel' : '취소'}
               </button>
               <button
                 onClick={(e) => {
@@ -1165,7 +1169,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 }}
                 className="flex-1 py-1.5 px-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition shadow text-[11px] cursor-pointer"
               >
-                포인트 등록
+                {uiLocale === 'ja' ? 'ポイント登録' : uiLocale === 'en' ? 'Add Spot' : '포인트 등록'}
               </button>
               {isStrictAdmin && onMapClickForNewShop && (
                 <button
@@ -1177,7 +1181,7 @@ export const MapView: React.FC<MapViewProps> = ({
                   }}
                   className="flex-1 py-1.5 px-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition shadow text-[11px] cursor-pointer"
                 >
-                  낚시점 등록
+                  {uiLocale === 'ja' ? '釣具店登録' : uiLocale === 'en' ? 'Add Shop' : '낚시점 등록'}
                 </button>
               )}
             </div>
@@ -1216,7 +1220,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 </span>
                 {isAdmin && (
                   <span className="text-[10px] px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/60 font-bold flex-shrink-0">
-                    👑 관리자
+                    👑 {uiLocale === 'ja' ? '管理者' : uiLocale === 'en' ? 'Admin' : '관리자'}
                   </span>
                 )}
               </div>
@@ -1240,7 +1244,7 @@ export const MapView: React.FC<MapViewProps> = ({
                   className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-800 text-slate-200 hover:text-emerald-300 transition flex items-center gap-2 cursor-pointer text-xs font-medium"
                 >
                   <span>🎯</span>
-                  <span>위치 조정</span>
+                  <span>{uiLocale === 'ja' ? '位置を微調整' : uiLocale === 'en' ? 'Adjust Pin' : '위치 조정'}</span>
                 </button>
               )}
 
@@ -1254,7 +1258,7 @@ export const MapView: React.FC<MapViewProps> = ({
                   className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-800 text-slate-200 hover:text-amber-300 transition flex items-center gap-2 cursor-pointer text-xs font-medium"
                 >
                   <span>✏️</span>
-                  <span>포인트 수정</span>
+                  <span>{uiLocale === 'ja' ? 'ポイント編集' : uiLocale === 'en' ? 'Edit Spot' : '포인트 수정'}</span>
                 </button>
               )}
 
@@ -1264,7 +1268,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-950/60 text-cyan-300 border border-cyan-800/40 transition flex items-center gap-2 cursor-pointer text-xs font-bold"
               >
                 <span>📐</span>
-                <span>캐스팅 방향 설정</span>
+                <span>{uiLocale === 'ja' ? 'キャスト方向設定' : uiLocale === 'en' ? 'Casting Direction' : '캐스팅 방향 설정'}</span>
               </button>
 
               <button
@@ -1273,7 +1277,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-amber-950/60 text-amber-300 border border-amber-800/40 transition flex items-center gap-2 cursor-pointer text-xs font-bold"
               >
                 <span>🎯</span>
-                <span>스윗 스폿 설정</span>
+                <span>{uiLocale === 'ja' ? 'スイートスポット設定' : uiLocale === 'en' ? 'Sweet Spots' : '스윗 스폿 설정'}</span>
               </button>
             </div>
           </div>
@@ -1299,10 +1303,10 @@ export const MapView: React.FC<MapViewProps> = ({
               }`}
               title={
                 isMeasuringDistance
-                  ? '거리 측정 종료 (모든 측정선 제거)'
-                  : '거리 측정 (두 지점 클릭으로 다중 측정)'
+                  ? (uiLocale === 'ja' ? '距離測定を終了 (線をすべて消去)' : uiLocale === 'en' ? 'Stop Distance Measure (Clear lines)' : '거리 측정 종료 (모든 측정선 제거)')
+                  : (uiLocale === 'ja' ? '距離測定 (2点タップで計測)' : uiLocale === 'en' ? 'Measure Distance (Tap two points)' : '거리 측정 (두 지점 클릭으로 다중 측정)')
               }
-              aria-label="거리 측정"
+              aria-label={uiLocale === 'ja' ? '距離測定' : uiLocale === 'en' ? 'Measure Distance' : '거리 측정'}
               aria-pressed={isMeasuringDistance}
             >
               <Ruler size={15} />
@@ -1316,7 +1320,8 @@ export const MapView: React.FC<MapViewProps> = ({
                   ? 'bg-orange-600 text-white shadow-md shadow-orange-500/30'
                   : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
               }`}
-              title="낚시금지구역 직접 작도하기"
+              title={uiLocale === 'ja' ? '釣り禁止区域を作図' : uiLocale === 'en' ? 'Draw No-Fishing Zone' : '낚시금지구역 직접 작도하기'}
+              aria-label={uiLocale === 'ja' ? '釣り禁止区域' : uiLocale === 'en' ? 'No-Fishing Zone' : '낚시금지구역'}
             >
               <PenTool size={15} />
             </button>
@@ -1330,7 +1335,7 @@ export const MapView: React.FC<MapViewProps> = ({
                     ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30'
                     : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
                 }`}
-                title="해로드 ENC 지형 오버레이 (paedros@gmail.com 실험용)"
+                title={uiLocale === 'ja' ? 'ENC海図オーバーレイ' : uiLocale === 'en' ? 'ENC Chart Overlay' : '해로드 ENC 지형 오버레이 (paedros@gmail.com 실험용)'}
               >
                 <Layers size={16} />
               </button>
@@ -1342,7 +1347,8 @@ export const MapView: React.FC<MapViewProps> = ({
             <button
               onClick={handleLocateMe}
               disabled={isLocating}
-              title="내 현재 GPS 위치 찾기 (고정밀 GPS)"
+              title={uiLocale === 'ja' ? '現在地へ移動 (高精度GPS)' : uiLocale === 'en' ? 'My Current GPS Location' : '내 현재 GPS 위치 찾기 (고정밀 GPS)'}
+              aria-label={uiLocale === 'ja' ? '現在地' : uiLocale === 'en' ? 'My Location' : '내 위치'}
               className="p-1.5 hover:bg-slate-800 text-cyan-400 rounded-xl flex items-center justify-center transition active:scale-95"
             >
               {isLocating ? (
@@ -1358,8 +1364,12 @@ export const MapView: React.FC<MapViewProps> = ({
             <button
               onClick={handleZoomIn}
               className="p-1.5 hover:bg-slate-800 text-slate-200 hover:text-cyan-300 rounded-xl flex items-center justify-center transition active:scale-95"
-              title={level === 1 ? '디지털 슈퍼 줌인 (2단계 추가 확대)' : '지도 확대'}
-              aria-label="확대"
+              title={
+                level === 1
+                  ? (uiLocale === 'ja' ? 'デジタルスーパーズーム (拡大)' : uiLocale === 'en' ? 'Digital Super Zoom In' : '디지털 슈퍼 줌인 (2단계 추가 확대)')
+                  : (uiLocale === 'ja' ? '拡大' : uiLocale === 'en' ? 'Zoom In' : '지도 확대')
+              }
+              aria-label={uiLocale === 'ja' ? '拡大' : uiLocale === 'en' ? 'Zoom In' : '확대'}
             >
               <Plus size={15} />
             </button>
@@ -1371,8 +1381,8 @@ export const MapView: React.FC<MapViewProps> = ({
             <button
               onClick={handleZoomOut}
               className="p-1.5 hover:bg-slate-800 text-slate-200 hover:text-cyan-300 rounded-xl flex items-center justify-center transition active:scale-95"
-              title="지도 축소"
-              aria-label="축소"
+              title={uiLocale === 'ja' ? '縮小' : uiLocale === 'en' ? 'Zoom Out' : '지도 축소'}
+              aria-label={uiLocale === 'ja' ? '縮小' : uiLocale === 'en' ? 'Zoom Out' : '축소'}
             >
               <Minus size={15} />
             </button>

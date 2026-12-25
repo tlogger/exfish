@@ -1,6 +1,7 @@
 import React from 'react';
 import type { FishingMethod, FishingSpot, SpotType, SweetSpot } from '../types';
 import { compressImageFile } from '../utils/exifExtractor';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 interface SpotFormModalProps {
   isOpen: boolean;
@@ -106,6 +107,152 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
 
   if (!isOpen) return null;
 
+  const uiLocale = getCachedAppConfig().uiLocale ?? 'ko';
+  const L =
+    uiLocale === 'ja'
+      ? {
+          editTitle: 'ポイント編集',
+          addTitle: '新規ポイント登録',
+          photoTitle: '📸 現地写真アップロード (GPS自動解析)',
+          analyzing: 'EXIF解析中...',
+          photoDesc: '写真のEXIFからGPS座標を自動抽出します。(ギャラリー選択でGPSが消える場合は「原本ファイル選択」を使用)',
+          pickGallery: '🖼️ ギャラリー/カメラ選択',
+          pickOrig: '📁 原本ファイル選択 (GPS保持)',
+          pickOrigTitle: 'ギャラリーでGPSが消去される場合、DCIM原本を直接選択します',
+          gpsPrompt: '📍 写真のGPS位置でポイント座標を更新しますか？',
+          latLbl: '緯度(Lat)',
+          lngLbl: '経度(Lng)',
+          keepCoord: 'いいえ (現在座標を維持)',
+          applyCoord: 'はい、この座標に変更',
+          spotName: 'ポイント名 *',
+          spotNamePh: '例: 若洲海浜公園 防波堤',
+          spotType: '地形区分 *',
+          typeRock: '磯 (Rock)',
+          typeSeawall: '護岸 (Seawall)',
+          typeBreakwater: '防波堤 (Breakwater)',
+          typeBeach: 'サーフ・砂浜 (Beach)',
+          typePier: '桟橋・漁港 (Pier)',
+          latReq: '緯度 (Lat) *',
+          lngReq: '経度 (Lng) *',
+          naviTitle: 'アクセス・ナビ',
+          naviName: 'ナビ検索名 (任意)',
+          naviNamePh: '例: 若洲海浜公園 駐車場 (未入力時はポイント名)',
+          accessLbl: '徒歩ルート・進入注意点',
+          accessPh: '例: 駐車場から南へ徒歩5分、テトラ帯は滑りやすいので注意',
+          methodLbl: '主な釣法 (複数選択可)',
+          mLure: 'ルアー',
+          mSurf: '投げ釣り',
+          mFloat: 'フカセ・ウキ',
+          speciesLbl: '対象魚種 (カンマ区切り)',
+          speciesPh: 'シーバス, アジ, メバル, アオリイカ',
+          tidesLbl: '好条件の潮回り',
+          tidesPh: '大潮, 中潮, 上げ潮',
+          timesLbl: '時合・攻略メモ',
+          timesPh: '朝マズメ(05:00~07:00), 夕マズメ',
+          descPh: '水深5~8m、30m先のブレイク沿いが実績あり',
+          urlLbl: '関連URL (任意)',
+          urlPh: 'https://... (紹介動画・ブログなど)',
+          pubLbl: '公開',
+          cancel: 'キャンセル',
+          save: '保存',
+          alertName: 'ポイント名を入力してください。',
+        }
+      : uiLocale === 'en'
+        ? {
+            editTitle: 'Edit Fishing Spot',
+            addTitle: 'Add New Fishing Spot',
+            photoTitle: '📸 Field Photo Upload (Auto GPS EXIF)',
+            analyzing: 'Reading EXIF...',
+            photoDesc: 'Extracts GPS coordinates from photo EXIF. Use Original File if your gallery strips GPS metadata.',
+            pickGallery: '🖼️ Gallery / Camera',
+            pickOrig: '📁 Original File (Keep GPS)',
+            pickOrigTitle: 'Select original camera file directly to preserve GPS tags',
+            gpsPrompt: '📍 Update spot coordinates with photo GPS?',
+            latLbl: 'Lat',
+            lngLbl: 'Lng',
+            keepCoord: 'No (Keep current)',
+            applyCoord: 'Yes, update coordinates',
+            spotName: 'Spot Name *',
+            spotNamePh: 'e.g. Wakasu Park Breakwater',
+            spotType: 'Terrain Type *',
+            typeRock: 'Rocky Shore (Rock)',
+            typeSeawall: 'Seawall',
+            typeBreakwater: 'Breakwater',
+            typeBeach: 'Beach / Surf',
+            typePier: 'Pier / Harbor',
+            latReq: 'Latitude (Lat) *',
+            lngReq: 'Longitude (Lng) *',
+            naviTitle: 'Directions & Access',
+            naviName: 'Navigation Name (Optional)',
+            naviNamePh: 'e.g. Public Parking Lot (defaults to spot name)',
+            accessLbl: 'Walking Access & Safety Notes',
+            accessPh: 'e.g. 5 min walk from parking lot; wet rocks can be slippery',
+            methodLbl: 'Primary Fishing Methods',
+            mLure: 'Lure',
+            mSurf: 'Surf',
+            mFloat: 'Float',
+            speciesLbl: 'Target Species (comma-separated)',
+            speciesPh: 'Sea Bass, Horse Mackerel, Rockfish, Squid',
+            tidesLbl: 'Best Tides',
+            tidesPh: 'Spring Tide, Incoming Tide',
+            timesLbl: 'Best Hours & Strategy Notes',
+            timesPh: 'Dawn (05:00-07:00), Dusk Golden Hour',
+            descPh: 'Depth 5-8m, target structure around 30m out',
+            urlLbl: 'Related URL (Optional)',
+            urlPh: 'https://... (video, blog, report)',
+            pubLbl: 'Public',
+            cancel: 'Cancel',
+            save: 'Save',
+            alertName: 'Please enter a spot name.',
+          }
+        : {
+            editTitle: '낚시 포인트 수정',
+            addTitle: '새 낚시 포인트 등록',
+            photoTitle: '📸 현장 사진 업로드 (스마트폰 GPS 자동 분석)',
+            analyzing: 'EXIF 분석 중...',
+            photoDesc: '사진의 EXIF로부터 GPS 좌표를 자동 추출합니다. (갤러리 선택 시 GPS가 제거되면 원본 파일로 선택을 이용해 주세요)',
+            pickGallery: '🖼️ 갤러리/카메라 선택',
+            pickOrig: '📁 원본 파일로 선택 (GPS 보존)',
+            pickOrigTitle: '안드로이드 포토피커가 GPS를 지우는 경우 내 파일(DCIM/Camera)에서 원본을 직접 선택합니다',
+            gpsPrompt: '📍 사진의 GPS 위치로 포인트 좌표를 업데이트할까요?',
+            latLbl: '위도(Lat)',
+            lngLbl: '경도(Lng)',
+            keepCoord: '아니오 (현재 좌표 유지)',
+            applyCoord: '예, 이 좌표로 변경',
+            spotName: '포인트 이름 *',
+            spotNamePh: '예: 영흥도 진두선착장 우측 갯바위',
+            spotType: '지형 구분 *',
+            typeRock: '갯바위 (Rock)',
+            typeSeawall: '석축 (Seawall)',
+            typeBreakwater: '방파제 (Breakwater)',
+            typeBeach: '해변 / 백사장 (Beach)',
+            typePier: '선착장 / 기타 (Pier)',
+            latReq: '위도 (Lat) *',
+            lngReq: '경도 (Lng) *',
+            naviTitle: '길찾기',
+            naviName: '길찾기 지명(선택)',
+            naviNamePh: '예: 진두선착장 공영주차장 (미입력시 포인트명 사용)',
+            accessLbl: '도보 진입로 & 진입 주의구간',
+            accessPh: '예: 공영주차장 주차 후 붉은 등대 방면 테트라포드 도보 5분 진입 (장화 착용 요망)',
+            methodLbl: '주요 낚시 방법 (복수 선택 가능)',
+            mLure: '루어',
+            mSurf: '원투',
+            mFloat: '찌낚시',
+            speciesLbl: '대상 어종 (쉼표 구분)',
+            speciesPh: '우럭, 감성돔, 농어, 무늬오징어',
+            tidesLbl: '잘 잡히는 물때 (선호 물때)',
+            tidesPh: '7물~9물 (사리), 초들물~중들물',
+            timesLbl: '잘 잡히는 시간대 & 공략 메모',
+            timesPh: '새벽 해창(05:00~07:00), 해질녘 골든타임',
+            descPh: '수심 7~9m, 30m 전방 수중여 넘겨서 호핑 액션에 반응 좋음',
+            urlLbl: '관련 URL (선택)',
+            urlPh: 'https://... (포인트 소개 영상, 블로그 조행기 등)',
+            pubLbl: '공개',
+            cancel: '취소',
+            save: 'Ok',
+            alertName: '포인트 이름을 입력해주세요.',
+          };
+
   const handleMethodToggle = (method: FishingMethod) => {
     if (selectedMethods.includes(method)) {
       if (selectedMethods.length > 1) {
@@ -167,7 +314,7 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      alert('포인트 이름을 입력해주세요.');
+      alert(L.alertName);
       return;
     }
 
@@ -218,7 +365,7 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-2xl">🎣</span>
             <h2 className="text-xl font-bold text-cyan-400">
-              {editingSpot ? '낚시 포인트 수정' : '새 낚시 포인트 등록'}
+              {editingSpot ? L.editTitle : L.addTitle}
             </h2>
           </div>
           <button
@@ -234,16 +381,16 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
           <div className="p-3.5 bg-cyan-950/40 border border-cyan-800/60 rounded-xl space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-cyan-300 flex items-center gap-1.5">
-                📸 현장 사진 업로드 (스마트폰 GPS 자동 분석)
+                {L.photoTitle}
               </span>
-              {isExtracting && <span className="text-xs text-cyan-400 animate-pulse font-bold">EXIF 분석 중...</span>}
+              {isExtracting && <span className="text-xs text-cyan-400 animate-pulse font-bold">{L.analyzing}</span>}
             </div>
             <p className="text-xs text-slate-300">
-              사진의 EXIF로부터 GPS 좌표를 자동 추출합니다. (갤러리 선택 시 GPS가 제거되면 <strong>원본 파일로 선택</strong>을 이용해 주세요)
+              {L.photoDesc}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold cursor-pointer transition shadow">
-                <span>🖼️ 갤러리/카메라 선택</span>
+                <span>{L.pickGallery}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -253,9 +400,9 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
               </label>
               <label
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-cyan-500/50 text-cyan-300 text-xs font-semibold cursor-pointer transition"
-                title="안드로이드 포토피커가 GPS를 지우는 경우 내 파일(DCIM/Camera)에서 원본을 직접 선택합니다"
+                title={L.pickOrigTitle}
               >
-                <span>📁 원본 파일로 선택 (GPS 보존)</span>
+                <span>{L.pickOrig}</span>
                 <input
                   type="file"
                   accept=".jpg,.jpeg,.png,.heic,.webp,application/octet-stream"
@@ -269,10 +416,10 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
             {pendingGps && (
               <div className="p-3 bg-amber-950/80 border border-amber-500/70 rounded-xl space-y-2 text-amber-200">
                 <div className="font-bold flex items-center gap-1.5 text-xs text-amber-300">
-                  <span>📍 사진의 GPS 위치로 포인트 좌표를 업데이트할까요?</span>
+                  <span>{L.gpsPrompt}</span>
                 </div>
                 <div className="text-xs font-mono bg-black/40 p-2 rounded text-slate-200">
-                  위도(Lat): {pendingGps.lat.toFixed(6)} / 경도(Lng): {pendingGps.lng.toFixed(6)}
+                  {L.latLbl}: {pendingGps.lat.toFixed(6)} / {L.lngLbl}: {pendingGps.lng.toFixed(6)}
                 </div>
                 <div className="flex gap-2 justify-end">
                   <button
@@ -280,14 +427,14 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
                     onClick={() => handleApplyPendingGps(false)}
                     className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium"
                   >
-                    아니오 (현재 좌표 유지)
+                    {L.keepCoord}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleApplyPendingGps(true)}
                     className="px-3 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold"
                   >
-                    예, 이 좌표로 변경
+                    {L.applyCoord}
                   </button>
                 </div>
               </div>
@@ -321,28 +468,28 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
           {/* 포인트 명칭 및 지형 구분 */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 mb-1 font-medium">포인트 이름 *</label>
+              <label className="block text-slate-300 mb-1 font-medium">{L.spotName}</label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="예: 영흥도 진두선착장 우측 갯바위"
+                placeholder={L.spotNamePh}
                 className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
               />
             </div>
             <div>
-              <label className="block text-slate-300 mb-1 font-medium">지형 구분 *</label>
+              <label className="block text-slate-300 mb-1 font-medium">{L.spotType}</label>
               <select
                 value={spotType}
                 onChange={(e) => setSpotType(e.target.value as SpotType)}
                 className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-400"
               >
-                <option value="ROCK">갯바위 (Rock)</option>
-                <option value="SEAWALL">석축 (Seawall)</option>
-                <option value="BREAKWATER">방파제 (Breakwater)</option>
-                <option value="BEACH">해변 / 백사장 (Beach)</option>
-                <option value="PIER">선착장 / 기타 (Pier)</option>
+                <option value="ROCK">{L.typeRock}</option>
+                <option value="SEAWALL">{L.typeSeawall}</option>
+                <option value="BREAKWATER">{L.typeBreakwater}</option>
+                <option value="BEACH">{L.typeBeach}</option>
+                <option value="PIER">{L.typePier}</option>
               </select>
             </div>
           </div>
@@ -350,7 +497,7 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
           {/* 위경도 좌표 */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 mb-1 font-medium">위도 (Lat) *</label>
+              <label className="block text-slate-300 mb-1 font-medium">{L.latReq}</label>
               <input
                 type="number"
                 step="any"
@@ -361,7 +508,7 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
               />
             </div>
             <div>
-              <label className="block text-slate-300 mb-1 font-medium">경도 (Lng) *</label>
+              <label className="block text-slate-300 mb-1 font-medium">{L.lngReq}</label>
               <input
                 type="number"
                 step="any"
@@ -376,42 +523,42 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
           {/* 길찾기 & 도보 진입로/주차 안내 통합 (요구사항 5-3, 5-4) */}
           <div className="p-3.5 bg-slate-800/60 border border-slate-700 rounded-xl space-y-2.5">
             <div className="text-xs font-bold text-amber-300">
-              <span>길찾기</span>
+              <span>{L.naviTitle}</span>
             </div>
             <div>
               <label className="block text-slate-300 text-xs mb-1 font-medium">
-                길찾기 지명(선택)
+                {L.naviName}
               </label>
               <input
                 type="text"
                 value={naviName}
                 onChange={(e) => setNaviName(e.target.value)}
-                placeholder="예: 진두선착장 공영주차장 (미입력시 포인트명 사용)"
+                placeholder={L.naviNamePh}
                 className="w-full bg-slate-850 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
               />
             </div>
             <div>
               <label className="block text-slate-300 text-xs mb-1 font-medium">
-                도보 진입로 & 진입 주의구간
+                {L.accessLbl}
               </label>
               <textarea
                 rows={5}
                 value={directions}
                 onChange={(e) => setDirections(e.target.value)}
-                placeholder="예: 공영주차장 주차 후 붉은 등대 방면 테트라포드 도보 5분 진입 (장화 착용 요망)"
+                placeholder={L.accessPh}
                 className="w-full bg-slate-850 border border-slate-700 rounded-lg p-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 text-xs min-h-[110px] leading-relaxed"
               />
             </div>
           </div>
 
-          {/* 낚시 방법 선택 (영문 제거) */}
+          {/* 낚시 방법 선택 */}
           <div>
-            <label className="block text-slate-300 mb-1.5 font-medium">주요 낚시 방법 (복수 선택 가능)</label>
+            <label className="block text-slate-300 mb-1.5 font-medium">{L.methodLbl}</label>
             <div className="flex gap-2">
               {[
-                { id: 'LURE', label: '루어' },
-                { id: 'SURF', label: '원투' },
-                { id: 'FLOAT', label: '찌낚시' },
+                { id: 'LURE', label: L.mLure },
+                { id: 'SURF', label: L.mSurf },
+                { id: 'FLOAT', label: L.mFloat },
               ].map((m) => {
                 const isSelected = selectedMethods.includes(m.id as FishingMethod);
                 return (
@@ -435,41 +582,41 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
           {/* 대상어종 & 선호 물때 & 시간대 */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 mb-1 font-medium">대상 어종 (쉼표 구분)</label>
+              <label className="block text-slate-300 mb-1 font-medium">{L.speciesLbl}</label>
               <input
                 type="text"
                 value={targetSpeciesText}
                 onChange={(e) => setTargetSpeciesText(e.target.value)}
-                placeholder="우럭, 감성돔, 농어, 무늬오징어"
+                placeholder={L.speciesPh}
                 className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-400"
               />
             </div>
             <div>
-              <label className="block text-slate-300 mb-1 font-medium">잘 잡히는 물때 (선호 물때)</label>
+              <label className="block text-slate-300 mb-1 font-medium">{L.tidesLbl}</label>
               <input
                 type="text"
                 value={bestTidesText}
                 onChange={(e) => setBestTidesText(e.target.value)}
-                placeholder="7물~9물 (사리), 초들물~중들물"
+                placeholder={L.tidesPh}
                 className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-400"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-slate-300 mb-1 font-medium">잘 잡히는 시간대 & 공략 메모</label>
+            <label className="block text-slate-300 mb-1 font-medium">{L.timesLbl}</label>
             <input
               type="text"
               value={bestTimesText}
               onChange={(e) => setBestTimesText(e.target.value)}
-              placeholder="새벽 해창(05:00~07:00), 해질녘 골든타임"
+              placeholder={L.timesPh}
               className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-400 mb-2"
             />
             <textarea
               rows={5}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="수심 7~9m, 30m 전방 수중여 넘겨서 호핑 액션에 반응 좋음"
+              placeholder={L.descPh}
               className="w-full bg-slate-800/90 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-cyan-400 text-xs min-h-[110px] leading-relaxed"
             />
           </div>
@@ -477,13 +624,13 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
           {/* 관련 URL 입력 (평범한 슬레이트 외곽선 적용) */}
           <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-1.5">
             <label className="block text-slate-300 text-xs font-semibold">
-              관련 URL (선택)
+              {L.urlLbl}
             </label>
             <input
               type="url"
               value={relatedUrl}
               onChange={(e) => setRelatedUrl(e.target.value)}
-              placeholder="https://... (포인트 소개 영상, 블로그 조행기 등)"
+              placeholder={L.urlPh}
               className="w-full bg-slate-850 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 font-mono"
             />
           </div>
@@ -491,7 +638,7 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
           {/* 공개 여부 설정 */}
           <div className="flex items-center justify-between p-3 bg-slate-800/50 rounded-lg border border-slate-700">
             <div>
-              <span className="font-medium text-slate-200">공개</span>
+              <span className="font-medium text-slate-200">{L.pubLbl}</span>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
               <input
@@ -504,20 +651,20 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
             </label>
           </div>
 
-          {/* 버튼: 수정 버튼 이름 Ok로 변경 */}
+          {/* 버튼 */}
           <div className="pt-4 border-t border-slate-800 flex justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
               className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition cursor-pointer"
             >
-              취소
+              {L.cancel}
             </button>
             <button
               type="submit"
               className="px-6 py-2.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold shadow-lg shadow-cyan-500/20 transition active:scale-95 cursor-pointer"
             >
-              {editingSpot ? 'Ok' : 'Ok'}
+              {L.save}
             </button>
           </div>
         </form>

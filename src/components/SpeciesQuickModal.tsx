@@ -3,6 +3,7 @@ import { X, ShieldAlert, Award, Compass, Utensils, Waves, Moon, Sun, Sunrise } f
 import { SPECIES_ENCYCLOPEDIA, SpeciesEcology } from '../utils/speciesDatabase';
 import { JP_SPECIES_DATABASE } from '../data/jpSpeciesDatabase';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
+import { formatTempSi } from '../core/units/siBoundary';
 
 interface SpeciesQuickModalProps {
   speciesName: string | null;
@@ -60,6 +61,67 @@ export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesNam
 
   if (!ecology) return null;
 
+  const L =
+    locale === 'ja'
+      ? {
+          tastiest: '旬・食べ頃',
+          peak: '好シーズン',
+          close: '閉じる',
+          confirm: '確認',
+          layerTitle: '活動水深・生息地形',
+          timeTitle: '活動時間帯・時合パターン',
+          tempTitle: '適水温・好みの潮流',
+          optTemp: '最適',
+          survTemp: '生息',
+          rigTitle: 'おすすめ仕掛け・エサ',
+          tasteTitle: '旬の味・料理ヒント',
+          monthsSuffix: '月 旬',
+          regionTitle: '📍 主なエリア:',
+          minLen: (cm: number) => `リリース基準: 全長 ${cm}cm以下は放流`,
+          minW: (g: number) => `リリース基準: ${g}g以下は採捕禁止`,
+          ban: (p: string) => ` · 禁漁期: ${p}`,
+          banFallback: '地域の漁業調整規則を遵守してください',
+        }
+      : locale === 'en'
+        ? {
+            tastiest: 'Best Eating Season',
+            peak: 'Peak Season',
+            close: 'Close',
+            confirm: 'OK',
+            layerTitle: 'Water Column & Habitat',
+            timeTitle: 'Active Window & Feeding Pattern',
+            tempTitle: 'Optimal Temp & Current Preference',
+            optTemp: 'Optimal',
+            survTemp: 'Range',
+            rigTitle: 'Recommended Rig & Bait',
+            tasteTitle: 'Peak Season & Culinary Tip',
+            monthsSuffix: ' (peak)',
+            regionTitle: '📍 Main Regions:',
+            minLen: (cm: number) => `Minimum Size: Release under ${cm}cm`,
+            minW: (g: number) => `Minimum Weight: Release under ${g}g`,
+            ban: (p: string) => ` · Closed Season: ${p}`,
+            banFallback: 'Follow local fisheries size and season regulations.',
+          }
+        : {
+            tastiest: '지금 제철 꿀맛',
+            peak: '출조 시즌',
+            close: '닫기',
+            confirm: '확인',
+            layerTitle: '활동 수층 & 서식 지형',
+            timeTitle: '활동 시간대 & 입질 패턴',
+            tempTitle: '활성 수온 & 선호 조류',
+            optTemp: '최적',
+            survTemp: '생존',
+            rigTitle: '추천 채비 & 미끼 요약',
+            tasteTitle: '제철 맛 & 요리 팁',
+            monthsSuffix: '월 제철',
+            regionTitle: '📍 주요 산지:',
+            minLen: (cm: number) => `방생 기준: 전장 ${cm}cm 이하 방류 필수`,
+            minW: (g: number) => `방생 기준: 체중 ${g}g 이하 포획 금지`,
+            ban: (p: string) => ` · 금어기: ${p}`,
+            banFallback: '수산자원관리법 시행령 준수 (위반 시 과태료 최대 80만 원)',
+          };
+
   const currentMonth = getCurrentMonth();
   const isTastiestSeason = ecology.tastiestMonths?.includes(currentMonth);
   const isPeakSeason = ecology.peakMonths.includes(currentMonth);
@@ -95,13 +157,13 @@ export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesNam
                 {isTastiestSeason && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-500/40 text-amber-300 font-bold flex items-center gap-0.5">
                     <Utensils size={10} />
-                    <span>지금 제철 꿀맛</span>
+                    <span>{L.tastiest}</span>
                   </span>
                 )}
                 {isPeakSeason && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-bold flex items-center gap-0.5">
                     <Award size={10} />
-                    <span>출조 시즌</span>
+                    <span>{L.peak}</span>
                   </span>
                 )}
               </div>
@@ -110,7 +172,7 @@ export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesNam
           <button
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-            aria-label="닫기"
+            aria-label={L.close}
           >
             <X size={18} />
           </button>
@@ -122,12 +184,12 @@ export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesNam
             <ShieldAlert size={16} className="text-amber-400 shrink-0 mt-0.5" />
             <div className="space-y-0.5 leading-tight">
               <div className="font-bold text-amber-200">
-                {ecology.minLengthCm != null && `방생 기준: 전장 ${ecology.minLengthCm}cm 이하 방류 필수`}
-                {ecology.minWeightG != null && `방생 기준: 체중 ${ecology.minWeightG}g 이하 포획 금지`}
-                {ecology.prohibitedPeriod && ` · 금어기: ${ecology.prohibitedPeriod}`}
+                {ecology.minLengthCm != null && L.minLen(ecology.minLengthCm)}
+                {ecology.minWeightG != null && L.minW(ecology.minWeightG)}
+                {ecology.prohibitedPeriod && L.ban(ecology.prohibitedPeriod)}
               </div>
               <p className="text-[11px] text-amber-300/80">
-                {ecology.prohibitedNote || '수산자원관리법 시행령 준수 (위반 시 과태료 최대 80만 원)'}
+                {ecology.prohibitedNote || L.banFallback}
               </p>
             </div>
           </div>
@@ -141,7 +203,7 @@ export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesNam
               <Waves size={14} />
             </div>
             <div className="flex-1">
-              <span className="text-slate-400 font-medium text-[11px]">활동 수층 & 서식 지형</span>
+              <span className="text-slate-400 font-medium text-[11px]">{L.layerTitle}</span>
               <p className="text-white font-bold mt-0.5">
                 {ecology.waterLayerName || ecology.bottomName}
               </p>
@@ -160,7 +222,7 @@ export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesNam
               )}
             </div>
             <div className="flex-1">
-              <span className="text-slate-400 font-medium text-[11px]">활동 시간대 & 입질 패턴</span>
+              <span className="text-slate-400 font-medium text-[11px]">{L.timeTitle}</span>
               <p className="text-white font-bold mt-0.5">{ecology.activityName}</p>
             </div>
           </div>
@@ -171,9 +233,9 @@ export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesNam
               <Compass size={14} />
             </div>
             <div className="flex-1">
-              <span className="text-slate-400 font-medium text-[11px]">활성 수온 & 선호 조류</span>
+              <span className="text-slate-400 font-medium text-[11px]">{L.tempTitle}</span>
               <p className="text-white font-bold mt-0.5">
-                최적 {ecology.tempRange.optMin}~{ecology.tempRange.optMax}°C (생존 {ecology.tempRange.min}~{ecology.tempRange.max}°C) · {ecology.currentPrefName}
+                {L.optTemp} {formatTempSi(ecology.tempRange.optMin)}~{formatTempSi(ecology.tempRange.optMax)} ({L.survTemp} {formatTempSi(ecology.tempRange.min)}~{formatTempSi(ecology.tempRange.max)}) · {ecology.currentPrefName}
               </p>
             </div>
           </div>
@@ -185,7 +247,7 @@ export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesNam
                 🎣
               </div>
               <div className="flex-1">
-                <span className="text-slate-400 font-medium text-[11px]">추천 채비 & 미끼 요약</span>
+                <span className="text-slate-400 font-medium text-[11px]">{L.rigTitle}</span>
                 <p className="text-cyan-200 font-medium mt-0.5 leading-relaxed">
                   {ecology.recommendedBait}
                 </p>
@@ -201,10 +263,10 @@ export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesNam
               </div>
               <div className="flex-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-amber-300 font-medium text-[11px]">제철 맛 & 요리 팁</span>
+                  <span className="text-amber-300 font-medium text-[11px]">{L.tasteTitle}</span>
                   {ecology.tastiestMonths && (
                     <span className="text-[10px] text-amber-400 font-bold">
-                      {ecology.tastiestMonths.join(', ')}월 제철
+                      {ecology.tastiestMonths.join(', ')}{L.monthsSuffix}
                     </span>
                   )}
                 </div>
@@ -218,7 +280,7 @@ export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesNam
           {/* 대표 서식 권역 */}
           {ecology.regionNames && (
             <div className="pt-1 text-[11px] text-slate-400 flex items-center gap-1.5">
-              <span className="font-semibold text-slate-300 shrink-0">📍 주요 산지:</span>
+              <span className="font-semibold text-slate-300 shrink-0">{L.regionTitle}</span>
               <span className="truncate">{ecology.regionNames}</span>
             </div>
           )}
@@ -230,7 +292,7 @@ export const SpeciesQuickModal: React.FC<SpeciesQuickModalProps> = ({ speciesNam
             onClick={onClose}
             className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl transition text-xs"
           >
-            확인
+            {L.confirm}
           </button>
         </div>
       </div>

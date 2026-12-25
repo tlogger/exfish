@@ -7,6 +7,8 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import type { UiLocale } from '../core/config/countryManifest';
 
 interface ChecklistItem {
   id: string;
@@ -103,6 +105,38 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
   },
 ];
 
+const CHECKLIST_BY_LOCALE: Record<UiLocale, ChecklistItem[]> = {
+  ko: DEFAULT_CHECKLIST,
+  ja: [
+    { id: 'safe-1', category: 'SAFETY', text: 'ライフジャケット (救命胴衣)', detail: '膨張式ガスボンベ・ホイッスル・股ベルトの点検', essential: true },
+    { id: 'safe-2', category: 'SAFETY', text: 'フェルトスパイクシューズ', detail: 'テトラ帯・濡れた磯での滑落・転倒を防止', essential: true },
+    { id: 'safe-3', category: 'SAFETY', text: '防水ヘッドライト・モバイルバッテリー', detail: '夜釣り・朝夕マズメの視界確保、充電ケーブル', essential: true },
+    { id: 'safe-4', category: 'SAFETY', text: 'ラインカッター・プライヤー (針外し)', detail: '根掛かり時のPEカット・安全なフック外し', essential: false },
+    { id: 'tackle-1', category: 'TACKLE', text: 'ロッド・リール', detail: 'ガイドの傷・ドラグ設定の事前確認', essential: true },
+    { id: 'tackle-2', category: 'TACKLE', text: 'ショックリーダー・PEライン', detail: '根ズレ対策にフロロ2〜4号の予備リーダーを準備', essential: true },
+    { id: 'tackle-3', category: 'TACKLE', text: 'ルアー・ワーム・エギ・ジグヘッド', detail: '潮流の強さに合わせて複数ウェイトを持参', essential: true },
+    { id: 'tackle-4', category: 'TACKLE', text: '水汲みバケツ・フィッシュグリップ', detail: '手洗い・血抜き・安全な魚の取り込み', essential: false },
+    { id: 'comf-1', category: 'COMFORT', text: 'クーラーボックス・氷', detail: '釣果の鮮度保持と飲料の保冷', essential: true },
+    { id: 'comf-2', category: 'COMFORT', text: 'ゴミ袋 (釣り場清掃)', detail: '切れ端ライン・パッケージ等は必ず持ち帰り', essential: true },
+    { id: 'comf-3', category: 'COMFORT', text: '偏光サングラス・日焼け止め', detail: '水面の反射軽減(シモリ・ベイト視認)とUV対策', essential: false },
+    { id: 'comf-4', category: 'COMFORT', text: '虫除け・フィッシンググローブ', detail: '磯・堤防での虫対策と手先の保護', essential: false },
+  ],
+  en: [
+    { id: 'safe-1', category: 'SAFETY', text: 'Life Jacket (PFD)', detail: 'Check CO2 cylinder, whistle, and leg/chest straps', essential: true },
+    { id: 'safe-2', category: 'SAFETY', text: 'Felt / Spiked Fishing Boots', detail: 'Prevents slips on wet rocks, seawalls, and tetrapods', essential: true },
+    { id: 'safe-3', category: 'SAFETY', text: 'Waterproof Headlamp & Power Bank', detail: 'Visibility for dawn, dusk, and night sessions + charging cable', essential: true },
+    { id: 'safe-4', category: 'SAFETY', text: 'Line Cutter & Fishing Pliers', detail: 'Quick braid cutting on snags and safe hook removal', essential: false },
+    { id: 'tackle-1', category: 'TACKLE', text: 'Rod & Reel', detail: 'Inspect guide rings for cracks and preset reel drag', essential: true },
+    { id: 'tackle-2', category: 'TACKLE', text: 'Shock Leader & Mainline (PE/Mono)', detail: 'Carry spare fluorocarbon leader for structure abrasion', essential: true },
+    { id: 'tackle-3', category: 'TACKLE', text: 'Lures, Soft Plastics, Jigheads & Sinkers', detail: 'Pack multiple weights to match changing tide/current speed', essential: true },
+    { id: 'tackle-4', category: 'TACKLE', text: 'Water Bucket & Fish Grip', detail: 'Hand washing, bleeding catch, and safe fish handling', essential: false },
+    { id: 'comf-1', category: 'COMFORT', text: 'Cooler Box & Ice', detail: 'Keep catch fresh and drinks chilled', essential: true },
+    { id: 'comf-2', category: 'COMFORT', text: 'Trash Bag (Leave No Trace)', detail: 'Pack out all scrap line, bait containers, and wrappers', essential: true },
+    { id: 'comf-3', category: 'COMFORT', text: 'Polarized Sunglasses & Sunscreen', detail: 'Cut surface glare to spot structure/baitfish + UV protection', essential: false },
+    { id: 'comf-4', category: 'COMFORT', text: 'Bug Spray & Fishing Gloves', detail: 'Protect hands from cuts, spines, and coastal insects', essential: false },
+  ],
+};
+
 interface ChecklistModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -133,6 +167,66 @@ export const ChecklistModal: React.FC<ChecklistModalProps> = ({
 
   if (!isOpen) return null;
 
+  const uiLocale: UiLocale = getCachedAppConfig().uiLocale ?? 'ko';
+  const checklistItems = CHECKLIST_BY_LOCALE[uiLocale] ?? DEFAULT_CHECKLIST;
+  const L =
+    uiLocale === 'ja'
+      ? {
+          title: '釣行前チェックリスト',
+          subDefault: '出発前の安全・タックル必須点検',
+          prepSuffix: '釣行準備',
+          share: '共有',
+          shareTitle: 'チェックリストを共有/コピー',
+          resetTitle: 'リセット',
+          resetConfirm: 'チェック項目をすべてリセットしますか？',
+          copied: 'チェックリストをクリップボードにコピーしました！',
+          close: '閉じる',
+          essential: '[必須]',
+          done: '点検完了',
+          cats: [
+            { key: 'SAFETY', title: '1. 安全・防災装備 (最優先)' },
+            { key: 'TACKLE', title: '2. ロッド・リール・仕掛け点検' },
+            { key: 'COMFORT', title: '3. 鮮度保持・マナー装備' },
+          ] as const,
+        }
+      : uiLocale === 'en'
+        ? {
+            title: 'Pre-Trip Checklist',
+            subDefault: 'Essential safety & tackle check before departure',
+            prepSuffix: 'Prep',
+            share: 'Share',
+            shareTitle: 'Share or copy checklist',
+            resetTitle: 'Reset',
+            resetConfirm: 'Reset all checklist items?',
+            copied: 'Checklist copied to clipboard!',
+            close: 'Close',
+            essential: '[Required]',
+            done: 'Done',
+            cats: [
+              { key: 'SAFETY', title: '1. Safety & Protection (Priority)' },
+              { key: 'TACKLE', title: '2. Rod, Reel & Tackle Check' },
+              { key: 'COMFORT', title: '3. Freshness, Comfort & Etiquette' },
+            ] as const,
+          }
+        : {
+            title: '낚시 전 체크 리스트',
+            subDefault: '현장 출발 전 안전·채비 필수 점검',
+            prepSuffix: '출조 준비',
+            share: '공유',
+            shareTitle: '체크리스트 공유/복사',
+            resetTitle: '초기화',
+            resetConfirm: '체크리스트 선택을 모두 초기화하시겠습니까?',
+            copied: '출조 체크리스트가 클립보드에 복사되었습니다!',
+            close: '닫기',
+            essential: '[필수]',
+            done: '점검 완료',
+            cats: [
+              { key: 'SAFETY', title: '1. 안전 & 방재 장비 (최우선)' },
+              { key: 'TACKLE', title: '2. 로드 · 릴 & 채비 점검' },
+              { key: 'COMFORT', title: '3. 편의 · 선도 유지 & 에티켓' },
+            ] as const,
+          };
+
   const toggleItem = (id: string) => {
     setCheckedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -140,35 +234,31 @@ export const ChecklistModal: React.FC<ChecklistModalProps> = ({
   };
 
   const resetChecklist = () => {
-    if (confirm('체크리스트 선택을 모두 초기화하시겠습니까?')) {
+    if (confirm(L.resetConfirm)) {
       setCheckedIds([]);
     }
   };
 
-  const progress = Math.round((checkedIds.length / DEFAULT_CHECKLIST.length) * 100);
+  const progress = Math.round((checkedIds.length / checklistItems.length) * 100);
 
   const shareChecklist = () => {
-    const title = `🎣 [ExFish 출조 준비 점검] ${spotName ? `(${spotName}${mulText ? ` / ${mulText}` : ''})` : ''}`;
-    const listText = DEFAULT_CHECKLIST.map((item) => {
+    const title = `🎣 [ExFish ${L.title}] ${spotName ? `(${spotName}${mulText ? ` / ${mulText}` : ''})` : ''}`;
+    const listText = checklistItems.map((item) => {
       const mark = checkedIds.includes(item.id) ? '✅' : '⬜';
-      return `${mark} ${item.text}${item.essential ? ' [필수]' : ''}`;
+      return `${mark} ${item.text}${item.essential ? ` ${L.essential}` : ''}`;
     }).join('\n');
 
-    const fullText = `${title}\n준비율: ${checkedIds.length}/${DEFAULT_CHECKLIST.length} (${progress}%)\n\n${listText}`;
+    const fullText = `${title}\n${checkedIds.length}/${checklistItems.length} (${progress}%)\n\n${listText}`;
 
     if (navigator.share) {
-      navigator.share({ title: 'ExFish 출조 체크리스트', text: fullText }).catch(() => {});
+      navigator.share({ title: `ExFish ${L.title}`, text: fullText }).catch(() => {});
     } else if (navigator.clipboard) {
       navigator.clipboard.writeText(fullText);
-      alert('출조 체크리스트가 클립보드에 복사되었습니다!');
+      alert(L.copied);
     }
   };
 
-  const categories = [
-    { key: 'SAFETY', title: '1. 안전 & 방재 장비 (최우선)' },
-    { key: 'TACKLE', title: '2. 로드 · 릴 & 채비 점검' },
-    { key: 'COMFORT', title: '3. 편의 · 선도 유지 & 에티켓' },
-  ] as const;
+  const categories = L.cats;
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
@@ -176,9 +266,9 @@ export const ChecklistModal: React.FC<ChecklistModalProps> = ({
         {/* 상단 헤더 */}
         <div className="px-4 sm:px-6 py-3.5 bg-[#0F172A] border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <h2 className="text-lg sm:text-xl font-bold text-white truncate">낚시 전 체크 리스트</h2>
+            <h2 className="text-lg sm:text-xl font-bold text-white truncate">{L.title}</h2>
             <p className="text-xs sm:text-[13px] text-slate-400 mt-0.5 truncate">
-              {spotName ? `${spotName} 출조 준비 (${mulText || ''})` : '현장 출발 전 안전·채비 필수 점검'} · {checkedIds.length}/{DEFAULT_CHECKLIST.length} ({progress}%)
+              {spotName ? `${spotName} ${L.prepSuffix}${mulText ? ` (${mulText})` : ''}` : L.subDefault} · {checkedIds.length}/{checklistItems.length} ({progress}%)
             </p>
           </div>
 
@@ -187,15 +277,15 @@ export const ChecklistModal: React.FC<ChecklistModalProps> = ({
               type="button"
               onClick={shareChecklist}
               className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs flex items-center gap-1 transition cursor-pointer"
-              title="체크리스트 공유/복사"
+              title={L.shareTitle}
             >
-              <Share2 size={13} /> 공유
+              <Share2 size={13} /> {L.share}
             </button>
             <button
               type="button"
               onClick={resetChecklist}
               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer"
-              title="초기화"
+              title={L.resetTitle}
             >
               <RotateCcw size={14} />
             </button>
@@ -203,10 +293,10 @@ export const ChecklistModal: React.FC<ChecklistModalProps> = ({
               type="button"
               onClick={onClose}
               className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/60 text-xs font-semibold transition cursor-pointer shrink-0 flex items-center gap-1"
-              aria-label="닫기"
+              aria-label={L.close}
             >
               <X size={14} />
-              <span>닫기</span>
+              <span>{L.close}</span>
             </button>
           </div>
         </div>
@@ -219,10 +309,10 @@ export const ChecklistModal: React.FC<ChecklistModalProps> = ({
           />
         </div>
 
-        {/* 단일 문서형 불렛 리스트 본문 (카드 뷰 제거) */}
+        {/* 단일 문서형 불렛 리스트 본문 */}
         <div className="px-4 sm:px-5 py-4 overflow-y-auto divide-y divide-slate-800/80 text-[14px] leading-relaxed">
           {categories.map((cat, idx) => {
-            const items = DEFAULT_CHECKLIST.filter((i) => i.category === cat.key);
+            const items = checklistItems.filter((i) => i.category === cat.key);
             return (
               <section key={cat.key} className={idx === 0 ? 'pb-4' : 'py-4'}>
                 <h3 className="text-[15px] font-bold text-sky-300 mb-2.5">{cat.title}</h3>
@@ -250,7 +340,7 @@ export const ChecklistModal: React.FC<ChecklistModalProps> = ({
                               </span>
                               {item.essential && (
                                 <span className="text-[11px] font-bold text-rose-400">
-                                  [필수]
+                                  {L.essential}
                                 </span>
                               )}
                             </span>
@@ -275,7 +365,7 @@ export const ChecklistModal: React.FC<ChecklistModalProps> = ({
             onClick={onClose}
             className="w-full sm:w-auto px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer"
           >
-            점검 완료 ({progress}%)
+            {L.done} ({progress}%)
           </button>
         </div>
       </div>

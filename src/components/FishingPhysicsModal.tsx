@@ -8,6 +8,8 @@ import {
   simulateSink3D,
 } from '../utils/physicsEngine';
 import { getBaitSpecs, type BaitConfig, type RodPower } from '../utils/tackleCalibration';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import { formatDepthSi, formatDistanceSi, formatWeightSi, formatWindSi } from '../core/units/siBoundary';
 
 interface FishingPhysicsModalProps {
   isOpen: boolean;
@@ -116,6 +118,145 @@ export const FishingPhysicsModal: React.FC<FishingPhysicsModalProps> = ({ isOpen
   }, [presetId, windSpeed, windType, depthM, currentSpeed]);
 
   if (!isOpen) return null;
+
+  const uiLocale = getCachedAppConfig().uiLocale ?? 'ko';
+  if (uiLocale !== 'ko') {
+    const isJa = uiLocale === 'ja';
+    const presetLabels: Record<string, string> = isJa
+      ? {
+          metal30: '30g メタルジグ',
+          egi35: 'エギ 3.5号 (22g)',
+          jh2: 'ジグヘッド 2g + 2"ワーム',
+          iso05: '円錐ウキ 0.5号 + 1.2g',
+          bombarda: 'フロート 16.6g + 0.4g',
+        }
+      : {
+          metal30: '30g Metal Jig',
+          egi35: 'Egi #3.5 (22g)',
+          jh2: '2g Jighead + 2" Grub',
+          iso05: 'Iso Float #0.5 + 1.2g',
+          bombarda: '16.6g Bombarda + 0.4g',
+        };
+    return createPortal(
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
+        <div className="bg-[#0F172A] border border-slate-700/60 rounded-[16px] w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+          <header className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-slate-800 shrink-0 bg-[#0F172A]">
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl font-bold text-white truncate">
+                {isJa ? '釣りの物理学 (3D弾道・沈降モデル)' : 'Casting & Sinking Physics'}
+              </h2>
+              <p className="text-xs sm:text-[13px] text-slate-400 truncate mt-0.5">
+                {isJa
+                  ? 'ロッド・仕掛け・風・潮流が生み出す飛距離・着水時間・着底時間の原理'
+                  : 'How rod elasticity, rig drag, wind, and current govern cast distance, splashdown, and bottom time'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/60 text-xs font-semibold transition cursor-pointer shrink-0 flex items-center gap-1"
+              aria-label={isJa ? '閉じる' : 'Close'}
+            >
+              <X size={14} />
+              <span>{isJa ? '閉じる' : 'Close'}</span>
+            </button>
+          </header>
+
+          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-6 text-slate-300 text-[15px] leading-[1.75]">
+            <section className="space-y-3">
+              <h3 className="text-base font-bold text-emerald-300">
+                {isJa ? '1. インタラクティブ 3D 物理シミュレーター (SI演算エンジン)' : '1. Interactive 3D Physics Simulator (SI Engine)'}
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {SIM_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setPresetId(p.id)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      presetId === p.id
+                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                        : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+                    }`}
+                  >
+                    {presetLabels[p.id] || p.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-900/70 p-3 rounded-xl border border-slate-800 text-xs">
+                <div>
+                  <div className="flex justify-between mb-1">
+                    <span>{isJa ? '風速' : 'Wind'}</span>
+                    <strong className="text-sky-300 font-mono">{formatWindSi(windSpeed)}</strong>
+                  </div>
+                  <input type="range" min={0} max={12} step={1} value={windSpeed} onChange={(e) => setWindSpeed(Number(e.target.value))} className="w-full accent-sky-400" />
+                  <div className="flex gap-1 mt-1">
+                    {(['HEAD', 'CROSS'] as const).map((wt) => (
+                      <button
+                        key={wt}
+                        type="button"
+                        onClick={() => setWindType(wt)}
+                        className={`flex-1 py-0.5 rounded text-[10px] font-bold border ${
+                          windType === wt ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-800 border-slate-700 text-slate-400'
+                        }`}
+                      >
+                        {wt === 'HEAD' ? (isJa ? '向かい風' : 'Headwind') : (isJa ? '横風' : 'Crosswind')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between mb-1">
+                    <span>{isJa ? '着水点水深' : 'Depth'}</span>
+                    <strong className="text-cyan-300 font-mono">{formatDepthSi(depthM)}</strong>
+                  </div>
+                  <input type="range" min={2} max={20} step={1} value={depthM} onChange={(e) => setDepthM(Number(e.target.value))} className="w-full accent-cyan-400" />
+                </div>
+                <div>
+                  <div className="flex justify-between mb-1">
+                    <span>{isJa ? '表層潮流' : 'Current'}</span>
+                    <strong className="text-emerald-300 font-mono">{currentSpeed.toFixed(1)} m/s</strong>
+                  </div>
+                  <input type="range" min={0} max={1.2} step={0.1} value={currentSpeed} onChange={(e) => setCurrentSpeed(Number(e.target.value))} className="w-full accent-emerald-400" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center font-mono">
+                <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-[10px] text-slate-400">{isJa ? '飛距離' : 'Cast Dist'}</div>
+                  <div className="text-base font-black text-emerald-300">{formatDistanceSi(simResult.windCast.distX)}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-[10px] text-slate-400">{isJa ? '着水時間' : 'Splashdown'}</div>
+                  <div className="text-base font-black text-sky-300">{simResult.windCast.flightTime.toFixed(1)}s</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-[10px] text-slate-400">{isJa ? '着底時間 (流され)' : 'Sink (Drift)'}</div>
+                  <div className="text-base font-black text-amber-300">
+                    {simResult.sink.bottomTime.toFixed(1)}s (+{formatDepthSi(simResult.sink.driftDist)})
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="space-y-2 border-t border-slate-800 pt-4">
+              <h3 className="text-base font-bold text-sky-300">
+                {isJa ? '2. ExFish 3D RK4 物理モデルとSI単位境界' : '2. 3D RK4 Physics Model & SI Boundary'}
+              </h3>
+              <ul className="list-disc pl-5 space-y-1.5 text-slate-300 marker:text-sky-400">
+                <li><strong className="text-white">{isJa ? '空中弾道 (4次ルンゲ＝クッタ法)' : 'Airborne Trajectory (RK4)'}</strong>: {isJa ? '仕掛けの空気抵抗とPEラインのHoerner交差流抵抗、風速の高度対数プロファイルを同時に積分して飛距離・着水時間・横風ドリフトを算出します。' : 'Integrates rig drag, Hoerner cross-flow line drag, and logarithmic wind shear to compute cast distance, flight time, and crosswind drift.'}</li>
+                <li><strong className="text-white">{isJa ? 'スラックフリーフォール沈降' : 'Slack Free-Fall Sinking'}</strong>: {isJa ? 'ベールを開いたフリーフォールを前提に、重力・浮力・水中抵抗・ライン抵抗・潮流シアーから着底時間と流され距離を計算します。' : 'Assumes open-bail slack free-fall; integrates gravity, buoyancy, hydrodynamic drag, line friction, and current shear.'}</li>
+                <li><strong className="text-white">{isJa ? '個人差(ヒューマンファクター)の除外理由' : 'Why Human Factors Are Not Assumed'}</strong>: {isJa ? 'キャストフォーム・リリース角度・竿の振り抜き速度は個人差が極めて大きいため、ExFishは標準キャスト条件とSI物理定数のみを用いて再現性のある基準値を提供します。' : 'Casting form, release timing, and swing speed vary widely by angler. ExFish models standardized physical parameters in strict SI units to provide a consistent baseline.'}</li>
+                <li><strong className="text-white">{isJa ? '現在の選択プリセット重量' : 'Active Preset Weight'}</strong>: {formatWeightSi(simResult.preset.weightG, undefined, uiLocale)}</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  }
 
   // SVG 궤적 비율 계산
   const maxChartDist = 90;

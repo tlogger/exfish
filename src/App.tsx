@@ -35,7 +35,7 @@ import type {
 import { calculateTideDay, getDistanceKm, updateTideCursor } from './utils/tideEngine';
 import { getKhoaTideForecast, isOverseasCoordinate } from './utils/tideService';
 import type { KhoaSwtcWeeklyResult } from './utils/khoaSwtcApi';
-import { fetchMarineData, fetchWeatherData } from './utils/weatherApi';
+import { fetchMarineData, fetchWeatherData, getWeatherText } from './utils/weatherApi';
 import { syncTackleWithUserCookie } from './utils/tackleCalibration';
 import { calculateBiteScore } from './utils/biteScore';
 import { calculateEnvironmentScore, calculateFishingCondition } from './utils/fishingCondition';
@@ -1276,9 +1276,12 @@ export function App() {
     }
   }, [activeRegionSpots, appConfig.homeRegion]);
 
-  // 언어/국가 변경 시 조위(물때명·피딩 이유)·입질 점수 및 요약 실시간 재연산
+  // 언어/국가 변경 시 날씨 텍스트·조위(물때명·피딩 이유)·입질 점수 및 요약 실시간 재연산
   React.useEffect(() => {
     summaryFetchedAtRef.current = {};
+    setWeather((prev) =>
+      prev ? { ...prev, weatherText: getWeatherText(prev.weatherCode, appConfig.uiLocale) } : prev
+    );
     if (!selectedSpot) return;
     let cancelled = false;
     getKhoaTideForecast(selectedSpot.lat, selectedSpot.lng, new Date())
@@ -1347,8 +1350,8 @@ export function App() {
           type="button"
           onClick={() => window.location.reload()}
           className="flex items-center gap-2 shrink-0 text-left hover:opacity-90 active:scale-95 transition cursor-pointer"
-          title="ExFish 새로고침"
-          aria-label="ExFish 메인 새로고침"
+          title={appConfig.uiLocale === 'ja' ? 'ExFish 更新' : appConfig.uiLocale === 'en' ? 'Refresh ExFish' : 'ExFish 새로고침'}
+          aria-label={appConfig.uiLocale === 'ja' ? 'ExFish 更新' : appConfig.uiLocale === 'en' ? 'Refresh ExFish' : 'ExFish 메인 새로고침'}
         >
           <div className="w-8 h-8 rounded-lg bg-slate-950 flex items-center justify-center p-0.5 shadow-md shrink-0 border border-cyan-500/30 overflow-hidden">
             <img src={`${import.meta.env.BASE_URL}user-icon.png`} alt="ExFish Logo" className="w-full h-full object-cover rounded-md" />
@@ -1408,7 +1411,7 @@ export function App() {
               <button
                 onClick={handleExecutePoiSearch}
                 className="px-2 h-full bg-cyan-600 hover:bg-cyan-500 text-white rounded-full flex items-center justify-center transition shadow"
-                title="지도 장소 검색"
+                title={appConfig.uiLocale === 'ja' ? '場所を検索' : appConfig.uiLocale === 'en' ? 'Search places' : '지도 장소 검색'}
               >
                 {isSearchingPoi ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
               </button>
@@ -1616,8 +1619,16 @@ export function App() {
                   ? 'bg-slate-800/90 border-slate-700 text-cyan-300'
                   : 'bg-cyan-600/30 border-cyan-500/50 text-cyan-300'
               }`}
-              title={currentUser ? `계정 정보: ${currentUser.id}` : '로그인'}
-              aria-label={currentUser ? `계정 정보: ${currentUser.id}` : '로그인'}
+              title={
+                currentUser
+                  ? `${t('nav.account', undefined, appConfig.uiLocale)}: ${currentUser.id}`
+                  : t('nav.login', undefined, appConfig.uiLocale)
+              }
+              aria-label={
+                currentUser
+                  ? `${t('nav.account', undefined, appConfig.uiLocale)}: ${currentUser.id}`
+                  : t('nav.login', undefined, appConfig.uiLocale)
+              }
             >
               {currentUser ? <User size={14} className="text-cyan-400" /> : <LogIn size={14} className="text-cyan-400" />}
             </button>
@@ -1632,8 +1643,8 @@ export function App() {
                   ? 'bg-cyan-600 text-white shadow'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800'
               }`}
-              title="일반 도로 지도"
-              aria-label="일반 지도"
+              title={appConfig.uiLocale === 'ja' ? '標準地図' : appConfig.uiLocale === 'en' ? 'Standard Road Map' : '일반 도로 지도'}
+              aria-label={appConfig.uiLocale === 'ja' ? '標準地図' : appConfig.uiLocale === 'en' ? 'Standard Map' : '일반 지도'}
             >
               <MapIcon size={15} />
             </button>
@@ -1644,8 +1655,14 @@ export function App() {
                   ? 'bg-cyan-600 text-white shadow'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800'
               }`}
-              title="갯바위·방파제 고해상도 실사 항공 스카이뷰"
-              aria-label="스카이뷰"
+              title={
+                appConfig.uiLocale === 'ja'
+                  ? '航空写真・衛星マップ (磯・防波堤)'
+                  : appConfig.uiLocale === 'en'
+                    ? 'High-Res Satellite / Aerial View'
+                    : '갯바위·방파제 고해상도 실사 항공 스카이뷰'
+              }
+              aria-label={appConfig.uiLocale === 'ja' ? '衛星マップ' : appConfig.uiLocale === 'en' ? 'Satellite' : '스카이뷰'}
             >
               <Satellite size={15} />
             </button>
@@ -1656,8 +1673,14 @@ export function App() {
                   ? 'bg-amber-600 text-white shadow'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800'
               }`}
-              title="야간 낚시 다크 모드 (눈부심 방지)"
-              aria-label="야간 다크"
+              title={
+                appConfig.uiLocale === 'ja'
+                  ? '夜釣りダークモード (眩しさ防止)'
+                  : appConfig.uiLocale === 'en'
+                    ? 'Night Fishing Dark Mode'
+                    : '야간 낚시 다크 모드 (눈부심 방지)'
+              }
+              aria-label={appConfig.uiLocale === 'ja' ? 'ダークモード' : appConfig.uiLocale === 'en' ? 'Dark Mode' : '야간 다크'}
             >
               <Moon size={15} />
             </button>
@@ -1677,8 +1700,12 @@ export function App() {
                   ? 'bg-yellow-400 text-black font-bold shadow-yellow-500/30'
                   : 'text-yellow-400/90 hover:text-yellow-300 hover:bg-slate-800'
               }`}
-              title={isSunMode ? '아웃도어 초고대비 모드 끄기' : '아웃도어 초고대비 모드 켜기 (한낮 직사광선용)'}
-              aria-label="고대비 모드"
+              title={
+                isSunMode
+                  ? (appConfig.uiLocale === 'ja' ? '屋外高コントラスト OFF' : appConfig.uiLocale === 'en' ? 'Disable Outdoor High-Contrast' : '아웃도어 초고대비 모드 끄기')
+                  : (appConfig.uiLocale === 'ja' ? '屋外高コントラスト ON (直射日光用)' : appConfig.uiLocale === 'en' ? 'Enable Outdoor High-Contrast (Direct Sunlight)' : '아웃도어 초고대비 모드 켜기 (한낮 직사광선용)')
+              }
+              aria-label={appConfig.uiLocale === 'ja' ? '高コントラスト' : appConfig.uiLocale === 'en' ? 'High Contrast' : '고대비 모드'}
             >
               <Sun size={15} className={isSunMode ? 'text-black' : 'text-yellow-400'} />
             </button>
@@ -1689,7 +1716,13 @@ export function App() {
       {/* 오프라인 네트워크 단절 안내 배너 */}
       {isOffline && (
         <div className="bg-amber-500 text-slate-950 font-bold px-4 py-1.5 text-xs text-center flex items-center justify-center gap-2 shadow-md shrink-0">
-          <span>📶 오프라인 모드 작동 중: 로컬 캐시된 포인트 및 조위 메타데이터로 작동합니다.</span>
+          <span>
+            {appConfig.uiLocale === 'ja'
+              ? '📶 オフラインモード: ローカルキャッシュのポイント・潮汐データで動作中'
+              : appConfig.uiLocale === 'en'
+                ? '📶 Offline Mode: Using locally cached spots and tide metadata'
+                : '📶 오프라인 모드 작동 중: 로컬 캐시된 포인트 및 조위 메타데이터로 작동합니다.'}
+          </span>
         </div>
       )}
 

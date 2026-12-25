@@ -261,10 +261,10 @@ export async function fetchWeatherData(
   const daysSuffix = forecastDays === 4 ? '' : `_d${forecastDays}`;
   const cacheKey = `exfish_weather_v4_${gridLat.toFixed(2)}_${gridLng.toFixed(2)}${daysSuffix}`;
 
-  // 1. 메모리 캐시 검사
+  // 1. 메모리 캐시 검사 (weatherText는 현재 활성 언어로 항상 동적 변환)
   const mem = memoryWeatherCache.get(cacheKey);
   if (mem && mem.expireAt > Date.now()) {
-    return mem.data;
+    return { ...mem.data, weatherText: getWeatherText(mem.data.weatherCode) };
   }
 
   // 2. LocalStorage 캐시 검사
@@ -275,7 +275,7 @@ export async function fetchWeatherData(
         const item: CachedItem<WeatherData> = JSON.parse(raw);
         if (item && item.expireAt > Date.now()) {
           memoryWeatherCache.set(cacheKey, item);
-          return item.data;
+          return { ...item.data, weatherText: getWeatherText(item.data.weatherCode) };
         }
       }
     } catch {}
@@ -368,7 +368,7 @@ export async function fetchWeatherData(
         apparentTemp: 17.8,
         humidity: 68,
         weatherCode: 1,
-        weatherText: '대체로 맑음 🌤️',
+        weatherText: getWeatherText(1),
         windSpeed: (khoaWind && typeof khoaWind.wspd === 'number') ? Math.round(khoaWind.wspd * 10) / 10 : 2.0,
         windDirection: (khoaWind && typeof khoaWind.wndrct === 'number') ? Math.round(khoaWind.wndrct) : 315, // 북서풍
         windGust: 3.5,
@@ -557,12 +557,13 @@ export async function fetchMarineData(
   return reqPromise;
 }
 
-/** 포인트 위경도로부터 공식 Windy.com 상세 웹페이지 URL 생성 */
-export function getWindyWebUrl(lat: number, lng: number): string {
-  // 사용자가 요청한 Windy 링크 포맷
+/** 포인트 위경도로부터 공식 Windy.com 상세 웹페이지 URL 생성 (현재 언어 경로 반영) */
+export function getWindyWebUrl(lat: number, lng: number, locale?: UiLocale): string {
+  const loc = activeLocale(locale);
+  const langPrefix = loc === 'ja' ? 'ja/' : loc === 'ko' ? 'ko/' : '';
   const latFormatted = lat.toFixed(3);
   const lngFormatted = lng.toFixed(3);
-  return `https://www.windy.com/${latFormatted}/${lngFormatted}?${latFormatted},${lngFormatted},13,i:pressure,p:cities,m:eHmajGb`;
+  return `https://www.windy.com/${langPrefix}${latFormatted}/${lngFormatted}?${latFormatted},${lngFormatted},13,i:pressure,p:cities,m:eHmajGb`;
 }
 
 /** 단위 변환 헬퍼 (SI 경계 위임) */

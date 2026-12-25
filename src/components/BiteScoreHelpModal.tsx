@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 interface BiteScoreHelpModalProps {
   isOpen: boolean;
@@ -15,6 +16,89 @@ interface BiteScoreHelpModalProps {
  */
 export const BiteScoreHelpModal: React.FC<BiteScoreHelpModalProps> = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
+
+  const uiLocale = getCachedAppConfig().uiLocale ?? 'ko';
+
+  if (uiLocale !== 'ko') {
+    const isJa = uiLocale === 'ja';
+    return createPortal(
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
+        <article className="bg-[#0F172A] border border-slate-700/60 rounded-[16px] w-full max-w-3xl text-slate-200 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+          <header className="flex justify-between items-center gap-3 px-4 sm:px-6 py-3.5 border-b border-slate-800 shrink-0 bg-[#0F172A]">
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl font-bold text-white truncate">
+                {isJa ? '釣行指数・スコア基準' : 'Fishing Score Formula'}
+              </h2>
+              <p className="text-xs sm:text-[13px] text-slate-400 mt-0.5 truncate">
+                {isJa
+                  ? '魚種別活性 → 総合釣果指数 → 環境スコア → 最終釣行指数 (ボトムアップ算出)'
+                  : 'Species Bite → Composite Bite → Environment Score → Final Condition Score (Bottom-Up)'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/60 text-xs font-semibold transition cursor-pointer shrink-0 flex items-center gap-1"
+              aria-label={isJa ? '閉じる' : 'Close'}
+            >
+              <X size={14} />
+              <span>{isJa ? '閉じる' : 'Close'}</span>
+            </button>
+          </header>
+
+          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 divide-y divide-slate-800/90 text-[15px] leading-[1.75]">
+            <section className="pb-5 space-y-2">
+              <h3 className="text-[15.5px] font-bold text-emerald-300">
+                {isJa ? '1. 魚種別活性指数 (0~100点 · 魚の生態視点)' : 'Step 1 · Per-Species Bite Score (0–100, Fish Ecology)'}
+              </h3>
+              <ul className="list-disc pl-5 space-y-1.5 text-slate-300 marker:text-emerald-400">
+                <li><strong className="text-slate-100">{isJa ? '適水温 (30% + 代謝ゲート)' : 'Water Temp (30% + Metabolic Gate)'}</strong>: {isJa ? '変温動物である魚の活性を最も左右します。適水温を外れると他項目にも活性係数が掛かり、生存限界外は25点以下に制限されます。' : 'Water temperature directly drives fish metabolism. Outside optimal range, a metabolic multiplier scales down other factors; outside survival bounds caps total at 25.'}</li>
+                <li><strong className="text-slate-100">{isJa ? '時間帯・マズメ (25%)' : 'Time Window & Golden Hours (25%)'}</strong>: {isJa ? '朝夕マズメおよび昼行性・夜行性プロフィールを反映します。' : 'Captures dawn/dusk feeding spikes plus diurnal/nocturnal species profiles.'}</li>
+                <li><strong className="text-slate-100">{isJa ? '潮流速度・潮位フェーズ (25%)' : 'Current Speed & Tide Phase (25%)'}</strong>: {isJa ? '対象魚が好む流速帯と上げ潮・下げ潮の一致度を評価します。' : 'Matches current velocity and incoming/outgoing tide phase to species preference.'}</li>
+                <li><strong className="text-slate-100">{isJa ? '地形・旬シーズン (20%)' : 'Habitat & Peak Season (20%)'}</strong>: {isJa ? 'ポイント地形と生息底質・旬の一致度を採点します。' : 'Evaluates spot terrain, bottom habitat, and seasonal peak alignment.'}</li>
+              </ul>
+            </section>
+
+            <section className="py-5 space-y-2">
+              <h3 className="text-[15.5px] font-bold text-emerald-300">
+                {isJa ? '2. 総合釣果指数 (0~100点)' : 'Step 2 · Composite Bite Score (0–100)'}
+              </h3>
+              <p className="text-slate-300">
+                {isJa
+                  ? '3種以上のポイントでは、非活性(30点未満)の魚種が活性魚種の評価を下げないよう、活性魚種の上位最大3種の平均を使用します。'
+                  : 'At spots with 3+ species, we average the top 3 active species (score ≥ 30) so dormant/off-season fish do not drag down currently biting targets.'}
+              </p>
+            </section>
+
+            <section className="py-5 space-y-2">
+              <h3 className="text-[15.5px] font-bold text-sky-300">
+                {isJa ? '3. 釣行環境スコア (0~100点 · アングラーの物理・安全視点)' : 'Step 3 · Environment Score (0–100, Angler Physics & Safety)'}
+              </h3>
+              <ul className="list-disc pl-5 space-y-1.5 text-slate-300 marker:text-sky-400">
+                <li><strong className="text-slate-100">{isJa ? '風・キャスト適性 (45%)' : 'Wind & Castability (45%)'}</strong>: {isJa ? '向かい風・横風が強いほど飛距離とライン管理が悪化するため最大配点。' : 'Headwinds and crosswinds rapidly degrade casting distance and line control.'}</li>
+                <li><strong className="text-slate-100">{isJa ? '波高・うねり (35%)' : 'Wave & Swell Energy (35%)'}</strong>: {isJa ? '足元の安全性と仕掛けの安定度を評価します。' : 'Measures shoreline safety and rig stability under swell.'}</li>
+                <li><strong className="text-slate-100">{isJa ? '潮流安定度 (20%)' : 'Current Manageability (20%)'}</strong>: {isJa ? '0.35 m/s以下で底取り良好、急流になるほど減点。' : 'Optimal ≤ 0.35 m/s; faster flows penalize bottom-holding control.'}</li>
+                <li><strong className="text-amber-300">{isJa ? '危険下限オーバーライド (上限35点)' : 'Hazard Floor Override (Cap ≤ 35)'}</strong>: {isJa ? '雷雨・高波(1.5m+)・強風(10m/s+)等の危険時は環境スコアを35点以下に制限します。' : 'Thunderstorms, 1.5m+ waves, or 10m/s+ winds cap the environment score at 35.'}</li>
+              </ul>
+            </section>
+
+            <section className="pt-5 space-y-2">
+              <h3 className="text-[15.5px] font-bold text-amber-300">
+                {isJa ? '4. 最終釣行指数 & 二重評価の理由' : 'Step 4 · Final Condition Score & Why Factors Appear Twice'}
+              </h3>
+              <p className="text-slate-300">
+                <span className="font-mono text-emerald-300">Condition = 0.5 × Env + 0.5 × Bite</span>{' '}
+                {isJa
+                  ? '(環境スコア50未満の悪天候時はSmoothstep上限キャップを適用)。強い潮流は青物には好条件(活性↑)でも仕掛けの底取りには難条件(環境↓)となるため、魚の生態と人間の物理条件を意図的に分離評価しています。'
+                  : '(with a smoothstep safety cap when Env < 50). Strong current boosts pelagic feeding (Bite ↑) while making rig control harder (Env ↓), so separating fish ecology from angler physics prevents misleading scores.'}
+              </p>
+            </section>
+          </div>
+        </article>
+      </div>,
+      document.body
+    );
+  }
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">

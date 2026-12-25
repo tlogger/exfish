@@ -20,6 +20,7 @@ import { generatePostMortemReport } from '../utils/postMortemEngine';
 import { SPECIES_ENCYCLOPEDIA } from '../utils/speciesDatabase';
 import { compressImageFile } from '../utils/exifExtractor';
 import { SessionRigRows, type SessionRigRow } from './SessionRigRows';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 interface CatchLogModalProps {
   isOpen: boolean;
@@ -443,6 +444,167 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
     onClose();
   };
 
+  const uiLocale = getCachedAppConfig().uiLocale ?? 'ko';
+  const CL =
+    uiLocale === 'ja'
+      ? {
+          editTitle: '釣果を編集',
+          addTitle: '新規釣果を記録',
+          hitBtn: '🐟 ヒット',
+          skunkBtn: '❌ ボウズ',
+          skunkTip: '💡 ボウズ記録も貴重なデータです。当時の水温・潮・風・潮流を残すと、釣れない条件の分析に役立ちます。',
+          speciesLbl: '🎣 魚種 *',
+          speciesTarget: '(狙った対象魚)',
+          speciesHit: '(ヒットした魚種)',
+          speciesPh: 'シーバス, アジ, メバル, アオリイカ等',
+          countLbl: '匹数 (0でボウズ) *',
+          sizeLbl: '最大全長 (cm)',
+          sizePhSkunk: 'ボウズ (省略)',
+          sizePhHit: '任意 (例: 35.5)',
+          dateSec: '釣行日・時間帯',
+          dateLbl: '釣行日 *',
+          startLbl: '開始時刻',
+          endLbl: '終了時刻',
+          nextDay: '翌日',
+          hitTimeLbl: 'ヒット時刻 *',
+          durLbl: '釣行時間 (自動計算)',
+          minUnit: '分',
+          methodLbl: '釣法',
+          mLure: 'ルアー',
+          mSurf: '投げ釣り',
+          mFloat: 'フカセ・ウキ',
+          rigLbl: '使用仕掛け / ルアー',
+          rigPh: 'ジグヘッド, ミノー, エギ等',
+          envSec: '当時の海洋・気象スナップショット',
+          resync: '環境を再同期',
+          windDir: '当時の風向',
+          mulLbl: '当時の潮回り',
+          tideStateLbl: '当時の潮位状態',
+          sstLbl: '当時の表層水温',
+          windSpdLbl: '当時の風速',
+          currSpdLbl: '当時の潮流速度 (開始〜終了平均 / EXIF自動)',
+          photoHit: '釣果写真 (EXIF自動認識)',
+          photoSkunk: '現地風景写真 (任意)',
+          analyzing: 'EXIF解析中...',
+          syncing: '環境データ同期中...',
+          pickGallery: '🖼️ ギャラリー/カメラ',
+          pickOrig: '📁 原本ファイル (GPS保持)',
+          delPhoto: '✕ 写真削除',
+          memoHit: 'ヒットパターン・メモ',
+          memoSkunk: '現地状況・ボウズ分析メモ',
+          memoPhHit: 'ボトム着底直後のフォールでヒット。満潮1時間前の時合。',
+          memoPhSkunk: '北西風8m/sでうねり強く底取り困難。水温低下で低活性。',
+          cancel: 'キャンセル',
+          saveSkunk: '❌ ボウズ記録を保存',
+          saveEdit: '釣果を更新',
+          saveAdd: '釣果を保存',
+        }
+      : uiLocale === 'en'
+        ? {
+            editTitle: 'Edit Catch Log',
+            addTitle: 'Log New Catch',
+            hitBtn: '🐟 Catch',
+            skunkBtn: '❌ Skunk (0)',
+            skunkTip: '💡 Skunk logs are valuable data! Saving water temp, tide, wind, and current helps identify non-biting patterns.',
+            speciesLbl: '🎣 Species *',
+            speciesTarget: '(Targeted species)',
+            speciesHit: '(Caught species)',
+            speciesPh: 'Sea Bass, Horse Mackerel, Rockfish, Squid...',
+            countLbl: 'Count (0 = Skunk) *',
+            sizeLbl: 'Max Length (cm)',
+            sizePhSkunk: 'Skunk (N/A)',
+            sizePhHit: 'Optional (e.g. 35.5)',
+            dateSec: 'Trip Date & Fishing Hours',
+            dateLbl: 'Trip Date *',
+            startLbl: 'Start Time',
+            endLbl: 'End Time',
+            nextDay: 'Next Day',
+            hitTimeLbl: 'Bite Time *',
+            durLbl: 'Duration (Auto)',
+            minUnit: 'm',
+            methodLbl: 'Method',
+            mLure: 'Lure',
+            mSurf: 'Surf',
+            mFloat: 'Float',
+            rigLbl: 'Rig / Lure / Bait',
+            rigPh: 'Jighead, Minnow, Egi, Metal Jig...',
+            envSec: 'Marine & Weather Snapshot',
+            resync: 'Re-sync Env',
+            windDir: 'Wind Direction',
+            mulLbl: 'Tide Stage',
+            tideStateLbl: 'Tide State',
+            sstLbl: 'Water Temp',
+            windSpdLbl: 'Wind Speed',
+            currSpdLbl: 'Current Speed (Session Avg / EXIF)',
+            photoHit: 'Catch Photo (Auto EXIF)',
+            photoSkunk: 'Spot Photo (Optional)',
+            analyzing: 'Reading EXIF...',
+            syncing: 'Syncing env...',
+            pickGallery: '🖼️ Gallery / Camera',
+            pickOrig: '📁 Original File (Keep GPS)',
+            delPhoto: '✕ Remove Photo',
+            memoHit: 'Bite Pattern & Notes',
+            memoSkunk: 'Conditions & Skunk Analysis Notes',
+            memoPhHit: 'Hit on fall right after bottom contact, 1h before high tide.',
+            memoPhSkunk: 'Heavy swell and strong wind made bottom contact difficult.',
+            cancel: 'Cancel',
+            saveSkunk: '❌ Save Skunk Log',
+            saveEdit: 'Update Log',
+            saveAdd: 'Save Catch Log',
+          }
+        : {
+            editTitle: '조과 수정',
+            addTitle: '새 조과 기록',
+            hitBtn: '🐟 히트',
+            skunkBtn: '❌ 꽝',
+            skunkTip: '💡 \'꽝\' 기록도 소중한 빅데이터입니다! 당시 바다 상황(수온, 물때, 풍향·풍속, 조류)을 함께 기록해 두시면 통계 자료로 활용됩니다.',
+            speciesLbl: '🎣 어종 *',
+            speciesTarget: '(노렸던 대상 어종)',
+            speciesHit: '(실제 히트한 어종)',
+            speciesPh: '감성돔, 우럭, 농어, 볼락, 쭈꾸미 등',
+            countLbl: '마릿수 (0이면 자동 꽝 판정) *',
+            sizeLbl: '최대 체장 (cm)',
+            sizePhSkunk: '꽝 (기록 생략)',
+            sizePhHit: '선택 (예: 35.5)',
+            dateSec: '출조 일자 & 낚시 시간대',
+            dateLbl: '출조 일자 *',
+            startLbl: '시작 시각',
+            endLbl: '종료 시각',
+            nextDay: '다음날',
+            hitTimeLbl: '결정적 히트 시각 *',
+            durLbl: '낚시 시간 (자동 계산)',
+            minUnit: '분',
+            methodLbl: '낚시 방법',
+            mLure: '루어 낚시',
+            mSurf: '원투 낚시',
+            mFloat: '찌 낚시',
+            rigLbl: '사용 채비 / 미끼',
+            rigPh: '지그헤드, 청갯지렁이, 크릴 등',
+            envSec: '당시 해양·기상 환경 스냅샷 (통계 분석용)',
+            resync: '환경 다시 동기화',
+            windDir: '당시 풍향',
+            mulLbl: '당시 물때',
+            tideStateLbl: '당시 조석 상태',
+            sstLbl: '당시 표층 수온',
+            windSpdLbl: '당시 풍속',
+            currSpdLbl: '당시 조류 속도 (시작~종료 평균 또는 EXIF 자동계산)',
+            photoHit: '조과 인증 사진 (EXIF 자동인식)',
+            photoSkunk: '현장 풍경/발판 사진 (선택)',
+            analyzing: 'EXIF 분석 중...',
+            syncing: '환경 데이터 동기화 중...',
+            pickGallery: '🖼️ 갤러리/카메라 선택',
+            pickOrig: '📁 원본 파일로 선택 (GPS 보존)',
+            delPhoto: '✕ 사진 삭제',
+            memoHit: '히트 패턴 및 손맛 메모',
+            memoSkunk: '현장 상황 및 꽝 원인 분석 메모',
+            memoPhHit: '바닥을 긁는 도중 \'툭\' 하는 입질. 만조 1시간 전 와류에서 집중 발생.',
+            memoPhSkunk: '예: 북서풍 8m/s로 너울 심함. 밑걸림 빈번하고 수온이 급락하여 바닥권 활성도 전무했음.',
+            cancel: '취소',
+            saveSkunk: '❌ 꽝(노피시) 기록 등록',
+            saveEdit: '조과 수정 완료',
+            saveAdd: '조과 등록 완료',
+          };
+
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg text-white shadow-2xl p-6 my-8 max-h-[90vh] overflow-y-auto">
@@ -451,7 +613,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-2xl">{isHitless ? '❌' : '🐟'}</span>
             <h2 className="text-xl font-bold text-emerald-400">
-              {editingLog ? '조과 수정' : '새 조과 기록'}
+              {editingLog ? CL.editTitle : CL.addTitle}
             </h2>
           </div>
           <button
@@ -479,7 +641,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                 : 'bg-slate-800/80 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
             }`}
           >
-            <span>🐟 히트</span>
+            <span>{CL.hitBtn}</span>
           </button>
           <button
             type="button"
@@ -494,13 +656,13 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                 : 'bg-slate-800/80 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
             }`}
           >
-            <span>❌ 꽝</span>
+            <span>{CL.skunkBtn}</span>
           </button>
         </div>
 
         {isHitless && (
           <div className="mb-4 p-2.5 rounded-lg bg-rose-950/50 border border-rose-800/60 text-xs text-rose-300 leading-relaxed">
-            💡 <strong>'꽝' 기록도 소중한 빅데이터입니다!</strong> 당시 바다 상황(수온, 물때, 풍향·풍속, 조류)을 함께 기록해 두시면, 추후 해당 포인트에서 <strong>'고기가 낚이지 않는 조건'을 분석하는 통계 자료</strong>로 매우 유용하게 활용됩니다.
+            {CL.skunkTip}
           </div>
         )}
 
@@ -510,10 +672,10 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
             <div>
               <div className="flex justify-between items-center mb-1">
                 <label className="text-slate-200 font-semibold text-xs flex items-center gap-1">
-                  <span>🎣 어종 *</span>
+                  <span>{CL.speciesLbl}</span>
                 </label>
                 <span className="text-[11px] text-slate-400">
-                  {isHitless ? '(노렸던 대상 어종)' : '(실제 히트한 어종)'}
+                  {isHitless ? CL.speciesTarget : CL.speciesHit}
                 </span>
               </div>
               <input
@@ -521,7 +683,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                 required
                 value={fishSpecies}
                 onChange={(e) => setFishSpecies(e.target.value)}
-                placeholder="감성돔, 우럭, 농어, 볼락, 쭈꾸미 등"
+                placeholder={CL.speciesPh}
                 className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium focus:outline-none focus:border-cyan-400"
               />
 
@@ -570,7 +732,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-slate-300 mb-1 font-medium text-xs">
-                  마릿수 (0이면 자동 꽝 판정) *
+                  {CL.countLbl}
                 </label>
                 <input
                   type="number"
@@ -604,7 +766,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
 
               <div>
                 <label className="block text-slate-300 mb-1 font-medium text-xs">
-                  최대 체장 (cm)
+                  {CL.sizeLbl}
                 </label>
                 <input
                   type="number"
@@ -612,7 +774,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                   disabled={isHitless}
                   value={isHitless ? '' : fishSizeInput}
                   onChange={(e) => setFishSizeInput(e.target.value)}
-                  placeholder={isHitless ? '꽝 (기록 생략)' : '선택 (예: 35.5)'}
+                  placeholder={isHitless ? CL.sizePhSkunk : CL.sizePhHit}
                   className={`w-full bg-slate-900 border rounded-lg px-3 py-2 text-white font-mono focus:outline-none ${
                     isHitless ? 'border-slate-800 text-slate-500 bg-slate-950 cursor-not-allowed' : 'border-slate-700 focus:border-cyan-400'
                   }`}
@@ -668,15 +830,15 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
             <div className="flex justify-between items-center">
               <span className="font-semibold text-cyan-300 text-xs flex items-center gap-1.5">
                 <Clock size={13} />
-                <span>출조 일자 & 낚시 시간대</span>
+                <span>{CL.dateSec}</span>
               </span>
               <span className="text-[11px] font-bold text-amber-300 bg-amber-950/80 px-2 py-0.5 rounded border border-amber-800/60 font-mono">
-                ⏱️ 총 {formatDurationKor(durationMins)} 낚시
+                ⏱️ {durationMins}{CL.minUnit}
               </span>
             </div>
 
             <div>
-              <label className="block text-slate-300 mb-1 font-medium text-xs">출조 일자 *</label>
+              <label className="block text-slate-300 mb-1 font-medium text-xs">{CL.dateLbl}</label>
               <input
                 type="date"
                 required
@@ -687,13 +849,13 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
               />
             </div>
 
-            {/* 시작/종료 시각 (각각 독립적으로 수정되며, 낚시 시간은 자동 연산됨) */}
+            {/* 시작/종료 시각 */}
             {(() => {
               const isNextDay = Boolean(startTime && endTime && endTime < startTime);
               return (
                 <div className="space-y-2.5">
                   <div>
-                    <label className="block text-slate-400 mb-1 text-xs">시작 시각</label>
+                    <label className="block text-slate-400 mb-1 text-xs">{CL.startLbl}</label>
                     <input
                       type="time"
                       value={startTime}
@@ -705,10 +867,10 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="text-slate-400 text-xs flex items-center gap-1.5">
-                        <span>종료 시각</span>
+                        <span>{CL.endLbl}</span>
                         {isNextDay && (
                           <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold">
-                            다음날
+                            {CL.nextDay}
                           </span>
                         )}
                       </label>
@@ -729,7 +891,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
               {!isHitless && (
                 <div>
                   <label className="block text-slate-300 mb-1 font-medium text-xs">
-                    결정적 히트 시각 *
+                    {CL.hitTimeLbl}
                   </label>
                   <input
                     type="time"
@@ -742,10 +904,10 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                 </div>
               )}
               <div>
-                <label className="text-slate-300 font-medium text-xs block mb-1">낚시 시간 (자동 계산)</label>
+                <label className="text-slate-300 font-medium text-xs block mb-1">{CL.durLbl}</label>
                 <div className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-cyan-300 font-mono font-semibold flex items-center justify-between min-h-[42px]">
-                  <span>{formatDurationKor(durationMins)}</span>
-                  <span className="text-xs text-slate-400 font-normal">({durationMins}분)</span>
+                  <span>{Math.floor(durationMins / 60)}h {durationMins % 60}m</span>
+                  <span className="text-xs text-slate-400 font-normal">({durationMins}{CL.minUnit})</span>
                 </div>
               </div>
             </div>
@@ -754,24 +916,24 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
           {/* 낚시 장르 & 사용 채비 */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 mb-1 font-medium text-xs">낚시 방법</label>
+              <label className="block text-slate-300 mb-1 font-medium text-xs">{CL.methodLbl}</label>
               <select
                 value={catchMethod}
                 onChange={(e) => setCatchMethod(e.target.value as FishingMethod)}
                 className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-400"
               >
-                <option value="LURE">루어 낚시</option>
-                <option value="SURF">원투 낚시</option>
-                <option value="FLOAT">찌 낚시</option>
+                <option value="LURE">{CL.mLure}</option>
+                <option value="SURF">{CL.mSurf}</option>
+                <option value="FLOAT">{CL.mFloat}</option>
               </select>
             </div>
             <div>
-              <label className="block text-slate-300 mb-1 font-medium text-xs">사용 채비 / 미끼</label>
+              <label className="block text-slate-300 mb-1 font-medium text-xs">{CL.rigLbl}</label>
               <input
                 type="text"
                 value={lureBait}
                 onChange={(e) => setLureBait(e.target.value)}
-                placeholder="지그헤드, 청갯지렁이, 크릴 등"
+                placeholder={CL.rigPh}
                 className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-400"
               />
             </div>
@@ -782,7 +944,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
             <div className="flex justify-between items-center">
               <span className="font-semibold text-blue-300 text-xs flex items-center gap-1.5">
                 <Compass size={14} />
-                <span>당시 해양·기상 환경 스냅샷 (통계 분석용)</span>
+                <span>{CL.envSec}</span>
               </span>
               <button
                 type="button"
@@ -798,16 +960,16 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                 title="입력된 날짜/시각/좌표로 환경 데이터 다시 가져오기"
               >
                 <RefreshCw size={11} className={isSyncing ? 'animate-spin' : ''} />
-                <span>환경 다시 동기화</span>
+                <span>{CL.resync}</span>
               </button>
             </div>
 
-            {/* 풍향(Wind Direction) 화살표 선택기 (텍스트 없이 직관적 방향 화살표만 표출) */}
+            {/* 풍향(Wind Direction) 화살표 선택기 */}
             <div className="p-2.5 rounded-lg bg-slate-900/90 border border-blue-900/50 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <span className="text-slate-300 font-medium">
-                    당시 풍향 ({getWindDirectionKor(windDirection)} · {Math.round(windDirectionFromSi(windDirection, getActiveUnitPreset().windDirectionConvention))}°)
+                    {CL.windDir} ({getWindDirectionKor(windDirection, uiLocale)} · {Math.round(windDirectionFromSi(windDirection, getActiveUnitPreset().windDirectionConvention))}°)
                   </span>
                   <div
                     className="w-6 h-6 rounded-full bg-blue-600/30 border border-blue-400 flex items-center justify-center transition-transform duration-300"
@@ -842,7 +1004,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
-                <label className="text-slate-400 block mb-0.5">당시 물때</label>
+                <label className="text-slate-400 block mb-0.5">{CL.mulLbl}</label>
                 <input
                   type="text"
                   value={catchMul}
@@ -851,7 +1013,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                 />
               </div>
               <div>
-                <label className="text-slate-400 block mb-0.5">당시 조석 상태</label>
+                <label className="text-slate-400 block mb-0.5">{CL.tideStateLbl}</label>
                 <input
                   type="text"
                   value={tideState}
@@ -861,7 +1023,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
               </div>
               <div>
                 <label className="text-slate-400 block mb-0.5">
-                  당시 표층 수온 ({getTempUnitLabel()})
+                  {CL.sstLbl} ({getTempUnitLabel()})
                 </label>
                 <input
                   type="number"
@@ -876,7 +1038,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
               </div>
               <div>
                 <label className="text-slate-400 block mb-0.5">
-                  당시 풍속 ({getWindUnitLabel(windUnit)} 입력 · {formatWindSpeed(windSpeed, windUnit)})
+                  {CL.windSpdLbl} ({getWindUnitLabel(windUnit)} · {formatWindSpeed(windSpeed, windUnit)})
                 </label>
                 <input
                   type="number"
@@ -893,7 +1055,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
               </div>
               <div className="col-span-2">
                 <label className="text-slate-400 block mb-0.5">
-                  당시 조류 속도 ({getCurrentUnitLabel(currentUnit)} · 시작~종료 평균 또는 EXIF 자동계산)
+                  {CL.currSpdLbl} ({getCurrentUnitLabel(currentUnit)})
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -920,17 +1082,17 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
           <div className="p-3.5 bg-slate-800/40 border border-slate-700/60 rounded-xl space-y-2">
             <div className="flex justify-between items-center">
               <label className="font-semibold text-cyan-300 text-xs">
-                📸 {isHitless ? '현장 풍경/발판 사진 (선택)' : '조과 인증 사진 (EXIF 자동인식)'}
+                📸 {isHitless ? CL.photoSkunk : CL.photoHit}
               </label>
               {(isAnalyzing || isSyncing) && (
                 <span className="text-xs text-cyan-400 animate-pulse font-bold">
-                  {isAnalyzing ? 'EXIF 분석 중...' : '환경 데이터 동기화 중...'}
+                  {isAnalyzing ? CL.analyzing : CL.syncing}
                 </span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer transition shadow">
-                <span>🖼️ 갤러리/카메라 선택</span>
+                <span>{CL.pickGallery}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -940,9 +1102,8 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
               </label>
               <label
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-emerald-500/50 text-emerald-300 text-xs font-semibold cursor-pointer transition"
-                title="안드로이드 포토피커가 GPS를 지우는 경우 내 파일(DCIM/Camera)에서 원본을 직접 선택합니다"
               >
-                <span>📁 원본 파일로 선택 (GPS 보존)</span>
+                <span>{CL.pickOrig}</span>
                 <input
                   type="file"
                   accept=".jpg,.jpeg,.png,.heic,.webp,application/octet-stream"
@@ -969,7 +1130,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                   }}
                   className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition active:scale-95 shadow"
                 >
-                  ✕ 사진 삭제
+                  {CL.delPhoto}
                 </button>
               </div>
             )}
@@ -993,17 +1154,13 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
           {/* 입질 패턴 & 메모 (최소 5줄 이상) */}
           <div>
             <label className="block text-slate-300 mb-1 font-medium text-xs">
-              {isHitless ? '현장 상황 및 꽝 원인 분석 메모' : '히트 패턴 및 손맛 메모'}
+              {isHitless ? CL.memoSkunk : CL.memoHit}
             </label>
             <textarea
               rows={5}
               value={memo}
               onChange={(e) => setMemo(e.target.value)}
-              placeholder={
-                isHitless
-                  ? "예: 북서풍 8m/s로 너울 심함. 밑걸림 빈번하고 수온이 급락하여 바닥권 활성도 전무했음."
-                  : "바닥을 긁는 도중 '툭' 하는 입질. 만조 1시간 전 와류에서 집중 발생."
-              }
+              placeholder={isHitless ? CL.memoPhSkunk : CL.memoPhHit}
               className="w-full bg-slate-800/90 border border-slate-700 rounded-lg p-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 text-xs min-h-[120px] leading-relaxed"
             />
           </div>
@@ -1015,7 +1172,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
               onClick={onClose}
               className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition"
             >
-              취소
+              {CL.cancel}
             </button>
             <button
               type="submit"
@@ -1025,7 +1182,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                   : 'bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white shadow-emerald-500/20'
               }`}
             >
-              {isHitless ? '❌ 꽝(노피시) 기록 등록' : (editingLog ? '조과 수정 완료' : '조과 등록 완료')}
+              {isHitless ? CL.saveSkunk : (editingLog ? CL.saveEdit : CL.saveAdd)}
             </button>
           </div>
         </form>
