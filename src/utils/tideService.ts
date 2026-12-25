@@ -4,6 +4,7 @@ import {
   formatJapanTideNameLocalized,
   getAstronomicalHighHour,
   getDistanceKm,
+  getKoreanLunarDay,
   getMoonAge,
   getMulInfo,
 } from './tideEngine';
@@ -209,9 +210,22 @@ export function extractTideFromSeaLevelSeries(
     const isLow = cur <= prev && cur < next;
     if (!isHigh && !isLow) continue;
 
-    const denom = prev - 2 * cur + next;
-    const offsetHours = Math.abs(denom) > 1e-6 ? Math.max(-0.5, Math.min(0.5, 0.5 * (prev - next) / denom)) : 0;
-    const peakM = cur - 0.25 * (prev - next) * offsetHours;
+    // 왓카나이·마이즈루 등 소조차 해역의 평탄 극치(예: 35,35,35,34) 중심 시각 보정
+    let plateauStart = idx;
+    while (plateauStart > 0 && heightsM[plateauStart - 1] === cur) {
+      plateauStart--;
+    }
+
+    let offsetHours = 0;
+    let peakM = cur;
+    if (plateauStart < idx) {
+      // 평탄 구간의 중앙을 극치 시각으로 채택 (우측 끝 편향 제거)
+      offsetHours = (plateauStart - idx) / 2;
+    } else {
+      const denom = prev - 2 * cur + next;
+      offsetHours = Math.abs(denom) > 1e-6 ? Math.max(-0.5, Math.min(0.5, 0.5 * (prev - next) / denom)) : 0;
+      peakM = cur - 0.25 * (prev - next) * offsetHours;
+    }
 
     const hhStr = times[idx].slice(11, 13);
     const baseHour = Number(hhStr) || 0;
@@ -455,7 +469,7 @@ export async function getKhoaTideForecast(
     const activeLoc = getCachedAppConfig().uiLocale ?? 'ja';
     const gLatStr = (Math.round(lat * 50) / 50).toFixed(2); // 0.02°(~2.2km) 격자 통일
     const gLngStr = (Math.round(lng * 50) / 50).toFixed(2);
-    const globalCacheKey = `exfish_global_tide_v4_${activeLoc}_${gLatStr}_${gLngStr}_${dateKey}`;
+    const globalCacheKey = `exfish_global_tide_v5_${activeLoc}_${gLatStr}_${gLngStr}_${dateKey}`;
 
     if (typeof window !== 'undefined') {
       try {
@@ -471,7 +485,7 @@ export async function getKhoaTideForecast(
 
     const noonDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), 12, 0, 0);
     const moonAge = getMoonAge(noonDate);
-    const { lunarDay } = getMulInfo(moonAge, 'SOUTH');
+    const lunarDay = getKoreanLunarDay(noonDate);
     const mulText = formatJapanTideNameLocalized(lunarDay, activeLoc);
     const sunTimes = SunCalc.getTimes(noonDate, lat, lng);
     const sunrise = sunTimes.sunrise && !isNaN(sunTimes.sunrise.getTime())

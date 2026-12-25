@@ -11,6 +11,7 @@ export interface HarborRef {
   meanRange: number; // 평균 조차 cm (서해: ~800, 남해: ~300, 동해: ~30)
   highLagHours: number; // 음력 합삭 기준 평균 만조 지각(시간)
   region: 'WEST' | 'SOUTH' | 'EAST' | 'JEJU';
+  meanZ0?: number; // 평균해면고 cm (설정 시 meanRange * 0.6 대신 사용)
 }
 
 export const KOREA_HARBORS: HarborRef[] = [
@@ -45,6 +46,30 @@ export const KOREA_HARBORS: HarborRef[] = [
   { name: '서귀포', lat: 33.241, lng: 126.564, meanRange: 220, highLagHours: 9.80, region: 'JEJU' },
 ];
 
+// 일본 기상청(JMA) 공식 조위표(2026~2027) 기반 전국 12개 표준항 (홋카이도 왓카나이 ~ 오키나와 이시가키)
+// meanRange: tideEngine의 springFactor 평균(0.70)을 역산한 대조기 기준 조차(cm)
+export const JAPAN_HARBORS: HarborRef[] = [
+  { name: '稚内', lat: 45.408, lng: 141.685, meanRange: 32, highLagHours: 2.77, region: 'EAST', meanZ0: 18 },
+  { name: '釧路', lat: 42.976, lng: 144.371, meanRange: 155, highLagHours: 3.06, region: 'SOUTH', meanZ0: 87 },
+  { name: '函館', lat: 41.782, lng: 140.725, meanRange: 100, highLagHours: 3.32, region: 'SOUTH', meanZ0: 57 },
+  { name: '大船渡', lat: 39.019, lng: 141.753, meanRange: 155, highLagHours: 3.37, region: 'SOUTH', meanZ0: 88 },
+  { name: '東京', lat: 35.649, lng: 139.770, meanRange: 205, highLagHours: 4.83, region: 'SOUTH', meanZ0: 120 },
+  { name: '名古屋', lat: 35.088, lng: 136.882, meanRange: 250, highLagHours: 5.86, region: 'SOUTH', meanZ0: 140 },
+  { name: '大阪', lat: 34.655, lng: 135.433, meanRange: 160, highLagHours: 6.71, region: 'SOUTH', meanZ0: 95 },
+  { name: '舞鶴', lat: 35.475, lng: 135.388, meanRange: 36, highLagHours: 2.12, region: 'EAST', meanZ0: 19 },
+  { name: '長崎', lat: 32.735, lng: 129.865, meanRange: 295, highLagHours: 8.01, region: 'SOUTH', meanZ0: 164 },
+  { name: '鹿児島', lat: 31.594, lng: 130.563, meanRange: 285, highLagHours: 7.08, region: 'SOUTH', meanZ0: 155 },
+  { name: '那覇', lat: 26.214, lng: 127.668, meanRange: 220, highLagHours: 7.13, region: 'SOUTH', meanZ0: 118 },
+  { name: '石垣', lat: 24.333, lng: 124.155, meanRange: 188, highLagHours: 7.16, region: 'SOUTH', meanZ0: 107 },
+];
+
+/** 좌표가 대한민국 영해(한반도·제주·울릉도·독도) 내인지 판별 */
+export function isKoreanCoord(lat: number, lng: number): boolean {
+  const isMainlandOrJeju = lat >= 33.0 && lat <= 38.7 && lng >= 124.5 && lng <= 129.65;
+  const isUlleungOrDokdo = lat >= 37.0 && lat <= 37.8 && lng >= 130.5 && lng <= 132.1;
+  return isMainlandOrJeju || isUlleungOrDokdo;
+}
+
 /**
  * 한국 연안 천문 역법 기반 고조(만조) 시각 계산 (사리-조금 조위 지각 속도 비선형 변조 반영)
  * 합삭(New Moon, 음력 1일) 시각 기준 고조간격(HWI)에서 출발하여
@@ -76,12 +101,13 @@ export function getDistanceKm(lat1: number, lon1: number, lat2: number, lon2: nu
   return R * c;
 }
 
-/** 위경도에서 가장 가까운 표준항 찾기 */
+/** 위경도에서 가장 가까운 표준항 찾기 (한국은 KOREA_HARBORS, 일본/해외는 JAPAN_HARBORS 사용) */
 export function findNearestHarbor(lat: number, lng: number): HarborRef {
-  let nearest = KOREA_HARBORS[0];
+  const pool = isKoreanCoord(lat, lng) ? KOREA_HARBORS : JAPAN_HARBORS;
+  let nearest = pool[0];
   let minDistance = Infinity;
 
-  for (const harbor of KOREA_HARBORS) {
+  for (const harbor of pool) {
     const dist = getDistanceKm(lat, lng, harbor.lat, harbor.lng);
     if (dist < minDistance) {
       minDistance = dist;
@@ -269,6 +295,8 @@ export function calculateTideDay(
     swtcWeekly?: KhoaSwtcWeeklyResult | null;
   }
 ): TideDayInfo {
+  const isKorean = isKoreanCoord(lat, lng);
+  const uiLoc = getCachedAppConfig().uiLocale;
   const harbor = findNearestHarbor(lat, lng);
   const tideCycle = 12.42;
 
@@ -280,18 +308,31 @@ export function calculateTideDay(
   const baseTimestamp = baseDate.getTime();
   const currentHourOffset = Math.round((baseTimestamp - startOfDay.getTime()) / (3600 * 1000));
 
-  const dayLabels = ['오늘', '내일', '모레'];
+  const dayLabels =
+    uiLoc === 'ja' ? ['今日', '明日', '明後日'] : uiLoc === 'en' ? ['Today', 'Tomorrow', 'Day +2'] : ['오늘', '내일', '모레'];
   const todayMoonAge = getMoonAge(baseDate);
   const todayLunarDay = getKoreanLunarDay(startOfDay);
   const fallbackMul = getMulInfo(todayMoonAge, harbor.region);
   const todayTimes = SunCalc.getTimes(new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), 12, 0, 0), lat, lng);
 
-  const useSwtc = Boolean(khoaOverride?.swtcWeekly && khoaOverride.swtcWeekly.allExtremums && khoaOverride.swtcWeekly.allExtremums.length >= 2);
+  const useSwtc = Boolean(isKorean && khoaOverride?.swtcWeekly && khoaOverride.swtcWeekly.allExtremums && khoaOverride.swtcWeekly.allExtremums.length >= 2);
   const swtc = khoaOverride?.swtcWeekly;
 
-  // 당일 공식 물때 결정 (KHOA SWTC 우선 채택 -> 실패 시 한국천문연구원 정밀 역법 fallbackMul)
-  let todayMul = fallbackMul;
-  let todayLunarDateStr = `음력 ${fallbackMul.lunarDay}일`;
+  // 당일 공식 물때 결정 (한국: KHOA SWTC -> 한국 7/8물제, 일본/해외: JMA 표준 5단계 潮回り 다국어)
+  let todayMul = isKorean
+    ? fallbackMul
+    : {
+        mulNumber: fallbackMul.mulNumber,
+        mulText: formatJapanTideNameLocalized(todayLunarDay, uiLoc),
+        lunarDay: todayLunarDay,
+      };
+  let todayLunarDateStr = isKorean
+    ? `음력 ${fallbackMul.lunarDay}일`
+    : uiLoc === 'ja'
+    ? `月齢 ${Math.round(todayMoonAge * 10) / 10}`
+    : uiLoc === 'en'
+    ? `Lunar Day ${todayLunarDay}`
+    : `음력 ${todayLunarDay}일`;
 
   if (useSwtc && swtc?.days && swtc.days[0]) {
     const swToday = swtc.days[0];
@@ -404,7 +445,7 @@ export function calculateTideDay(
       const dayFirstHighHour = (getAstronomicalHighHour(harbor.highLagHours, dayLunarDay) + phaseShiftHours) % tideCycle;
       const springFactor = 0.4 + 0.6 * (Math.sin(((pMulNumber - 1) / 15) * Math.PI) ** 2);
       const amplitude = (harbor.meanRange * springFactor) / 2;
-      const meanSeaLevel = harbor.meanRange <= 50 ? 16 : harbor.meanRange * 0.6;
+      const meanSeaLevel = harbor.meanZ0 ?? (harbor.meanRange <= 50 ? 16 : harbor.meanRange * 0.6);
 
       const t = hourInDay;
       const phase = ((t - dayFirstHighHour) * 2 * Math.PI) / tideCycle;
@@ -539,9 +580,19 @@ export function calculateTideDay(
   for (let d = 0; d < 3; d++) {
     const curDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + d, 12, 0, 0);
     const moonAge = getMoonAge(curDate);
+    const dayLunarDay = getKoreanLunarDay(curDate);
     const fallbackMul = getMulInfo(moonAge, harbor.region);
+    const localizedFallbackMulText = isKorean
+      ? fallbackMul.mulText
+      : formatJapanTideNameLocalized(dayLunarDay, uiLoc);
     const times = SunCalc.getTimes(curDate, lat, lng);
-    const dayName = `${padZero(curDate.getMonth() + 1)}/${padZero(curDate.getDate())} (${['일', '월', '화', '수', '목', '금', '토'][curDate.getDay()]})`;
+    const weekdays =
+      uiLoc === 'ja'
+        ? ['日', '月', '火', '水', '木', '金', '土']
+        : uiLoc === 'en'
+        ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+        : ['일', '월', '화', '수', '목', '금', '토'];
+    const dayName = `${padZero(curDate.getMonth() + 1)}/${padZero(curDate.getDate())} (${weekdays[curDate.getDay()]})`;
 
     if (useSwtc && swtc?.days && swtc.days[d]) {
       const swDay = swtc.days[d];
@@ -585,7 +636,7 @@ export function calculateTideDay(
       threeDays.push({
         dateStr: dayName,
         dayLabel: dayLabels[d],
-        mulText: fallbackMul.mulText,
+        mulText: localizedFallbackMulText,
         sunrise: formatTime(times.sunrise),
         sunset: formatTime(times.sunset),
         highTides: dayHighs,
@@ -612,7 +663,6 @@ export function calculateTideDay(
     endDisplayTime?: string;
   }[] = [];
 
-  const uiLoc = getCachedAppConfig().uiLocale;
   for (let d = 0; d < 3; d++) {
     const dayDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + d, 12, 0, 0);
     const dayTimes = SunCalc.getTimes(dayDate, lat, lng);
