@@ -373,7 +373,9 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
 
     const curHourNow = new Date().getHours();
     const curTidePt =
-      tide?.hourlyCurve?.find((c) => c.isCurrent || c.hour === curHourNow) || tide?.hourlyCurve?.[0];
+      tide?.hourlyCurve?.find((c) => c.isCurrent) ||
+      tide?.hourlyCurve?.find((c) => c.hour === curHourNow) ||
+      tide?.hourlyCurve?.[0];
     const nearestSt = findNearestKhoaStation(selectedSpot.lat, selectedSpot.lng);
     const landingDepthInfo = resolveUnifiedWaterDepth({
       spotLat: selectedSpot.lat,

@@ -1119,24 +1119,24 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     {spot.name}
                   </h1>
 
-                  <div className={hasPhotos ? 'space-y-1' : 'flex flex-wrap items-center gap-1.5'}>
+                  <div className="flex flex-col items-start gap-1">
                     {/* 시뮬레이션 연동 최고 타깃 (홈 탭 포함 모든 탭 상단에 통일 표기) */}
                     {syncedTopSpecies && (
-                      <div className="inline-flex items-center gap-1.5 bg-emerald-500/15 px-2 py-0.5 rounded-lg border border-emerald-500/40 text-[11px]">
+                      <div className="inline-flex max-w-full items-center gap-1.5 bg-emerald-500/15 px-2 py-0.5 rounded-lg border border-emerald-500/40 text-[11px] whitespace-nowrap">
                         <span className="text-emerald-400 font-black shrink-0">
                           ✨ {uiLocale === 'ja' ? '注目魚種:' : uiLocale === 'en' ? 'Top Target:' : '최고 타깃:'}
                         </span>
                         <button
                           type="button"
                           onClick={() => setQuickModalSpecies(syncedTopSpecies.speciesName)}
-                          className="font-bold text-slate-100 underline decoration-emerald-400 underline-offset-2 hover:text-emerald-200"
+                          className="font-bold text-slate-100 underline decoration-emerald-400 underline-offset-2 hover:text-emerald-200 truncate"
                         >
                           {localizeSpeciesName(syncedTopSpecies.speciesName, uiLocale)} ({syncedTopSpecies.score}{uiLocale === 'ko' ? '점' : 'pt'})
                         </button>
                       </div>
                     )}
 
-                    {/* 날씨, 기온, 수온 배치 (대시보드 그래프 선택 시각 / 기상·물때 슬라이더 시각 연동) */}
+                    {/* 날씨, 기온, 수온 배치 (항상 최고 타깃 다음 줄 1행 고정 — 슬라이더 조작 시 헤더 높이 점프 방지) */}
                     {(() => {
                       const dashPt =
                         activeTab === 'DASHBOARD' && hourly12Forecast.length > 0
@@ -1148,12 +1148,12 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                       const airLbl = uiLocale === 'ja' ? '気温' : uiLocale === 'en' ? 'Air' : '기온';
                       const sstLbl = uiLocale === 'ja' ? '水温' : uiLocale === 'en' ? 'SST' : '수온';
                       return (
-                        <div className="inline-flex items-center gap-2 bg-[#1E293B] px-2 py-0.5 rounded-lg border border-slate-700/60 text-[11px] font-mono">
-                          <span className="text-slate-100 font-sans font-bold">{headerWeatherText}</span>
-                          <span className="text-slate-500">·</span>
-                          <span className="text-slate-300 font-semibold">{airLbl} {formatTempSi(headerTemp)}</span>
-                          <span className="text-slate-500">·</span>
-                          <span className="text-emerald-300 font-semibold">{sstLbl} {headerWaterTemp > 0 ? formatTempSi(headerWaterTemp) : '--'}</span>
+                        <div className="inline-flex max-w-full items-center gap-1.5 bg-[#1E293B] px-2 py-0.5 rounded-lg border border-slate-700/60 text-[11px] font-mono whitespace-nowrap overflow-hidden">
+                          <span className="text-slate-100 font-sans font-bold truncate">{headerWeatherText}</span>
+                          <span className="text-slate-500 shrink-0">·</span>
+                          <span className="text-slate-300 font-semibold shrink-0">{airLbl} {formatTempSi(headerTemp)}</span>
+                          <span className="text-slate-500 shrink-0">·</span>
+                          <span className="text-emerald-300 font-semibold shrink-0">{sstLbl} {headerWaterTemp > 0 ? formatTempSi(headerWaterTemp) : '--'}</span>
                         </div>
                       );
                     })()}

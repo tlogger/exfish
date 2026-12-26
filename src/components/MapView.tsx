@@ -2,6 +2,7 @@ import React from 'react';
 import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Sliders, Ruler, Timer, Wind, X } from 'lucide-react';
 import { UnifiedMapOverlay } from './UnifiedMapOverlay';
 import { WindFlowCanvasOverlay } from './WindFlowCanvasOverlay';
+import { resolveForecastAtOffset } from '../utils/forecastPreview';
 import type { BaseMapProps, MapCanvasBridge, MapMode, MeasureSegment, SharedMapCanvasProps } from './mapCanvasTypes';
 import { clampLevelForProvider, computeApproxViewportBounds, normalizeWgs84Center } from '../utils/mapCoordSync';
 import { loadZonesForBounds } from '../utils/zoneCache';
@@ -233,6 +234,28 @@ export const MapView: React.FC<MapViewProps> = ({
   const isStrictAdmin = isStrictPaedrosAdmin(currentUser);
   const [showHaeroadEnc, setShowHaeroadEnc] = React.useState(false);
   const [showWindFlow, setShowWindFlow] = React.useState(false);
+  const [windForecastOffset, setWindForecastOffset] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!showWindFlow) setWindForecastOffset(0);
+  }, [showWindFlow]);
+
+  const {
+    weather: effectiveWeather,
+    marine: effectiveMarine,
+    tide: effectiveTide,
+  } = React.useMemo(
+    () =>
+      resolveForecastAtOffset(
+        weather,
+        marine,
+        tide,
+        selectedSpot,
+        showWindFlow ? windForecastOffset : 0,
+        uiLocale
+      ),
+    [weather, marine, tide, selectedSpot, showWindFlow, windForecastOffset, uiLocale]
+  );
   const [prohibitedZones, setProhibitedZones] = React.useState<ProhibitedZoneFeature[]>([]);
   const [zoneReloadTick, setZoneReloadTick] = React.useState(0);
   const [isDigitizingZones, setIsDigitizingZones] = React.useState(false);
@@ -892,9 +915,9 @@ export const MapView: React.FC<MapViewProps> = ({
           setDraftSweetPos,
           showCastingArrows,
           tackleConfig,
-          weather,
-          marine,
-          tide,
+          weather: effectiveWeather,
+          marine: effectiveMarine,
+          tide: effectiveTide,
           windUnit,
           currentUnit,
           landingPoint,
@@ -1122,16 +1145,20 @@ export const MapView: React.FC<MapViewProps> = ({
           windUnit={windUnit}
           uiLocale={uiLocale}
           localAnchor={
-            selectedSpot && weather
+            selectedSpot && effectiveWeather
               ? {
                   lat: selectedSpot.lat,
                   lng: selectedSpot.lng,
-                  speedMs: weather.windSpeed,
-                  directionDeg: weather.windDirection,
+                  speedMs: effectiveWeather.windSpeed,
+                  directionDeg: effectiveWeather.windDirection,
                 }
               : null
           }
-          onClose={() => setShowWindFlow(false)}
+          onHourOffsetChange={setWindForecastOffset}
+          onClose={() => {
+            setShowWindFlow(false);
+            setWindForecastOffset(0);
+          }}
         />
       )}
 
@@ -1475,7 +1502,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
               {/* [요구사항 1] 현재 선택 채비 기준 비거리·수심·유속·바닥안착·하강속도·흘림(증량권고) 단순 표기 */}
               {(() => {
-                const currentVel = marine?.currentVelocity ?? 0.3;
+                const currentVel = effectiveMarine?.currentVelocity ?? 0.3;
                 let depthM = 5.0;
                 let isExposed = false;
                 let bearingDeg: number | undefined;
@@ -1484,8 +1511,9 @@ export const MapView: React.FC<MapViewProps> = ({
                   bearingDeg = landingPt.bearingDeg;
                   const curHr = new Date().getHours();
                   const tidePt =
-                    tide?.hourlyCurve?.find((c) => c.isCurrent || c.hour === curHr) ||
-                    tide?.hourlyCurve?.[0];
+                    effectiveTide?.hourlyCurve?.find((c) => c.isCurrent) ||
+                    effectiveTide?.hourlyCurve?.find((c) => c.hour === curHr) ||
+                    effectiveTide?.hourlyCurve?.[0];
                   const nearestSt = findNearestKhoaStation(selectedSpot.lat, selectedSpot.lng);
                   const dInfo = resolveUnifiedWaterDepth({
                     spotLat: selectedSpot.lat,
@@ -1497,7 +1525,7 @@ export const MapView: React.FC<MapViewProps> = ({
                     khoaDpwtIsAtTarget: true,
                     datumZ0: nearestSt.station.datumZ0,
                     tideHeightCm: tidePt?.height,
-                    pressureHpa: weather?.pressureHpa,
+                    pressureHpa: effectiveWeather?.pressureHpa,
                     isPredictedTide: true,
                   });
                   depthM = dInfo.realDepthM;
@@ -1510,7 +1538,7 @@ export const MapView: React.FC<MapViewProps> = ({
                   tackleConfig.baitConfig,
                   {
                     castBearingDeg: bearingDeg,
-                    currentDirectionDeg: marine?.currentDirection,
+                    currentDirectionDeg: effectiveMarine?.currentDirection,
                     peLineSize: tackleConfig.peLineSize,
                     honorFloatLayer: false,
                   }
@@ -2933,65 +2961,70 @@ export const MapView: React.FC<MapViewProps> = ({
       )}
 
       {/* [요구사항 2] 지도 좌측 상단 날씨·기온 & 수온·물때 미니 표시 (우하단 그림자, 글자 1pt 확대, '수온' 텍스트 제거) */}
-      {!contextMenuSpot && (weather || marine || tide) && (
+      {!contextMenuSpot && (effectiveWeather || effectiveMarine || effectiveTide) && (
         <div className="absolute top-2.5 left-3 z-20 flex flex-col gap-0.5 select-none pointer-events-none [text-shadow:_1.5px_1.5px_0_#000]">
           {/* 1행: 날씨 아이콘 + 기온 + 풍향/풍속 */}
-          {weather && (
+          {effectiveWeather && (
             <div className="flex items-center gap-1.5 leading-none font-bold">
-              <span className="text-sm leading-none" title={weather.weatherText}>
-                {weather.weatherCode <= 1
+              {showWindFlow && windForecastOffset > 0 && (
+                <span className="rounded bg-cyan-500/90 px-1 py-0.5 text-[9px] font-black text-slate-950 [text-shadow:none]">
+                  +{windForecastOffset}h
+                </span>
+              )}
+              <span className="text-sm leading-none" title={effectiveWeather.weatherText}>
+                {effectiveWeather.weatherCode <= 1
                   ? '☀️'
-                  : weather.weatherCode <= 3
+                  : effectiveWeather.weatherCode <= 3
                   ? '⛅'
-                  : weather.weatherCode >= 51 && weather.weatherCode <= 67
+                  : effectiveWeather.weatherCode >= 51 && effectiveWeather.weatherCode <= 67
                   ? '🌧️'
                   : '☁️'}
               </span>
 
               <span className="font-mono font-bold text-amber-300 text-[13px] leading-none">
-                {formatTempSi(weather.temp)}
+                {formatTempSi(effectiveWeather.temp)}
               </span>
 
-              <div className="flex items-center gap-1 text-cyan-300 leading-none font-bold" title={`${uiLocale === 'ja' ? '風向' : uiLocale === 'en' ? 'Wind Dir' : '풍향'} ${Math.round(windDirectionFromSi(weather.windDirection, getActiveUnitPreset().windDirectionConvention))}°`}>
+              <div className="flex items-center gap-1 text-cyan-300 leading-none font-bold" title={`${uiLocale === 'ja' ? '風向' : uiLocale === 'en' ? 'Wind Dir' : '풍향'} ${Math.round(windDirectionFromSi(effectiveWeather.windDirection, getActiveUnitPreset().windDirectionConvention))}°`}>
                 <div
                   className="w-3.5 h-3.5 flex items-center justify-center text-[10px] font-bold"
-                  style={{ transform: `rotate(${weather.windDirection}deg)` }}
+                  style={{ transform: `rotate(${effectiveWeather.windDirection}deg)` }}
                 >
                   ↓
                 </div>
                 <span className="font-mono font-bold text-[11px] leading-none">
-                  {formatWindSpeed(weather.windSpeed, windUnit)}
+                  {formatWindSpeed(effectiveWeather.windSpeed, windUnit)}
                 </span>
               </div>
             </div>
           )}
 
           {/* 2행: 수온 + 물때 + 조류 (1pt 확대한 12px, 수온 텍스트 제거, 우하단 그림자) */}
-          {(marine?.seaSurfaceTemp !== undefined || tide?.mulText || (marine?.currentVelocity !== undefined && marine.currentVelocity > 0.05)) && (
+          {(effectiveMarine?.seaSurfaceTemp !== undefined || effectiveTide?.mulText || (effectiveMarine?.currentVelocity !== undefined && effectiveMarine.currentVelocity > 0.05)) && (
             <div className="flex items-center gap-1.5 leading-none mt-0.5 font-bold">
-              {marine?.seaSurfaceTemp !== undefined && (
+              {effectiveMarine?.seaSurfaceTemp !== undefined && (
                 <span className="text-[12px] font-mono text-rose-300 font-bold leading-none flex items-center gap-0.5">
                   <span className="text-[11px]">🌡️</span>
-                  <span>{formatTempSi(marine.seaSurfaceTemp)}</span>
+                  <span>{formatTempSi(effectiveMarine.seaSurfaceTemp)}</span>
                 </span>
               )}
 
-              {tide?.mulText && (
+              {effectiveTide?.mulText && (
                 <span className="text-[12px] font-bold text-cyan-200 leading-none">
-                  {marine?.seaSurfaceTemp !== undefined ? `· ${tide.mulText}` : tide.mulText}
+                  {effectiveMarine?.seaSurfaceTemp !== undefined ? `· ${effectiveTide.mulText}` : effectiveTide.mulText}
                 </span>
               )}
 
-              {marine?.currentVelocity !== undefined && marine.currentVelocity > 0.05 && (
+              {effectiveMarine?.currentVelocity !== undefined && effectiveMarine.currentVelocity > 0.05 && (
                 <span className="text-[11px] font-bold text-emerald-300 leading-none flex items-center gap-0.5">
                   <span className="text-slate-400">·</span>
                   <div
                     className="w-3.5 h-3.5 flex items-center justify-center text-[9px] font-bold text-emerald-400"
-                    style={{ transform: `rotate(${marine.currentDirection}deg)` }}
+                    style={{ transform: `rotate(${effectiveMarine.currentDirection}deg)` }}
                   >
                     ↑
                   </div>
-                  <span className="font-mono">{formatCurrentVelocity(marine.currentVelocity, currentUnit)}</span>
+                  <span className="font-mono">{formatCurrentVelocity(effectiveMarine.currentVelocity, currentUnit)}</span>
                 </span>
               )}
             </div>

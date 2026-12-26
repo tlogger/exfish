@@ -20,6 +20,7 @@ interface WindFlowCanvasOverlayProps {
   windUnit: WindUnit;
   uiLocale: UiLocale;
   localAnchor?: LocalWindAnchor | null;
+  onHourOffsetChange?: (hourOffset: number) => void;
   onClose?: () => void;
 }
 
@@ -68,6 +69,7 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
   windUnit,
   uiLocale,
   localAnchor,
+  onHourOffsetChange,
   onClose,
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -149,15 +151,16 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
     };
   }, [center.lat, center.lng, level, rebuildScreenField]);
 
-  // 2. 시간 슬라이더(+0h ~ +24h) 변경 시 추가 API 없이 즉시 화면 벡터 필드 갱신
+  // 2. 시간 슬라이더(+0h ~ +24h) 변경 시 추가 API 없이 즉시 화면 벡터 필드 갱신 + 부모 지도(캐스팅 아크·수심 HUD) 동기화
   React.useEffect(() => {
+    onHourOffsetChange?.(hourOffset);
     rebuildScreenField();
     const canvas = canvasRef.current;
     if (canvas) {
       const ctx = canvas.getContext('2d');
       ctx?.clearRect(0, 0, canvas.width, canvas.height);
     }
-  }, [hourOffset, rebuildScreenField]);
+  }, [hourOffset, onHourOffsetChange, rebuildScreenField]);
 
   // 3. 자동 재생(+0h -> +24h 루프, 700ms/step)
   React.useEffect(() => {
