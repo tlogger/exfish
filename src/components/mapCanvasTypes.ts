@@ -148,6 +148,7 @@ export interface SharedMapCanvasProps {
   shops: FishingShop[];
   selectedShop: FishingShop | null;
   onSelectSpot: (spot: FishingSpot) => void;
+  onZoomToCluster?: (lat: number, lng: number, count: number) => void;
   onSelectShop?: (shop: FishingShop) => void;
 
   pendingNewSpot: { lat: number; lng: number } | null;

@@ -190,6 +190,7 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
         overlayViewRef.current = null;
       }
       mapRef.current = null;
+      bridgeRef.current = null;
     };
   }, [colorSchemeKey, dragTrackerRef, isMarkerClickRef, notifyViewport, retryNonce, secondaryLang]);
 

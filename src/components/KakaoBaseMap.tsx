@@ -94,6 +94,7 @@ export const KakaoBaseMap: React.FC<BaseMapProps> = ({
       ro.disconnect();
       kakaoListenersCleanupRef.current?.();
       kakaoListenersCleanupRef.current = null;
+      bridgeRef.current = null;
     };
   }, [notifyViewport]);
 

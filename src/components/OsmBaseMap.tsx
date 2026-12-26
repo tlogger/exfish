@@ -43,6 +43,8 @@ export const OsmBaseMap: React.FC<BaseMapProps> = ({
   const mapInstanceRef = React.useRef<MapLibreMap | null>(null);
   const isSyncingRef = React.useRef(false);
   const viewportListenersRef = React.useRef<Set<() => void>>(new Set());
+  const digitalZoomRef = React.useRef(digitalZoom);
+  digitalZoomRef.current = digitalZoom;
 
   const marineOptionsRef = React.useRef({
     isStrictAdmin,
@@ -202,7 +204,9 @@ export const OsmBaseMap: React.FC<BaseMapProps> = ({
     const ro =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
-            map.resize();
+            if (digitalZoomRef.current <= 1.0) {
+              map.resize();
+            }
             notifyViewport();
           })
         : null;
@@ -221,6 +225,7 @@ export const OsmBaseMap: React.FC<BaseMapProps> = ({
       ro?.disconnect();
       map.remove();
       mapInstanceRef.current = null;
+      bridgeRef.current = null;
     };
   }, [dragTrackerRef, isMarkerClickRef, notifyViewport, syncMarineOverlays]);
 

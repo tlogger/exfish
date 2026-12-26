@@ -909,6 +909,10 @@ export const MapView: React.FC<MapViewProps> = ({
           isCoarsePointer,
           skipAutoRecenterRef,
           onOpenDetail,
+          onZoomToCluster: (lat, lng) => {
+            setCenter(normalizeWgs84Center({ lat, lng }));
+            setLevel((prev) => Math.max(4, prev - 3));
+          },
           prohibitedZones,
           currentUser,
           onZonesMutated: () => setZoneReloadTick((t) => t + 1),

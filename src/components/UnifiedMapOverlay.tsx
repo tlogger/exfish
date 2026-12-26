@@ -26,6 +26,7 @@ import {
   CASTING_BEARINGS,
   type SharedMapCanvasProps,
 } from './mapCanvasTypes';
+import { clusterProjectedSpots, type ProjectedSpotItem } from '../utils/spotClustering';
 
 const SCOPE_LABELS: Record<string, string> = {
   all_year: '연중 제한',
@@ -56,6 +57,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
   shops,
   selectedShop,
   onSelectSpot,
+  onZoomToCluster,
   onSelectShop,
   pendingNewSpot,
   setPendingNewSpot,
@@ -121,6 +123,9 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
   const [zoneFeedbackMsg, setZoneFeedbackMsg] = React.useState<string | null>(null);
   const isAdmin = isStrictPaedrosAdmin(currentUser);
 
+  const subscribedBridgeRef = React.useRef<typeof bridgeRef.current>(null);
+  const unsubViewportRef = React.useRef<(() => void) | null>(null);
+
   const scheduleReproject = React.useCallback(() => {
     if (rafIdRef.current !== null) return;
     rafIdRef.current = requestAnimationFrame(() => {
@@ -129,29 +134,46 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
     });
   }, []);
 
+  // 브릿지 객체 교체(React.lazy OsmBaseMap 마운트 / 지도 프로바이더 전환 / digitalZoom 갱신) 즉시 감지 및 재구독
+  // -> 이전 엔진의 죽은 브릿지에 매달려 OSM 패닝 시 1~2초 지연되던 시차 원천 해결
   React.useEffect(() => {
-    let unsub: (() => void) | null = null;
-    let retryTimer: number | null = null;
+    let pollTimer: number | null = null;
 
-    const attach = () => {
-      if (bridgeRef.current) {
-        unsub = bridgeRef.current.subscribeViewport(scheduleReproject);
+    const syncSubscription = () => {
+      const currentBridge = bridgeRef.current;
+      if (currentBridge && currentBridge !== subscribedBridgeRef.current) {
+        unsubViewportRef.current?.();
+        subscribedBridgeRef.current = currentBridge;
+        unsubViewportRef.current = currentBridge.subscribeViewport(scheduleReproject);
         scheduleReproject();
-      } else {
-        retryTimer = window.setTimeout(attach, 50);
+      } else if (!currentBridge && subscribedBridgeRef.current) {
+        unsubViewportRef.current?.();
+        unsubViewportRef.current = null;
+        subscribedBridgeRef.current = null;
+      }
+      if (!bridgeRef.current) {
+        pollTimer = window.setTimeout(syncSubscription, 40);
       }
     };
-    attach();
+
+    syncSubscription();
 
     return () => {
-      unsub?.();
-      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      if (pollTimer !== null) window.clearTimeout(pollTimer);
+    };
+  }, [bridgeRef, mapProvider, digitalZoom, center.lat, center.lng, level, scheduleReproject]);
+
+  React.useEffect(() => {
+    return () => {
+      unsubViewportRef.current?.();
+      unsubViewportRef.current = null;
+      subscribedBridgeRef.current = null;
       if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);
         rafIdRef.current = null;
       }
     };
-  }, [bridgeRef, mapProvider, scheduleReproject]);
+  }, []);
 
   // center/level/digitalZoom 변경 시 즉시 재투영 예약
   React.useEffect(() => {
@@ -164,7 +186,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
     bridge ? bridge.metersToPixels(lat, lng, meters) : 0;
   const containerSize = bridge ? bridge.getContainerSize() : null;
 
-  const isInViewport = (pt: { x: number; y: number } | null, margin = 140) => {
+  const isInViewport = (pt: { x: number; y: number } | null, margin = Math.round(220 * Math.max(1, digitalZoom))) => {
     if (!pt) return false;
     if (!containerSize || containerSize.width <= 0 || containerSize.height <= 0) return true;
     return (
@@ -180,10 +202,14 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
     return valid.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   };
 
-  // 디지털 줌 역스케일링 스타일 (지도는 확대되고 뱃지/아이콘은 선명한 원본 크기 유지)
+  // 디지털 줌 역스케일링 스타일 (지도는 확대되고 뱃지/아이콘은 선명한 원본 크기 유지, WebGL z-fighting 차단)
   const counterScaleStyle: React.CSSProperties | undefined =
     digitalZoom > 1.0
-      ? { transform: `scale(${(1 / digitalZoom).toFixed(4)})`, transformOrigin: 'center center' }
+      ? {
+          transform: `translate3d(0, 0, 0) scale(${(1 / digitalZoom).toFixed(4)})`,
+          transformOrigin: 'center center',
+          backfaceVisibility: 'hidden',
+        }
       : undefined;
 
   const handleZoneFlag = async () => {
@@ -570,7 +596,10 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
 
   return (
     <>
-      <div className="absolute inset-0 z-20 pointer-events-none overflow-hidden">
+      <div
+        className={`absolute inset-0 z-[30] pointer-events-none ${digitalZoom > 1.0 ? 'overflow-visible' : 'overflow-hidden'}`}
+        style={{ transform: 'translate3d(0, 0, 0)', willChange: 'transform' }}
+      >
         {/* ==================== SVG 벡터 레이어 ==================== */}
         <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
           <defs>
@@ -1256,121 +1285,178 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
             </div>
           )}
 
-          {/* 7. 등록된 포인트 커스텀 핀 (MaterialSpotMarker - VWorld·카카오맵 100% 동일) */}
-          {displayedSpots.map((spot) => {
-            if (microAdjustSpot?.id === spot.id) return null;
-            const pt = project(spot.lat, spot.lng);
-            const isSelected = selectedSpot?.id === spot.id;
-            if (!isSelected && !isInViewport(pt)) return null;
-            if (!pt) return null;
-            const isFavorited = favoriteSpotIds.includes(spot.id);
+          {/* 7. 등록된 포인트 커스텀 핀 & 밀집 구간 자동 클러스터링 (줌 아웃 시 개수 배지, 줌 인 시 세부 핀) */}
+          {(() => {
+            const projectedSpots: ProjectedSpotItem[] = [];
+            for (const spot of displayedSpots) {
+              if (microAdjustSpot?.id === spot.id) continue;
+              const pt = project(spot.lat, spot.lng);
+              if (!pt) continue;
+              const isSelected = selectedSpot?.id === spot.id;
+              if (!isSelected && !isInViewport(pt)) continue;
+              projectedSpots.push({
+                spot,
+                x: pt.x,
+                y: pt.y,
+                isSelected,
+                isFavorited: favoriteSpotIds.includes(spot.id),
+              });
+            }
 
-            return (
-              <div
-                key={`spot-unified-${spot.id}`}
-                style={{
-                  position: 'absolute',
-                  left: pt.x,
-                  top: pt.y,
-                  transform: 'translate(-50%, -50%)',
-                  zIndex: isSelected ? 45 : 25,
-                }}
-              >
+            const clusteredItems = clusterProjectedSpots(projectedSpots, level, digitalZoom);
+
+            return clusteredItems.map((entry) => {
+              if (entry.kind === 'cluster') {
+                const sizeClass =
+                  entry.count >= 10
+                    ? 'w-11 h-11 text-sm bg-indigo-600/95 border-indigo-300 shadow-indigo-500/40'
+                    : entry.count >= 5
+                    ? 'w-10 h-10 text-xs bg-sky-600/95 border-sky-300 shadow-sky-500/40'
+                    : 'w-9 h-9 text-xs bg-cyan-600/95 border-cyan-200 shadow-cyan-500/40';
+
+                return (
+                  <div
+                    key={entry.id}
+                    style={{
+                      position: 'absolute',
+                      left: entry.x,
+                      top: entry.y,
+                      transform: 'translate3d(-50%, -50%, 0)',
+                      zIndex: 32,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      style={counterScaleStyle}
+                      onClick={(e) => {
+                        if (isMeasuringDistance) return;
+                        e.stopPropagation();
+                        isMarkerClickRef.current = true;
+                        onZoomToCluster?.(entry.lat, entry.lng, entry.count);
+                      }}
+                      className={`relative flex items-center justify-center rounded-full border-2 font-extrabold text-white shadow-xl transition-transform hover:scale-110 active:scale-95 select-none ${sizeClass} ${
+                        isMeasuringDistance ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
+                      }`}
+                      title={`${entry.count}개 포인트 그룹 (클릭 시 확대)`}
+                    >
+                      <span>{entry.count}</span>
+                      {entry.hasFavorite && (
+                        <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-amber-400 border border-slate-950" />
+                      )}
+                    </button>
+                  </div>
+                );
+              }
+
+              const { spot, x, y, isSelected, isFavorited } = entry.item;
+
+              return (
                 <div
-                  style={counterScaleStyle}
-                  onPointerDown={(e) => {
-                    if (isMeasuringDistance) return;
-                    e.stopPropagation();
-                    isLongPressTriggeredRef.current = false;
-                    if (activeTouchCountRef.current > 1 || Date.now() - lastMultiTouchAtRef.current < 600) {
-                      return;
-                    }
-                    pressStartPosRef.current = { x: e.clientX, y: e.clientY };
-                    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
-                    longPressTimerRef.current = setTimeout(() => {
-                      longPressTimerRef.current = null;
-                      if (activeTouchCountRef.current > 1 || Date.now() - lastMultiTouchAtRef.current < 600) return;
-                      isLongPressTriggeredRef.current = true;
+                  key={`spot-unified-${spot.id}`}
+                  style={{
+                    position: 'absolute',
+                    left: x,
+                    top: y,
+                    transform: 'translate3d(-50%, -50%, 0)',
+                    zIndex: isSelected ? 45 : 25,
+                  }}
+                >
+                  <div
+                    style={counterScaleStyle}
+                    onPointerDown={(e) => {
+                      if (isMeasuringDistance) return;
+                      e.stopPropagation();
+                      isLongPressTriggeredRef.current = false;
+                      if (activeTouchCountRef.current > 1 || Date.now() - lastMultiTouchAtRef.current < 600) {
+                        return;
+                      }
+                      pressStartPosRef.current = { x: e.clientX, y: e.clientY };
+                      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+                      longPressTimerRef.current = setTimeout(() => {
+                        longPressTimerRef.current = null;
+                        if (activeTouchCountRef.current > 1 || Date.now() - lastMultiTouchAtRef.current < 600) return;
+                        isLongPressTriggeredRef.current = true;
+                        isMarkerClickRef.current = true;
+                        onOpenContextMenu(spot);
+                        triggerHaptic('medium');
+                      }, 500);
+                    }}
+                    onPointerMove={(e) => {
+                      const start = pressStartPosRef.current;
+                      if (start && longPressTimerRef.current && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
+                        clearTimeout(longPressTimerRef.current);
+                        longPressTimerRef.current = null;
+                      }
+                    }}
+                    onPointerUp={() => {
+                      if (longPressTimerRef.current) {
+                        clearTimeout(longPressTimerRef.current);
+                        longPressTimerRef.current = null;
+                      }
+                    }}
+                    onPointerCancel={() => {
+                      if (longPressTimerRef.current) {
+                        clearTimeout(longPressTimerRef.current);
+                        longPressTimerRef.current = null;
+                      }
+                    }}
+                    onPointerLeave={() => {
+                      if (longPressTimerRef.current) {
+                        clearTimeout(longPressTimerRef.current);
+                        longPressTimerRef.current = null;
+                      }
+                    }}
+                    onDoubleClick={(e) => {
+                      if (isMeasuringDistance || isCoarsePointer) return;
+                      e.stopPropagation();
                       isMarkerClickRef.current = true;
                       onOpenContextMenu(spot);
-                      triggerHaptic('medium');
-                    }, 500);
-                  }}
-                  onPointerMove={(e) => {
-                    const start = pressStartPosRef.current;
-                    if (start && longPressTimerRef.current && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
-                      clearTimeout(longPressTimerRef.current);
-                      longPressTimerRef.current = null;
-                    }
-                  }}
-                  onPointerUp={() => {
-                    if (longPressTimerRef.current) {
-                      clearTimeout(longPressTimerRef.current);
-                      longPressTimerRef.current = null;
-                    }
-                  }}
-                  onPointerCancel={() => {
-                    if (longPressTimerRef.current) {
-                      clearTimeout(longPressTimerRef.current);
-                      longPressTimerRef.current = null;
-                    }
-                  }}
-                  onPointerLeave={() => {
-                    if (longPressTimerRef.current) {
-                      clearTimeout(longPressTimerRef.current);
-                      longPressTimerRef.current = null;
-                    }
-                  }}
-                  onDoubleClick={(e) => {
-                    if (isMeasuringDistance || isCoarsePointer) return;
-                    e.stopPropagation();
-                    isMarkerClickRef.current = true;
-                    onOpenContextMenu(spot);
-                  }}
-                  onContextMenu={(e) => {
-                    if (isMeasuringDistance) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    isMarkerClickRef.current = true;
-                    onOpenContextMenu(spot);
-                  }}
-                  onClick={(e) => {
-                    if (isMeasuringDistance) return;
-                    e.stopPropagation();
-                    isMarkerClickRef.current = true;
-                    if (isLongPressTriggeredRef.current) {
-                      isLongPressTriggeredRef.current = false;
-                      return;
-                    }
-                    if (Date.now() - lastMultiTouchAtRef.current < 600) return;
-                    setPendingNewSpot(null);
-                    setContextMenuSpot(null);
-                    skipAutoRecenterRef.current = true;
-                    if (onOpenDetail) {
-                      onOpenDetail(spot);
-                    } else {
-                      onSelectSpot(spot);
-                    }
-                  }}
-                  className={`relative flex items-center justify-center group select-none ${
-                    isMeasuringDistance ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
-                  }`}
-                  title={`${spot.name} (클릭: 선택/상세, 길게 누르거나 더블클릭: 메뉴)`}
-                >
-                  <MaterialSpotMarker
-                    methods={spot.fishing_methods}
-                    isSelected={isSelected}
-                    isFavorited={isFavorited}
-                  />
-                  <div className="absolute top-full mt-1.5 flex flex-col items-center">
-                    <span className="px-2 py-0.5 rounded-lg bg-slate-950/95 border border-slate-700/80 text-[11px] sm:text-xs text-white font-bold whitespace-nowrap shadow-xl">
-                      {spot.name}
-                    </span>
+                    }}
+                    onContextMenu={(e) => {
+                      if (isMeasuringDistance) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      isMarkerClickRef.current = true;
+                      onOpenContextMenu(spot);
+                    }}
+                    onClick={(e) => {
+                      if (isMeasuringDistance) return;
+                      e.stopPropagation();
+                      isMarkerClickRef.current = true;
+                      if (isLongPressTriggeredRef.current) {
+                        isLongPressTriggeredRef.current = false;
+                        return;
+                      }
+                      if (Date.now() - lastMultiTouchAtRef.current < 600) return;
+                      setPendingNewSpot(null);
+                      setContextMenuSpot(null);
+                      skipAutoRecenterRef.current = true;
+                      if (onOpenDetail) {
+                        onOpenDetail(spot);
+                      } else {
+                        onSelectSpot(spot);
+                      }
+                    }}
+                    className={`relative flex items-center justify-center group select-none ${
+                      isMeasuringDistance ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
+                    }`}
+                    title={`${spot.name} (클릭: 선택/상세, 길게 누르거나 더블클릭: 메뉴)`}
+                  >
+                    <MaterialSpotMarker
+                      methods={spot.fishing_methods}
+                      isSelected={isSelected}
+                      isFavorited={isFavorited}
+                    />
+                    <div className="absolute top-full mt-1.5 flex flex-col items-center">
+                      <span className="px-2 py-0.5 rounded-lg bg-slate-950/95 border border-slate-700/80 text-[11px] sm:text-xs text-white font-bold whitespace-nowrap shadow-xl">
+                        {spot.name}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            });
+          })()}
 
           {/* 8. 공용 낚시점 마커 */}
           {shops.map((shop) => {

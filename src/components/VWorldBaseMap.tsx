@@ -123,6 +123,7 @@ export const VWorldBaseMap: React.FC<BaseMapProps> = ({
       mapInstanceRef.current = null;
       baseLayerGroupRef.current = null;
       encLayerRef.current = null;
+      bridgeRef.current = null;
     };
   }, [dragTrackerRef, isMarkerClickRef, notifyViewport]);
 
