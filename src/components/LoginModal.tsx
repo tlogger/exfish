@@ -18,6 +18,7 @@ import { hasGoogleMapsApiKey } from '../utils/googleMapsLoader';
 import { startSocialAuth, isUserAdmin, type AuthProvider } from '../services/oauthService';
 import { APP_VERSION } from '../version';
 import type { UiLocale } from '../core/config/countryManifest';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
 import { t } from '../i18n';
 
 export interface AuthUser {
@@ -698,31 +699,35 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           ) : (
             /* 미로그인 상태: 소셜 원클릭 로그인 */
             <div className="space-y-4">
-              {/* 소셜 로그인 버튼 그룹 */}
+              {/* 소셜 로그인 버튼 그룹 (한국: 네이버·카카오·구글 / 일본·해외: 구글 단독) */}
               <div className="space-y-2.5">
-                {/* 네이버 버튼 */}
-                <button
-                  type="button"
-                  onClick={() => handleSocialAuth('naver')}
-                  className="w-full py-2.5 px-4 bg-[#03C75A] hover:bg-[#02b350] text-white font-bold rounded-xl transition shadow flex items-center justify-center gap-2.5 cursor-pointer active:scale-98"
-                >
-                  <svg className="w-4 h-4 fill-white shrink-0" viewBox="0 0 24 24">
-                    <path d="M16.273 12.845L7.37 0H0v24h7.727V11.155L16.63 24H24V0h-7.727v12.845z"/>
-                  </svg>
-                  <span>{LL.naver}</span>
-                </button>
+                {getCachedAppConfig().homeRegion === 'KR' && (
+                  <>
+                    {/* 네이버 버튼 */}
+                    <button
+                      type="button"
+                      onClick={() => handleSocialAuth('naver')}
+                      className="w-full py-2.5 px-4 bg-[#03C75A] hover:bg-[#02b350] text-white font-bold rounded-xl transition shadow flex items-center justify-center gap-2.5 cursor-pointer active:scale-98"
+                    >
+                      <svg className="w-4 h-4 fill-white shrink-0" viewBox="0 0 24 24">
+                        <path d="M16.273 12.845L7.37 0H0v24h7.727V11.155L16.63 24H24V0h-7.727v12.845z"/>
+                      </svg>
+                      <span>{LL.naver}</span>
+                    </button>
 
-                {/* 카카오 버튼 */}
-                <button
-                  type="button"
-                  onClick={() => handleSocialAuth('kakao')}
-                  className="w-full py-2.5 px-4 bg-[#FEE500] hover:bg-[#ebd300] text-[#191919] font-bold rounded-xl transition shadow flex items-center justify-center gap-2.5 cursor-pointer active:scale-98"
-                >
-                  <svg className="w-4 h-4 fill-[#191919] shrink-0" viewBox="0 0 24 24">
-                    <path d="M12 3c-4.97 0-9 3.185-9 7.115 0 2.557 1.708 4.8 4.27 6.054l-.87 3.23c-.08.3.18.57.46.45l3.87-2.54c.42.05.85.08 1.27.08 4.97 0 9-3.185 9-7.115C21 6.185 16.97 3 12 3z"/>
-                  </svg>
-                  <span>{LL.kakao}</span>
-                </button>
+                    {/* 카카오 버튼 */}
+                    <button
+                      type="button"
+                      onClick={() => handleSocialAuth('kakao')}
+                      className="w-full py-2.5 px-4 bg-[#FEE500] hover:bg-[#ebd300] text-[#191919] font-bold rounded-xl transition shadow flex items-center justify-center gap-2.5 cursor-pointer active:scale-98"
+                    >
+                      <svg className="w-4 h-4 fill-[#191919] shrink-0" viewBox="0 0 24 24">
+                        <path d="M12 3c-4.97 0-9 3.185-9 7.115 0 2.557 1.708 4.8 4.27 6.054l-.87 3.23c-.08.3.18.57.46.45l3.87-2.54c.42.05.85.08 1.27.08 4.97 0 9-3.185 9-7.115C21 6.185 16.97 3 12 3z"/>
+                      </svg>
+                      <span>{LL.kakao}</span>
+                    </button>
+                  </>
+                )}
 
                 {/* 구글 버튼 */}
                 <button

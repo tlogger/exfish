@@ -689,11 +689,11 @@ export function calculateAerodynamicCastingDrift(
   });
 
   const scaleToBase = simCalm.distX > 1 ? baseDistanceM / simCalm.distX : 1.0;
-  const effectiveDist = Math.max(5, Math.round(simWind.distX * scaleToBase));
+  const effectiveDist = Math.max(2, Math.round(simWind.distX * scaleToBase));
   const flightTimeSec = Math.round(simWind.flightTime * Math.sqrt(scaleToBase) * 10) / 10;
 
   const rawDriftY = simWind.driftY * Math.pow(scaleToBase, 1.5);
-  const driftM = Math.min(effectiveDist * 0.45, Math.abs(rawDriftY));
+  const driftM = Math.min(baseDistanceM * 0.45, Math.abs(rawDriftY));
   const signedDrift = rawDriftY >= 0 ? driftM : -driftM;
 
   const radTarget = (targetBearingDeg * Math.PI) / 180;
@@ -704,7 +704,12 @@ export function calculateAerodynamicCastingDrift(
   const xActual = xTarget + signedDrift * Math.sin(radNormal);
   const yActual = yTarget + signedDrift * Math.cos(radNormal);
 
-  const actualDistanceM = Math.round(Math.sqrt(xActual * xActual + yActual * yActual));
+  // 순수 직선 착수 거리: 횡풍 시 배부름 편류(signedDrift)로 인해 무풍 비거리보다 길어지는 피타고라스 왜곡 차단
+  const rawHypotDist = Math.round(Math.sqrt(xActual * xActual + yActual * yActual));
+  const actualDistanceM =
+    headwindMps <= 0.1
+      ? Math.min(baseDistanceM, Math.max(effectiveDist, Math.round(effectiveDist * 0.6 + rawHypotDist * 0.4)))
+      : rawHypotDist;
   const actualBearingRad = Math.atan2(xActual, yActual);
   const actualBearingDeg = Math.round(((actualBearingRad * 180) / Math.PI + 360) % 360);
 

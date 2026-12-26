@@ -474,10 +474,21 @@ export function simulateCast3D(input: CastSimInput): CastSimResult {
     const fdl_z =
       -0.25 * rho_a * (0.02 * Math.PI * d_line * s * Math.abs(vt_s) * vt_z + 1.15 * d_line * s * vn_mag * vn_z);
 
+    // 횡풍/사선풍에 의한 원줄 배부름(Line Belly) 카테너리 인장 역견인력:
+    // 바람이 방출된 원줄(길이 s)을 옆으로 밀어 활처럼 휘게 만들면, 그 풍압의 일부가 라인 장력(T_belly)으로 전환되어
+    // 특히 저그램(1~5g) 지그헤드의 전진 비거리를 현저히 감축시킴 (무풍 시 vn_wind=0 -> 영향 0)
+    const wm_dot_u = wm[0] * ulx + wm[1] * uly + wm[2] * ulz;
+    const wm_nx = wm[0] - wm_dot_u * ulx;
+    const wm_ny = wm[1] - wm_dot_u * uly;
+    const wm_nz = wm[2] - wm_dot_u * ulz;
+    const wm_n_mag = Math.hypot(wm_nx, wm_ny, wm_nz);
+    const T_belly = 0.28 * 0.5 * rho_a * 1.15 * d_line * s * wm_n_mag * wm_n_mag;
+    const T_total = T_guide + T_belly;
+
     const mass_eff = m + 0.33 * lambda * s;
-    const ax = (fdr_x - T_guide * ulx + fdl_x) / mass_eff;
-    const ay = (fdr_y - T_guide * uly + fdl_y) / mass_eff;
-    const az = (-(m + 0.5 * lambda * s) * G + fdr_z - T_guide * ulz + fdl_z) / mass_eff;
+    const ax = (fdr_x - T_total * ulx + fdl_x) / mass_eff;
+    const ay = (fdr_y - T_total * uly + fdl_y) / mass_eff;
+    const az = (-(m + 0.5 * lambda * s) * G + fdr_z - T_total * ulz + fdl_z) / mass_eff;
     return [vx, vy, vz, ax, ay, az, v_pay];
   };
 

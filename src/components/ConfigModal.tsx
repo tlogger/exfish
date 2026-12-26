@@ -274,28 +274,38 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                     ? 'Sign in to sync your spots and catch logs across devices.'
                     : '로그인하면 포인트·조과 기록을 클라우드에 안전하게 동기화할 수 있습니다.'}
               </p>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className={config.homeRegion === 'KR' ? 'grid grid-cols-3 gap-1.5' : 'grid grid-cols-1'}>
                 <button
                   type="button"
                   onClick={() => handleSocialLogin('google')}
                   className="rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 py-1.5 text-[11px] font-bold text-white transition"
                 >
-                  Google
+                  {config.homeRegion === 'KR'
+                    ? 'Google'
+                    : locale === 'ja'
+                      ? 'Googleアカウントでログイン'
+                      : locale === 'en'
+                        ? 'Continue with Google'
+                        : 'Google 계정으로 로그인'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleSocialLogin('kakao')}
-                  className="rounded-lg border border-yellow-500/40 bg-yellow-400/90 hover:bg-yellow-300 py-1.5 text-[11px] font-bold text-slate-950 transition"
-                >
-                  Kakao
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSocialLogin('naver')}
-                  className="rounded-lg border border-emerald-500/40 bg-emerald-500/90 hover:bg-emerald-400 py-1.5 text-[11px] font-bold text-slate-950 transition"
-                >
-                  Naver
-                </button>
+                {config.homeRegion === 'KR' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleSocialLogin('kakao')}
+                      className="rounded-lg border border-yellow-500/40 bg-yellow-400/90 hover:bg-yellow-300 py-1.5 text-[11px] font-bold text-slate-950 transition"
+                    >
+                      Kakao
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSocialLogin('naver')}
+                      className="rounded-lg border border-emerald-500/40 bg-emerald-500/90 hover:bg-emerald-400 py-1.5 text-[11px] font-bold text-slate-950 transition"
+                    >
+                      Naver
+                    </button>
+                  </>
+                )}
               </div>
               {authError && <p className="text-[11px] text-rose-400">{authError}</p>}
             </div>
