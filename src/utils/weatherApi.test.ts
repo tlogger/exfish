@@ -28,6 +28,7 @@ describe('weatherApi Open-Meteo 방어 및 CDN 프록시 라우팅', () => {
   beforeEach(() => {
     resetOpenMeteoClientState();
     vi.clearAllMocks();
+    vi.mocked(isNativePlatform).mockReturnValue(false);
   });
 
   afterEach(() => {
@@ -334,5 +335,53 @@ describe('weatherApi Open-Meteo 방어 및 CDN 프록시 라우팅', () => {
     expect(incheon.weather.temp).toBe(-1.3);
     expect(incheon.marine.seaSurfaceTemp).toBe(11.2);
     expect(incheon.marine.currentVelocity).toBe(1.0); // 3.6 km/h -> 1.0 m/s
+  });
+
+  it('브라우저 프록시(/api-openmeteo/forecast)가 타임아웃·네트워크 오류를 던져도 Open-Meteo 직접 URL로 자동 우회해 2m/s 더미 폴백을 방지한다', async () => {
+    vi.stubGlobal('window', { location: { protocol: 'https:' } });
+
+    const calledUrls: string[] = [];
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      const u = String(url);
+      calledUrls.push(u);
+      if (u.startsWith('/api-openmeteo/forecast')) {
+        return Promise.reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            utc_offset_seconds: 32400,
+            current: {
+              temperature_2m: 0.4,
+              relative_humidity_2m: 58,
+              apparent_temperature: -5.2,
+              weather_code: 2,
+              wind_speed_10m: 13.2,
+              wind_direction_10m: 310,
+              wind_gusts_10m: 17.5,
+              surface_pressure: 1018,
+            },
+            hourly: {
+              time: ['2026-12-26T12:00', '2026-12-26T13:00'],
+              temperature_2m: [0.4, 0.8],
+              precipitation_probability: [10, 10],
+              weather_code: [2, 1],
+              wind_speed_10m: [13.2, 12.6],
+              wind_direction_10m: [310, 315],
+              wind_gusts_10m: [17.5, 16.8],
+              surface_pressure: [1018, 1018],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const res = await fetchWeatherData(34.65597, 129.47447);
+    expect(res.windSpeed).toBe(13.2);
+    expect(res.hourly.windSpeed).toEqual([13.2, 12.6]);
+    expect(calledUrls.some((u) => u.startsWith('/api-openmeteo/forecast'))).toBe(true);
+    expect(calledUrls.some((u) => u.startsWith('https://api.open-meteo.com/v1/forecast'))).toBe(true);
   });
 });

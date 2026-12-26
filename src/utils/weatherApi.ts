@@ -99,11 +99,11 @@ const memoryMarineCache = new Map<string, CachedItem<MarineData>>();
 const inFlightMarineRequests = new Map<string, Promise<MarineData>>();
 
 const WEATHER_CACHE_TTL_MS = 15 * 60 * 1000; // 15분 캐시
-const OPEN_METEO_TIMEOUT_MS = 6000;
-const OPEN_METEO_FAILURE_CACHE_MS = 2 * 60 * 1000; // 실패 시 2분 메모리 네거티브 캐시
+const OPEN_METEO_TIMEOUT_MS = 8500; // Vercel 프록시 업스트림 타임아웃(7000ms)보다 여유 확보
+const OPEN_METEO_FAILURE_CACHE_MS = 15 * 1000; // 실패 시 15초 단기 네거티브 캐시 (2분간 2m/s 고착 방지)
 const OPEN_METEO_CIRCUIT_THRESHOLD = 3; // 연속 3회 실패 시 서킷 오픈
-const OPEN_METEO_CIRCUIT_OPEN_MS = 3 * 60 * 1000; // 서킷 오픈 유지 3분
-const OPEN_METEO_PROXY_FALLBACK_OPEN_MS = 5 * 60 * 1000; // 네이티브 프록시 429/5xx 시 5분 직접 호출 폴백
+const OPEN_METEO_CIRCUIT_OPEN_MS = 30 * 1000; // 서킷 오픈 유지 30초 (장기 2m/s 고착 방지)
+const OPEN_METEO_PROXY_FALLBACK_OPEN_MS = 5 * 60 * 1000; // 프록시 429/5xx/타임아웃 시 5분 직접 호출 폴백
 const MAX_CONCURRENT_OPEN_METEO = 4;
 
 type OpenMeteoEndpoint = 'forecast' | 'marine';
@@ -240,6 +240,27 @@ async function fetchOpenMeteoWithGuard(endpoint: OpenMeteoEndpoint, url: string)
       }
       return res;
     } catch (err) {
+      // 프록시 타임아웃·네트워크 오류 시에도 Open-Meteo 직접 URL로 1회 자동 우회 (지도 바람 레이어와 동일 탄력성)
+      if (isProxyUrl && !isCommercialOpenMeteoEnabled()) {
+        proxyFb.failures++;
+        if (proxyFb.failures >= OPEN_METEO_CIRCUIT_THRESHOLD) {
+          proxyFb.openUntil = Date.now() + OPEN_METEO_PROXY_FALLBACK_OPEN_MS;
+        }
+        const qIdx = url.indexOf('?');
+        if (qIdx >= 0) {
+          const directUrl = `${getDirectOpenMeteoEndpointUrl(endpoint)}${url.slice(qIdx)}`;
+          try {
+            const directSignal = createTimeoutSignal(OPEN_METEO_TIMEOUT_MS);
+            const directRes = await fetch(directUrl, directSignal ? { signal: directSignal } : undefined);
+            if (directRes.ok) {
+              proxyFb.openUntil = Date.now() + OPEN_METEO_PROXY_FALLBACK_OPEN_MS;
+              st.failures = 0;
+              st.openUntil = 0;
+              return directRes;
+            }
+          } catch {}
+        }
+      }
       st.failures++;
       if (st.failures >= OPEN_METEO_CIRCUIT_THRESHOLD) {
         st.openUntil = Date.now() + OPEN_METEO_CIRCUIT_OPEN_MS;
