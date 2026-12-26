@@ -275,24 +275,30 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
     setPendingGps(null);
 
     try {
-      // 1. 스트림 소실 방지를 위해 EXIF GPS 분석을 가장 먼저 수행
+      // 1. 스트림 소실 방지를 위해 EXIF GPS 분석을 가장 먼저 수행하고 즉시 UI 상태에 반영
+      //    (후속 이미지 압축/스토리지 업로드 실패나 지연으로 GPS 좌표가 유실되는 문제 원천 차단)
       const res = await extractExifFromImage(file);
+      const hasGps = res.lat != null && res.lng != null && !isNaN(res.lat) && !isNaN(res.lng);
 
-      // 2. 고화질 압축 후 Supabase Storage(exfish-photos) 업로드 (오프라인/실패 시 Base64 폴백)
-      const dataUrl = await compressImageFile(file);
-      if (dataUrl) {
-        const { uploadPhotoToStorage } = await import('../utils/cloudDb');
-        const uploadedUrl = await uploadPhotoToStorage(dataUrl, 'fishing_spots');
-        setPhotoUrls((prev) => [...prev, uploadedUrl]);
-      }
-
-      if (res.lat != null && res.lng != null && !isNaN(res.lat) && !isNaN(res.lng)) {
-        setPendingGps({ lat: res.lat, lng: res.lng });
-        setExifSuccessMsg(`📍 사진에서 GPS 좌표(위도 ${res.lat.toFixed(5)}, 경도 ${res.lng.toFixed(5)})가 감지되었습니다!`);
+      if (hasGps) {
+        setPendingGps({ lat: res.lat!, lng: res.lng! });
+        setExifSuccessMsg(`📍 사진에서 GPS 좌표(위도 ${res.lat!.toFixed(5)}, 경도 ${res.lng!.toFixed(5)})가 감지되었습니다!`);
       } else {
         setExifSuccessMsg(
-          'ℹ️ 선택된 사진에 GPS 태그가 없습니다. (안드로이드 갤러리 위치보호·구글포토 클라우드 축소본·카톡 전송본인 경우 우측 [📁 원본 파일로 선택]에서 카메라 원본(DCIM)을 선택해 주세요.)'
+          'ℹ️ 선택된 사진에 GPS 태그가 없습니다. (안드로이드 갤러리 위치보호·구글포토 클라우드 축소본·카톡 전송본인 경우 우측 [📁 원본 파일로 선택]에서 내 파일(DCIM/Camera)의 원본을 선택해 주세요.)'
         );
+      }
+
+      // 2. 고화질 압축 후 Supabase Storage(exfish-photos) 업로드 (압축/업로드 실패해도 추출된 GPS는 유지)
+      try {
+        const dataUrl = await compressImageFile(file);
+        if (dataUrl) {
+          const { uploadPhotoToStorage } = await import('../utils/cloudDb');
+          const uploadedUrl = await uploadPhotoToStorage(dataUrl, 'fishing_spots');
+          setPhotoUrls((prev) => [...prev, uploadedUrl]);
+        }
+      } catch (uploadErr) {
+        console.warn('[SpotFormModal] Photo compress/upload failed (GPS preserved):', uploadErr);
       }
     } catch {
       setExifSuccessMsg('사진을 분석하는 중 오류가 발생했습니다.');
@@ -406,7 +412,7 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
                 <span>{L.pickOrig}</span>
                 <input
                   type="file"
-                  accept=".jpg,.jpeg,.png,.heic,.webp,application/octet-stream"
+                  accept="application/octet-stream,image/*,.jpg,.jpeg,.png,.heic,.webp"
                   onChange={handlePhotoUpload}
                   className="hidden"
                 />

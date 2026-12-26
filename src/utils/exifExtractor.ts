@@ -156,7 +156,7 @@ function scanBinaryExifAndXmp(buffer: ArrayBuffer): {
 } {
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
-  const maxScan = Math.min(bytes.length, 1024 * 1024); // 최대 앞쪽 1MB 스캔
+  const maxScan = Math.min(bytes.length, 4 * 1024 * 1024); // 최대 앞쪽 4MB 스캔 (초고화소/HEIC/모션포토 대응)
 
   let foundLat: number | undefined;
   let foundLng: number | undefined;

@@ -316,12 +316,16 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
       // 1. 스트림 소실 방지를 위해 EXIF GPS/일시 분석을 가장 먼저 수행
       const res = await extractExifFromImage(file);
 
-      // 2. 고화질 압축 후 Supabase Storage(exfish-photos) 업로드 (오프라인/실패 시 Base64 폴백)
-      const dataUrl = await compressImageFile(file);
-      if (dataUrl) {
-        const { uploadPhotoToStorage } = await import('../utils/cloudDb');
-        const uploadedUrl = await uploadPhotoToStorage(dataUrl, 'catch_logs');
-        setPhotoUrl(uploadedUrl);
+      // 2. 고화질 압축 후 Supabase Storage(exfish-photos) 업로드 (압축/업로드 실패해도 EXIF GPS/일시는 유지)
+      try {
+        const dataUrl = await compressImageFile(file);
+        if (dataUrl) {
+          const { uploadPhotoToStorage } = await import('../utils/cloudDb');
+          const uploadedUrl = await uploadPhotoToStorage(dataUrl, 'catch_logs');
+          setPhotoUrl(uploadedUrl);
+        }
+      } catch (uploadErr) {
+        console.warn('[CatchLogModal] Photo compress/upload failed (EXIF preserved):', uploadErr);
       }
 
       const notices: string[] = [];
@@ -1106,7 +1110,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                 <span>{CL.pickOrig}</span>
                 <input
                   type="file"
-                  accept=".jpg,.jpeg,.png,.heic,.webp,application/octet-stream"
+                  accept="application/octet-stream,image/*,.jpg,.jpeg,.png,.heic,.webp"
                   onChange={handlePhotoUpload}
                   className="hidden"
                 />
