@@ -412,7 +412,11 @@ export function simulateCast3D(input: CastSimInput): CastSimResult {
   };
 
   const z_rel = rod.h_rel;
-  const th = ((input.thetaDeg ?? 38.0) * Math.PI) / 180.0;
+  // 실전 캐스팅 탄도 보정: 맞바람이 강할수록 앵글러는 저탄도(사이드/펀치 캐스팅)로 각도를 낮춰
+  // 상공 강풍층 체공 시간을 줄임 (무풍 38° -> 맞바람 11m/s+ 시 약 28°, 명시적 thetaDeg 지정 시 그대로 사용)
+  const headwindComp = Math.max(0, -wx_u * wind10m);
+  const autoThetaDeg = Math.max(28.0, 38.0 - Math.min(10.0, headwindComp * 0.9));
+  const th = ((input.thetaDeg ?? autoThetaDeg) * Math.PI) / 180.0;
   const u_rod: [number, number, number] = [Math.cos(th), 0.0, Math.sin(th)];
 
   let st: [number, number, number, number, number, number, number] = [
@@ -474,15 +478,10 @@ export function simulateCast3D(input: CastSimInput): CastSimResult {
     const fdl_z =
       -0.25 * rho_a * (0.02 * Math.PI * d_line * s * Math.abs(vt_s) * vt_z + 1.15 * d_line * s * vn_mag * vn_z);
 
-    // 횡풍/사선풍에 의한 원줄 배부름(Line Belly) 카테너리 인장 역견인력:
-    // 바람이 방출된 원줄(길이 s)을 옆으로 밀어 활처럼 휘게 만들면, 그 풍압의 일부가 라인 장력(T_belly)으로 전환되어
-    // 특히 저그램(1~5g) 지그헤드의 전진 비거리를 현저히 감축시킴 (무풍 시 vn_wind=0 -> 영향 0)
-    const wm_dot_u = wm[0] * ulx + wm[1] * uly + wm[2] * ulz;
-    const wm_nx = wm[0] - wm_dot_u * ulx;
-    const wm_ny = wm[1] - wm_dot_u * uly;
-    const wm_nz = wm[2] - wm_dot_u * ulz;
-    const wm_n_mag = Math.hypot(wm_nx, wm_ny, wm_nz);
-    const T_belly = 0.28 * 0.5 * rho_a * 1.15 * d_line * s * wm_n_mag * wm_n_mag;
+    // 순수 횡풍(캐스팅 평면 직교 성분 wm[1])에 의한 원줄 배부름(Line Belly) 카테너리 인장 역견인력:
+    // 순수 맞바람(wy=0)에는 이중 감산을 주지 않고, 옆바람·사선풍 시에만 라인 배부름 역견인 반영
+    const wm_cross = Math.abs(wm[1]);
+    const T_belly = 0.09 * 0.5 * rho_a * 1.15 * d_line * s * wm_cross * wm_cross;
     const T_total = T_guide + T_belly;
 
     const mass_eff = m + 0.33 * lambda * s;
