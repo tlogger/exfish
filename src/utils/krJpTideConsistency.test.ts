@@ -200,8 +200,8 @@ describe('Korea & Japan Major Points Tide Consistency Suite', () => {
       expect(resolveEnvCountry(pt.lat, pt.lng), `${pt.name} resolveEnvCountry`).toBe('JP');
     }
 
-    // 모든 25개 일본 레퍼런스 포인트가 예외 없이 JP로 판별되어야 함
-    expect(jpReferenceSpots.length).toBe(25);
+    // 모든 일본 레퍼런스 포인트(50개)가 예외 없이 JP로 판별되어야 함
+    expect(jpReferenceSpots.length).toBeGreaterThanOrEqual(50);
     for (const spot of jpReferenceSpots) {
       expect(isKoreanCoord(spot.lat, spot.lng), `${spot.id} isKoreanCoord`).toBe(false);
       expect(resolveEnvCountry(spot.lat, spot.lng), `${spot.id} resolveEnvCountry`).toBe('JP');

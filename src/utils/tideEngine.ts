@@ -103,11 +103,11 @@ export const JAPAN_HARBORS: HarborRef[] = [
 /**
  * 좌표가 대한민국 영해(한반도·제주·마라도·울릉도·독도) 내인지 판별
  * - 제주도·마라도(33.116°N, 126.268°E), 울릉도(37.484°N, 130.905°E), 독도(37.241°N, 131.867°E) 명시 포함
- * - 일본 대마도(쓰시마: 34.0°~34.75°N, 129.12°~129.55°E) 명시 제외
+ * - 일본 대마도·이키·히라도/북규슈(lat < 34.75°N & lng >= 129.12°E) 명시 제외
  */
 export function isKoreanCoord(lat: number, lng: number): boolean {
-  const isTsushimaJp = lat >= 34.0 && lat <= 34.75 && lng >= 129.12 && lng <= 129.55;
-  if (isTsushimaJp) return false;
+  const isTsushimaOrNorthKyushuJp = lat < 34.75 && lng >= 129.12;
+  if (isTsushimaOrNorthKyushuJp) return false;
   const isMainlandOrJeju = lat >= 33.0 && lat <= 38.7 && lng >= 124.4 && lng <= 129.65;
   const isUlleungOrDokdo = lat >= 37.0 && lat <= 37.8 && lng >= 130.5 && lng <= 132.1;
   return isMainlandOrJeju || isUlleungOrDokdo;

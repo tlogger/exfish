@@ -18,8 +18,9 @@ describe('Canonical speciesRegistry, JP 25-species pack & JP 25-reference-spots'
     expect(regions.has('JP_OKINAWA')).toBe(true);
   });
 
-  it('provides 25 curated JP reference spots with casting arcs and official source URLs across 4 ecoregions', () => {
-    expect(jpReferenceSpots).toHaveLength(25);
+  it('provides 50+ curated JP reference spots with casting arcs and official source URLs across 4 ecoregions', () => {
+    expect(jpReferenceSpots.length).toBeGreaterThanOrEqual(50);
+    expect(new Set(jpReferenceSpots.map((s) => s.id)).size).toBe(jpReferenceSpots.length);
     const ecoregions = new Set(jpReferenceSpots.map((s) => s.ecoregion_id));
     expect(ecoregions.size).toBe(4);
     for (const spot of jpReferenceSpots) {
