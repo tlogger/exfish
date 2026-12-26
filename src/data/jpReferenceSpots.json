@@ -9,14 +9,26 @@
     "ecoregion_id": "JP_NORTH",
     "name": "小樽港 南防波堤 (Otaru South Breakwater)",
     "spot_type": "BREAKWATER",
-    "lat": 43.1842,
-    "lng": 141.0235,
+    "lat": 43.18488,
+    "lng": 141.02407,
     "casting_start_deg": 10,
     "casting_end_deg": 110,
-    "fishing_methods": ["LURE", "ROCK_FISHING"],
-    "target_species": ["クロソイ", "アイナメ", "ホッケ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "NIGHT"],
+    "fishing_methods": [
+      "LURE",
+      "ROCK_FISHING"
+    ],
+    "target_species": [
+      "クロソイ",
+      "アイナメ",
+      "ホッケ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "NIGHT"
+    ],
     "description": "北海道小樽港の代表的な公共防波堤。ロックフィッシュ・ホッケ実績。",
     "official_source_url": "https://www.city.otaru.lg.jp/"
   },
@@ -30,14 +42,26 @@
     "ecoregion_id": "JP_NORTH",
     "name": "石狩湾新港 樽川ふ頭 (Ishikari Tarukawa Pier)",
     "spot_type": "PIER",
-    "lat": 43.2089,
-    "lng": 141.3095,
+    "lat": 43.21168,
+    "lng": 141.30653,
     "casting_start_deg": 280,
     "casting_end_deg": 350,
-    "fishing_methods": ["LURE", "SURF"],
-    "target_species": ["クロソイ", "ヒラメ", "マサバ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "SURF"
+    ],
+    "target_species": [
+      "クロソイ",
+      "ヒラメ",
+      "マサバ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "札幌近郊の人気公共ふ頭。足場良好でルアー・投げ釣り向き。",
     "official_source_url": "https://www.ishikari-bay-newport.jp/"
   },
@@ -55,10 +79,21 @@
     "lng": 140.7138,
     "casting_start_deg": 220,
     "casting_end_deg": 330,
-    "fishing_methods": ["LURE"],
-    "target_species": ["クロソイ", "アイナメ", "マサバ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "NIGHT"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "クロソイ",
+      "アイナメ",
+      "マサバ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "NIGHT"
+    ],
     "description": "函館港内の人工島公園護岸。常夜灯周りのナイトゲームが人気。",
     "official_source_url": "https://www.city.hakodate.hokkaido.jp/"
   },
@@ -72,14 +107,26 @@
     "ecoregion_id": "JP_NORTH",
     "name": "仙台新港 向洋海浜公園 (Sendai New Port Park)",
     "spot_type": "BREAKWATER",
-    "lat": 38.2738,
-    "lng": 141.0312,
+    "lat": 38.2746,
+    "lng": 141.03158,
     "casting_start_deg": 60,
     "casting_end_deg": 170,
-    "fishing_methods": ["LURE", "SURF"],
-    "target_species": ["ヒラメ", "シーバス", "アイナメ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "SURF"
+    ],
+    "target_species": [
+      "ヒラメ",
+      "シーバス",
+      "アイナメ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "東北屈指のフラットフィッシュ・青物実績ポイント。",
     "official_source_url": "https://www.pref.miyagi.jp/"
   },
@@ -93,14 +140,25 @@
     "ecoregion_id": "JP_NORTH",
     "name": "石巻雲雀野海岸 (Ishinomaki Hibarino Surf)",
     "spot_type": "BEACH",
-    "lat": 38.4041,
-    "lng": 141.2742,
+    "lat": 38.40499,
+    "lng": 141.27151,
     "casting_start_deg": 130,
     "casting_end_deg": 230,
-    "fishing_methods": ["LURE", "SURF"],
-    "target_species": ["ヒラメ", "シーバス", "ブリ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN"],
+    "fishing_methods": [
+      "LURE",
+      "SURF"
+    ],
+    "target_species": [
+      "ヒラメ",
+      "シーバス",
+      "ブリ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN"
+    ],
     "description": "広大なサーフエリア。朝マズメのヒラメ・青物狙いに適する。",
     "official_source_url": "https://www.city.ishinomaki.lg.jp/"
   },
@@ -114,14 +172,25 @@
     "ecoregion_id": "JP_NORTH",
     "name": "酒田北港 離岸堤前護岸 (Sakata North Port)",
     "spot_type": "SEAWALL",
-    "lat": 38.9585,
-    "lng": 139.8148,
+    "lat": 38.95665,
+    "lng": 139.81268,
     "casting_start_deg": 250,
     "casting_end_deg": 330,
-    "fishing_methods": ["LURE"],
-    "target_species": ["マアジ", "シーバス", "クロダイ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "マアジ",
+      "シーバス",
+      "クロダイ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "山形県日本海側の代表的な港湾ルアーポイント。",
     "official_source_url": "https://www.city.sakata.lg.jp/"
   },
@@ -135,14 +204,25 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "若洲海浜公園 防波堤 (Wakasu Seaside Park)",
     "spot_type": "BREAKWATER",
-    "lat": 35.6167,
-    "lng": 139.8396,
+    "lat": 35.61416,
+    "lng": 139.8386,
     "casting_start_deg": 100,
     "casting_end_deg": 230,
-    "fishing_methods": ["LURE"],
-    "target_species": ["シーバス", "クロダイ", "メバル"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "NIGHT"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "シーバス",
+      "クロダイ",
+      "メバル"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "NIGHT"
+    ],
     "description": "東京湾奥の公共海釣り公園。シーバス・チニングの定番。",
     "official_source_url": "https://www.tptc.co.jp/park/03_07"
   },
@@ -156,14 +236,25 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "大黒海づり施設 (Yokohama Daikoku Fishing Pier)",
     "spot_type": "PIER",
-    "lat": 35.4519,
-    "lng": 139.6878,
+    "lat": 35.45368,
+    "lng": 139.68702,
     "casting_start_deg": 110,
     "casting_end_deg": 220,
-    "fishing_methods": ["LURE"],
-    "target_species": ["シーバス", "マアジ", "タチウオ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "シーバス",
+      "マアジ",
+      "タチウオ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "横浜市公営の海釣り桟橋。潮通しが良く年間通して魚影が濃い。",
     "official_source_url": "https://daikoku.yokohama-fishingpiers.jp/"
   },
@@ -177,14 +268,25 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "横須賀 うみかぜ公園 (Yokosuka Umikaze Park)",
     "spot_type": "SEAWALL",
-    "lat": 35.2804,
-    "lng": 139.6836,
+    "lat": 35.27961,
+    "lng": 139.68074,
     "casting_start_deg": 30,
     "casting_end_deg": 130,
-    "fishing_methods": ["LURE"],
-    "target_species": ["マアジ", "タチウオ", "アオリイカ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "NIGHT"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "マアジ",
+      "タチウオ",
+      "アオリイカ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "NIGHT"
+    ],
     "description": "猿島を望む公共護岸。アジング・タチウオ・エギングが人気。",
     "official_source_url": "https://www.kanagawaparks.com/umikaze/"
   },
@@ -198,14 +300,26 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "三保海岸 サーフ (Miho Beach Surf)",
     "spot_type": "BEACH",
-    "lat": 34.9964,
-    "lng": 138.5256,
+    "lat": 34.99605,
+    "lng": 138.52638,
     "casting_start_deg": 90,
     "casting_end_deg": 190,
-    "fishing_methods": ["LURE", "SURF"],
-    "target_species": ["ブリ", "タチウオ", "ヒラメ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "SURF"
+    ],
+    "target_species": [
+      "ブリ",
+      "タチウオ",
+      "ヒラメ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "駿河湾の急深サーフ。ショアジギングの聖地として知られる。",
     "official_source_url": "https://www.city.shizuoka.lg.jp/"
   },
@@ -219,14 +333,25 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "新舞子マリンパーク 釣り施設 (Shinmaiko Marine Park)",
     "spot_type": "SEAWALL",
-    "lat": 34.9587,
-    "lng": 136.8141,
+    "lat": 34.95646,
+    "lng": 136.81227,
     "casting_start_deg": 230,
     "casting_end_deg": 320,
-    "fishing_methods": ["LURE"],
-    "target_species": ["シーバス", "クロダイ", "マゴチ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "シーバス",
+      "クロダイ",
+      "マゴチ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "伊勢湾東岸の整備された公共釣り護岸。",
     "official_source_url": "https://www.maiko.or.jp/"
   },
@@ -240,14 +365,25 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "大阪南港 魚つり園 (Osaka Nanko Fishing Park)",
     "spot_type": "PIER",
-    "lat": 34.6114,
-    "lng": 135.3941,
+    "lat": 34.61081,
+    "lng": 135.40118,
     "casting_start_deg": 210,
     "casting_end_deg": 320,
-    "fishing_methods": ["LURE"],
-    "target_species": ["タチウオ", "サワラ", "シーバス"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "タチウオ",
+      "サワラ",
+      "シーバス"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "大阪湾奥の公営釣り桟橋。秋のタチウオ・青物シーズンが盛況。",
     "official_source_url": "https://nankou-uotsurien.com/"
   },
@@ -261,14 +397,25 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "神戸市立平磯海づり公園 (Kobe Hiraiso Fishing Park)",
     "spot_type": "SEAWALL",
-    "lat": 34.6242,
-    "lng": 135.0695,
+    "lat": 34.62832,
+    "lng": 135.07454,
     "casting_start_deg": 140,
     "casting_end_deg": 240,
-    "fishing_methods": ["LURE"],
-    "target_species": ["メバル", "ブリ", "アオリイカ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "メバル",
+      "ブリ",
+      "アオリイカ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "明石海峡の速い潮流が当たる好漁場。",
     "official_source_url": "https://kobeumiduri.jp/"
   },
@@ -282,14 +429,25 @@
     "ecoregion_id": "JP_WEST",
     "name": "福岡市海づり公園 (Fukuoka Umizuri Park)",
     "spot_type": "PIER",
-    "lat": 33.6542,
-    "lng": 130.2055,
+    "lat": 33.65379,
+    "lng": 130.2064,
     "casting_start_deg": 310,
     "casting_end_deg": 60,
-    "fishing_methods": ["LURE"],
-    "target_species": ["マアジ", "アオリイカ", "シーバス"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "マアジ",
+      "アオリイカ",
+      "シーバス"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "博多湾口に位置するT字型公営釣り桟橋。",
     "official_source_url": "https://umizuri.com/"
   },
@@ -303,14 +461,25 @@
     "ecoregion_id": "JP_WEST",
     "name": "若松響灘 脇田海釣り桟橋 (Waita Fishing Pier)",
     "spot_type": "PIER",
-    "lat": 33.9289,
-    "lng": 130.7204,
+    "lat": 33.93457,
+    "lng": 130.72239,
     "casting_start_deg": 320,
     "casting_end_deg": 70,
-    "fishing_methods": ["LURE"],
-    "target_species": ["マアジ", "キジハタ", "ブリ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "マアジ",
+      "キジハタ",
+      "ブリ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "響灘に突き出た全長500m級の公営釣り桟橋。",
     "official_source_url": "https://waita-fishingpier.com/"
   },
@@ -324,14 +493,25 @@
     "ecoregion_id": "JP_WEST",
     "name": "長崎 伊王島港 防波堤 (Nagasaki Iojima Breakwater)",
     "spot_type": "BREAKWATER",
-    "lat": 32.7072,
-    "lng": 129.7715,
+    "lat": 32.70864,
+    "lng": 129.77204,
     "casting_start_deg": 240,
     "casting_end_deg": 350,
-    "fishing_methods": ["LURE"],
-    "target_species": ["アオリイカ", "キジハタ", "ヒラマサ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "アオリイカ",
+      "キジハタ",
+      "ヒラマサ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "五島灘に面した高透明度エリア。エギング・ロックフィッシュ好適。",
     "official_source_url": "https://www.city.nagasaki.lg.jp/"
   },
@@ -349,10 +529,21 @@
     "lng": 130.5948,
     "casting_start_deg": 230,
     "casting_end_deg": 330,
-    "fishing_methods": ["LURE"],
-    "target_species": ["カンパチ", "マアジ", "アオリイカ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "カンパチ",
+      "マアジ",
+      "アオリイカ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "錦江湾の急深ポイント。水深が深く青物・カンパチ回遊あり。",
     "official_source_url": "https://www.kagoshima-kankou.com/"
   },
@@ -366,14 +557,25 @@
     "ecoregion_id": "JP_WEST",
     "name": "宇品波止場公園 護岸 (Hiroshima Ujina Park)",
     "spot_type": "SEAWALL",
-    "lat": 34.3496,
-    "lng": 132.4561,
+    "lat": 34.35054,
+    "lng": 132.45637,
     "casting_start_deg": 130,
     "casting_end_deg": 240,
-    "fishing_methods": ["LURE"],
-    "target_species": ["メバル", "クロダイ", "シーバス"],
-    "best_tides": ["ALL"],
-    "best_times": ["NIGHT", "DAWN"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "メバル",
+      "クロダイ",
+      "シーバス"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "NIGHT",
+      "DAWN"
+    ],
     "description": "瀬戸内海・広島湾のアクセス良好な公園護岸。",
     "official_source_url": "https://www.city.hiroshima.lg.jp/"
   },
@@ -387,14 +589,25 @@
     "ecoregion_id": "JP_WEST",
     "name": "対馬 比田勝港 外防波堤 (Tsushima Hitakatsu Port)",
     "spot_type": "BREAKWATER",
-    "lat": 34.6552,
-    "lng": 129.4731,
+    "lat": 34.65597,
+    "lng": 129.47447,
     "casting_start_deg": 40,
     "casting_end_deg": 160,
-    "fishing_methods": ["LURE"],
-    "target_species": ["アオリイカ", "ヒラマサ", "メバル"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "アオリイカ",
+      "ヒラマサ",
+      "メバル"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "対馬海峡の潮通しが抜群な港湾エリア。エギング・ライトゲーム人気。",
     "official_source_url": "https://www.city.tsushima.nagasaki.jp/"
   },
@@ -408,14 +621,25 @@
     "ecoregion_id": "JP_OKINAWA",
     "name": "那覇 三重城小禄側護岸 (Naha Miegusuku Seawall)",
     "spot_type": "SEAWALL",
-    "lat": 26.2121,
-    "lng": 127.6652,
+    "lat": 26.21219,
+    "lng": 127.66588,
     "casting_start_deg": 230,
     "casting_end_deg": 330,
-    "fishing_methods": ["LURE"],
-    "target_species": ["カスミアジ", "タマン", "カンモンハタ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "カスミアジ",
+      "タマン",
+      "カンモンハタ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "那覇市中心部から至近の公共護岸。ガーラ・ミーバイ実績。",
     "official_source_url": "https://www.city.naha.okinawa.jp/"
   },
@@ -433,10 +657,21 @@
     "lng": 127.7438,
     "casting_start_deg": 240,
     "casting_end_deg": 330,
-    "fishing_methods": ["LURE"],
-    "target_species": ["カスミアジ", "カンモンハタ", "アオリイカ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "カスミアジ",
+      "カンモンハタ",
+      "アオリイカ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "リーフエッジが近い人気ライトゲーム護岸。",
     "official_source_url": "https://www.chatan.jp/"
   },
@@ -454,10 +689,21 @@
     "lng": 127.6584,
     "casting_start_deg": 220,
     "casting_end_deg": 320,
-    "fishing_methods": ["LURE"],
-    "target_species": ["タマン", "アオリイカ", "カスミアジ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "NIGHT"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "タマン",
+      "アオリイカ",
+      "カスミアジ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "NIGHT"
+    ],
     "description": "沖縄本島南部の大型公共防波堤・護岸。",
     "official_source_url": "https://www.city.itoman.lg.jp/"
   },
@@ -471,14 +717,25 @@
     "ecoregion_id": "JP_OKINAWA",
     "name": "うるま 海中道路 護岸 (Uruma Kaichu Road)",
     "spot_type": "SEAWALL",
-    "lat": 26.3315,
-    "lng": 127.9154,
+    "lat": 26.33149,
+    "lng": 127.91484,
     "casting_start_deg": 140,
     "casting_end_deg": 220,
-    "fishing_methods": ["LURE"],
-    "target_species": ["タマン", "カンモンハタ", "カスミアジ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "タマン",
+      "カンモンハタ",
+      "カスミアジ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "金武湾と中城湾を隔てる海中道路沿いの広大なシャローリーフ。",
     "official_source_url": "https://www.city.uruma.lg.jp/"
   },
@@ -492,14 +749,25 @@
     "ecoregion_id": "JP_OKINAWA",
     "name": "本部港 渡久地新港防波堤 (Motobu Toguchi Port)",
     "spot_type": "BREAKWATER",
-    "lat": 26.6524,
-    "lng": 127.8828,
+    "lat": 26.65165,
+    "lng": 127.88037,
     "casting_start_deg": 240,
     "casting_end_deg": 340,
-    "fishing_methods": ["LURE"],
-    "target_species": ["アオリイカ", "カンパチ", "アカハタ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "アオリイカ",
+      "カンパチ",
+      "アカハタ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "沖縄本島北部の潮通し良好な防波堤。冬〜春の大型アオリイカ実績。",
     "official_source_url": "https://www.town.motobu.okinawa.jp/"
   },
@@ -513,14 +781,25 @@
     "ecoregion_id": "JP_OKINAWA",
     "name": "石垣港 新栄公園前護岸 (Ishigaki Shinei Park)",
     "spot_type": "SEAWALL",
-    "lat": 24.3358,
-    "lng": 124.1512,
+    "lat": 24.33739,
+    "lng": 124.15208,
     "casting_start_deg": 180,
     "casting_end_deg": 270,
-    "fishing_methods": ["LURE"],
-    "target_species": ["カスミアジ", "カンモンハタ", "タマン"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "カスミアジ",
+      "カンモンハタ",
+      "タマン"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "八重山・石垣島市街地近くの公共護岸。リーフライトゲーム向き。",
     "official_source_url": "https://www.city.ishigaki.okinawa.jp/"
   },
@@ -534,14 +813,26 @@
     "ecoregion_id": "JP_NORTH",
     "name": "室蘭港 絵鞆臨海公園 (Muroran Etomo Park)",
     "spot_type": "SEAWALL",
-    "lat": 42.3252,
-    "lng": 140.9769,
+    "lat": 42.3257,
+    "lng": 140.97652,
     "casting_start_deg": 240,
     "casting_end_deg": 350,
-    "fishing_methods": ["LURE", "ROCK_FISHING"],
-    "target_species": ["クロソイ", "アイナメ", "ホッケ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "NIGHT"],
+    "fishing_methods": [
+      "LURE",
+      "ROCK_FISHING"
+    ],
+    "target_species": [
+      "クロソイ",
+      "アイナメ",
+      "ホッケ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "NIGHT"
+    ],
     "description": "北海道ロックフィッシュの聖地・室蘭港の公共公園護岸。足場良好でナイトゲーム実績抜群。",
     "official_source_url": "https://www.city.muroran.lg.jp/"
   },
@@ -555,14 +846,26 @@
     "ecoregion_id": "JP_NORTH",
     "name": "釧路港 西港区 (Kushiro West Port)",
     "spot_type": "PIER",
-    "lat": 42.994,
-    "lng": 144.3815,
+    "lat": 42.98908,
+    "lng": 144.34148,
     "casting_start_deg": 150,
     "casting_end_deg": 250,
-    "fishing_methods": ["LURE", "SURF"],
-    "target_species": ["クロソイ", "アイナメ", "マサバ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "SURF"
+    ],
+    "target_species": [
+      "クロソイ",
+      "アイナメ",
+      "マサバ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "道東を代表する大型港湾。足場が良くロックフィッシュや回遊魚のおかっぱりルアーに人気。",
     "official_source_url": "https://www.city.kushiro.lg.jp/"
   },
@@ -580,10 +883,23 @@
     "lng": 137.0801,
     "casting_start_deg": 310,
     "casting_end_deg": 50,
-    "fishing_methods": ["LURE", "ROCK_FISHING"],
-    "target_species": ["キジハタ", "アオリイカ", "マアジ", "クロダイ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "NIGHT"],
+    "fishing_methods": [
+      "LURE",
+      "ROCK_FISHING"
+    ],
+    "target_species": [
+      "キジハタ",
+      "アオリイカ",
+      "マアジ",
+      "クロダイ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "NIGHT"
+    ],
     "description": "北陸屈指のアコウ(キジハタ)・エギング・アジング実績エリア。富山湾の急深地形が魅力。",
     "official_source_url": "https://www.city.imizu.toyama.jp/"
   },
@@ -597,14 +913,26 @@
     "ecoregion_id": "JP_NORTH",
     "name": "舞鶴親海公園 海釣り護岸 (Maizuru Shinkai Park)",
     "spot_type": "SEAWALL",
-    "lat": 35.5141,
-    "lng": 135.344,
+    "lat": 35.51367,
+    "lng": 135.34409,
     "casting_start_deg": 280,
     "casting_end_deg": 20,
-    "fishing_methods": ["LURE"],
-    "target_species": ["アオリイカ", "マアジ", "サワラ", "キジハタ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "アオリイカ",
+      "マアジ",
+      "サワラ",
+      "キジハタ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "舞鶴湾口の安全柵付き公共海釣り護岸。秋のアオリイカ・サゴシのライトショアジギングが人気。",
     "official_source_url": "https://www.city.maizuru.kyoto.jp/"
   },
@@ -618,14 +946,27 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "鹿島灘 ヘッドランド サーフ (Kashima-nada Surf)",
     "spot_type": "BEACH",
-    "lat": 36.007,
-    "lng": 140.6536,
+    "lat": 36.00712,
+    "lng": 140.65241,
     "casting_start_deg": 40,
     "casting_end_deg": 140,
-    "fishing_methods": ["LURE", "SURF"],
-    "target_species": ["ヒラメ", "マゴチ", "シーバス", "ブリ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "SURF"
+    ],
+    "target_species": [
+      "ヒラメ",
+      "マゴチ",
+      "シーバス",
+      "ブリ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "関東を代表するサーフヒラメの超一級ポイント。ヘッドランド周辺の離岸流狙いが定番。",
     "official_source_url": "https://city.kashima.ibaraki.jp/"
   },
@@ -639,14 +980,27 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "九十九里 片貝海岸 サーフ (Kujukuri Katakai Surf)",
     "spot_type": "BEACH",
-    "lat": 35.5278,
-    "lng": 140.4527,
+    "lat": 35.52745,
+    "lng": 140.45265,
     "casting_start_deg": 70,
     "casting_end_deg": 170,
-    "fishing_methods": ["LURE", "SURF"],
-    "target_species": ["ヒラメ", "マゴチ", "シーバス", "ブリ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "SURF"
+    ],
+    "target_species": [
+      "ヒラメ",
+      "マゴチ",
+      "シーバス",
+      "ブリ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "千葉・九十九里浜の中核サーフ。遠浅地形でフラットフィッシュや秋の青物回遊が活発。",
     "official_source_url": "https://www.town.kujukuri.chiba.jp/"
   },
@@ -660,14 +1014,27 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "館山 沖ノ島 護岸・地磯 (Tateyama Okinoshima)",
     "spot_type": "ROCKY_SHORE",
-    "lat": 34.991,
-    "lng": 139.8255,
+    "lat": 34.99125,
+    "lng": 139.82534,
     "casting_start_deg": 200,
     "casting_end_deg": 340,
-    "fishing_methods": ["LURE", "ROCK_FISHING"],
-    "target_species": ["アオリイカ", "カンパチ", "メバル", "カサゴ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "ROCK_FISHING"
+    ],
+    "target_species": [
+      "アオリイカ",
+      "カンパチ",
+      "メバル",
+      "カサゴ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "南房総・館山湾の陸続きの島。潮通しが良くエギング・ライトショアジギング・根魚狙いに最適。",
     "official_source_url": "https://www.city.tateyama.chiba.jp/"
   },
@@ -681,14 +1048,27 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "東扇島西公園 護岸 (Higashi-Ogishima West Park)",
     "spot_type": "SEAWALL",
-    "lat": 35.4885,
-    "lng": 139.7422,
+    "lat": 35.48835,
+    "lng": 139.74131,
     "casting_start_deg": 110,
     "casting_end_deg": 240,
-    "fishing_methods": ["LURE"],
-    "target_species": ["シーバス", "タチウオ", "マアジ", "ブリ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK", "NIGHT"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "シーバス",
+      "タチウオ",
+      "マアジ",
+      "ブリ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK",
+      "NIGHT"
+    ],
     "description": "川崎港の24時間開放公共釣り公園。東京湾奥のシーバス・タチウオ・アジングの超人気スポット。",
     "official_source_url": "https://www.city.kawasaki.jp/"
   },
@@ -706,10 +1086,22 @@
     "lng": 139.6867,
     "casting_start_deg": 60,
     "casting_end_deg": 190,
-    "fishing_methods": ["LURE"],
-    "target_species": ["シーバス", "マアジ", "タチウオ", "ブリ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "シーバス",
+      "マアジ",
+      "タチウオ",
+      "ブリ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "横浜港を代表する公営海釣り施設。沖桟橋からシーバス・イナダ・タチウオのルアー実績が高い。",
     "official_source_url": "https://honmoku.yokohama-fishingpiers.jp/"
   },
@@ -723,14 +1115,28 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "三浦 城ヶ島公園 磯・堤防 (Miura Jogashima)",
     "spot_type": "ROCKY_SHORE",
-    "lat": 35.1305,
-    "lng": 139.6265,
+    "lat": 35.12986,
+    "lng": 139.62619,
     "casting_start_deg": 120,
     "casting_end_deg": 260,
-    "fishing_methods": ["LURE", "ROCK_FISHING"],
-    "target_species": ["アオリイカ", "ブリ", "カンパチ", "ヒラスズキ", "メバル"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "ROCK_FISHING"
+    ],
+    "target_species": [
+      "アオリイカ",
+      "ブリ",
+      "カンパチ",
+      "ヒラスズキ",
+      "メバル"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "三浦半島最南端のおかっぱりルアー聖地。黒潮の恩恵で青物・アオリイカ・ヒラスズキまで多彩。",
     "official_source_url": "https://www.city.miura.kanagawa.jp/"
   },
@@ -744,14 +1150,26 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "熱海港海釣り施設 (Atami Port Fishing Facility)",
     "spot_type": "BREAKWATER",
-    "lat": 35.092,
-    "lng": 139.0797,
+    "lat": 35.0924,
+    "lng": 139.08012,
     "casting_start_deg": 50,
     "casting_end_deg": 170,
-    "fishing_methods": ["LURE"],
-    "target_species": ["カンパチ", "マアジ", "カマス", "アオリイカ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "カンパチ",
+      "マアジ",
+      "カマス",
+      "アオリイカ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "伊豆・相模湾に突き出した大型管理防波堤。水深がありショゴ(カンパチ)・カマス・回遊魚が豊富。",
     "official_source_url": "https://atamifishing.com/"
   },
@@ -765,14 +1183,27 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "遠州灘 中田島砂丘 サーフ (Enshu-nada Surf)",
     "spot_type": "BEACH",
-    "lat": 34.6638,
-    "lng": 137.729,
+    "lat": 34.66216,
+    "lng": 137.73037,
     "casting_start_deg": 130,
     "casting_end_deg": 230,
-    "fishing_methods": ["LURE", "SURF"],
-    "target_species": ["ヒラメ", "マゴチ", "シーバス", "ブリ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "SURF"
+    ],
+    "target_species": [
+      "ヒラメ",
+      "マゴチ",
+      "シーバス",
+      "ブリ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "全国のサーフルアーマンが憧れる遠州灘サーフ。座布団ヒラメ・マゴチ・冬春の大型シーバス実績。",
     "official_source_url": "https://www.city.hamamatsu.shizuoka.jp/"
   },
@@ -786,14 +1217,27 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "南芦屋浜 ベランダ護岸 (Minami-Ashiyahama Seawall)",
     "spot_type": "SEAWALL",
-    "lat": 34.7095,
-    "lng": 135.3134,
+    "lat": 34.70861,
+    "lng": 135.31603,
     "casting_start_deg": 140,
     "casting_end_deg": 240,
-    "fishing_methods": ["LURE"],
-    "target_species": ["タチウオ", "ブリ", "シーバス", "サワラ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK", "NIGHT"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "タチウオ",
+      "ブリ",
+      "シーバス",
+      "サワラ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK",
+      "NIGHT"
+    ],
     "description": "阪神間屈指のおかっぱり人気護岸。秋のタチウオ・ハマチ・メジロのショアジギング激戦区。",
     "official_source_url": "https://www.city.ashiya.lg.jp/"
   },
@@ -807,14 +1251,28 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "神戸空港 親水護岸 ベランダ (Kobe Airport Seawall)",
     "spot_type": "SEAWALL",
-    "lat": 34.6319,
-    "lng": 135.2431,
+    "lat": 34.6331,
+    "lng": 135.24055,
     "casting_start_deg": 190,
     "casting_end_deg": 320,
-    "fishing_methods": ["LURE", "ROCK_FISHING"],
-    "target_species": ["ブリ", "タチウオ", "メバル", "カサゴ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK", "NIGHT"],
+    "fishing_methods": [
+      "LURE",
+      "ROCK_FISHING"
+    ],
+    "target_species": [
+      "ブリ",
+      "タチウオ",
+      "メバル",
+      "カサゴ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK",
+      "NIGHT"
+    ],
     "description": "神戸空港島西側の公共親水護岸。足場・駐車場完備で青物・タチウオ・ナイトメバリングが盛ん。",
     "official_source_url": "https://www.city.kobe.lg.jp/"
   },
@@ -832,10 +1290,22 @@
     "lng": 135.1021,
     "casting_start_deg": 130,
     "casting_end_deg": 240,
-    "fishing_methods": ["LURE"],
-    "target_species": ["ブリ", "アオリイカ", "メバル", "マアジ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "ブリ",
+      "アオリイカ",
+      "メバル",
+      "マアジ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "明石海峡の速い潮流に隣接する公営海釣り公園。青物・アオリイカ・ライトゲームの好漁場。",
     "official_source_url": "https://sumasakana-park.com/"
   },
@@ -849,14 +1319,26 @@
     "ecoregion_id": "JP_CENTRAL",
     "name": "和歌山マリーナシティ 海釣り公園 (Wakayama Marina City)",
     "spot_type": "SEAWALL",
-    "lat": 34.1509,
-    "lng": 135.1812,
+    "lat": 34.15076,
+    "lng": 135.18149,
     "casting_start_deg": 180,
     "casting_end_deg": 300,
-    "fishing_methods": ["LURE"],
-    "target_species": ["タチウオ", "ブリ", "アオリイカ", "マアジ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "タチウオ",
+      "ブリ",
+      "アオリイカ",
+      "マアジ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "和歌浦湾に面した人気管理海釣り公園。ショアジギングでの青物・タチウオ・アオリイカ実績が高い。",
     "official_source_url": "https://www.marinacity.com/"
   },
@@ -874,10 +1356,23 @@
     "lng": 135.7625,
     "casting_start_deg": 130,
     "casting_end_deg": 250,
-    "fishing_methods": ["LURE", "ROCK_FISHING"],
-    "target_species": ["アオリイカ", "カンパチ", "アカハタ", "ヒラスズキ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "ROCK_FISHING"
+    ],
+    "target_species": [
+      "アオリイカ",
+      "カンパチ",
+      "アカハタ",
+      "ヒラスズキ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "本州最南端・黒潮直撃の南紀串本エリア。大型アオリイカ・アカハタ・青物の全国区フィールド。",
     "official_source_url": "https://www.town.kushimoto.wakayama.jp/"
   },
@@ -891,14 +1386,27 @@
     "ecoregion_id": "JP_WEST",
     "name": "境港 夢みなと公園 護岸 (Sakaiminato Yumeminato Park)",
     "spot_type": "SEAWALL",
-    "lat": 35.5181,
-    "lng": 133.255,
+    "lat": 35.518,
+    "lng": 133.25589,
     "casting_start_deg": 20,
     "casting_end_deg": 140,
-    "fishing_methods": ["LURE"],
-    "target_species": ["シーバス", "サワラ", "マアジ", "キジハタ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK", "NIGHT"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "シーバス",
+      "サワラ",
+      "マアジ",
+      "キジハタ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK",
+      "NIGHT"
+    ],
     "description": "山陰・美保湾に面した公共公園護岸。シーバス・サゴシ・アジング・キジハタまで幅広く狙える。",
     "official_source_url": "https://www.city.sakaiminato.lg.jp/"
   },
@@ -912,14 +1420,27 @@
     "ecoregion_id": "JP_WEST",
     "name": "高知 桂浜突堤・周辺サーフ (Kochi Katsurahama)",
     "spot_type": "BEACH",
-    "lat": 33.4953,
-    "lng": 133.5672,
+    "lat": 33.49422,
+    "lng": 133.56736,
     "casting_start_deg": 110,
     "casting_end_deg": 220,
-    "fishing_methods": ["LURE", "SURF"],
-    "target_species": ["ヒラメ", "ブリ", "カンパチ", "ヒラスズキ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "SURF"
+    ],
+    "target_species": [
+      "ヒラメ",
+      "ブリ",
+      "カンパチ",
+      "ヒラスズキ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "太平洋・土佐湾に面した名勝桂浜の突堤・サーフ。黒潮の回遊魚とヒラメ・ヒラスズキが好ターゲット。",
     "official_source_url": "https://www.city.kochi.kochi.jp/"
   },
@@ -933,14 +1454,27 @@
     "ecoregion_id": "JP_WEST",
     "name": "宇和島 大浜漁港 防波堤 (Uwajima Ohama Port)",
     "spot_type": "BREAKWATER",
-    "lat": 33.1425,
-    "lng": 132.4785,
+    "lat": 33.14214,
+    "lng": 132.47809,
     "casting_start_deg": 220,
     "casting_end_deg": 330,
-    "fishing_methods": ["LURE", "ROCK_FISHING"],
-    "target_species": ["アオリイカ", "マアジ", "キジハタ", "ブリ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "NIGHT"],
+    "fishing_methods": [
+      "LURE",
+      "ROCK_FISHING"
+    ],
+    "target_species": [
+      "アオリイカ",
+      "マアジ",
+      "キジハタ",
+      "ブリ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "NIGHT"
+    ],
     "description": "愛媛・宇和海のリアス式海岸に面した好漁港。全国屈指のデカアジ(アジング)と大型アオリイカ実績。",
     "official_source_url": "https://www.city.uwajima.ehime.jp/"
   },
@@ -954,14 +1488,27 @@
     "ecoregion_id": "JP_WEST",
     "name": "大分 佐賀関 漁港・護岸 (Oita Saganoseki)",
     "spot_type": "BREAKWATER",
-    "lat": 33.2562,
-    "lng": 131.8923,
+    "lat": 33.25366,
+    "lng": 131.89449,
     "casting_start_deg": 350,
     "casting_end_deg": 110,
-    "fishing_methods": ["LURE"],
-    "target_species": ["マアジ", "ブリ", "アオリイカ", "メバル"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK", "NIGHT"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "マアジ",
+      "ブリ",
+      "アオリイカ",
+      "メバル"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK",
+      "NIGHT"
+    ],
     "description": "豊後水道の激流に面する関アジの本場。おかっぱりアジング・ショアジギングの九州屈指の名所。",
     "official_source_url": "https://www.city.oita.oita.jp/"
   },
@@ -975,14 +1522,27 @@
     "ecoregion_id": "JP_WEST",
     "name": "長崎 平戸港・田平周辺 堤防 (Nagasaki Hirado)",
     "spot_type": "BREAKWATER",
-    "lat": 33.3681,
-    "lng": 129.5537,
+    "lat": 33.36892,
+    "lng": 129.55337,
     "casting_start_deg": 20,
     "casting_end_deg": 150,
-    "fishing_methods": ["LURE", "ROCK_FISHING"],
-    "target_species": ["ヒラマサ", "アオリイカ", "ブリ", "キジハタ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "ROCK_FISHING"
+    ],
+    "target_species": [
+      "ヒラマサ",
+      "アオリイカ",
+      "ブリ",
+      "キジハタ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "九州屈指のおかっぱり青物・エギング聖地。潮流の速い平戸瀬戸でヒラマサや春キロアップ烏賊が狙える。",
     "official_source_url": "https://www.city.hirado.nagasaki.jp/"
   },
@@ -996,14 +1556,27 @@
     "ecoregion_id": "JP_WEST",
     "name": "宮崎 一ツ葉 サンマリーナ親水護岸 (Miyazaki Hitotsuba)",
     "spot_type": "SEAWALL",
-    "lat": 31.5533,
-    "lng": 131.4691,
+    "lat": 31.92279,
+    "lng": 131.46869,
     "casting_start_deg": 60,
     "casting_end_deg": 160,
-    "fishing_methods": ["LURE", "SURF"],
-    "target_species": ["ヒラメ", "マゴチ", "シーバス", "カンパチ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "SURF"
+    ],
+    "target_species": [
+      "ヒラメ",
+      "マゴチ",
+      "シーバス",
+      "カンパチ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "みやざき臨海公園内の一般開放親水護岸(150m)。オオニベ・ヒラメ・青物で有名な宮崎サーフの玄関口。",
     "official_source_url": "https://www.mppf.or.jp/"
   },
@@ -1017,14 +1590,27 @@
     "ecoregion_id": "JP_WEST",
     "name": "鹿児島 吹上浜 サーフ (Kagoshima Fukiagehama Surf)",
     "spot_type": "BEACH",
-    "lat": 31.5169,
-    "lng": 130.3242,
+    "lat": 31.51717,
+    "lng": 130.32404,
     "casting_start_deg": 220,
     "casting_end_deg": 320,
-    "fishing_methods": ["LURE", "SURF"],
-    "target_species": ["ヒラメ", "マゴチ", "カンパチ", "ブリ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE",
+      "SURF"
+    ],
+    "target_species": [
+      "ヒラメ",
+      "マゴチ",
+      "カンパチ",
+      "ブリ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "日本三大砂丘の一つ、全長47kmのロングサーフ。ヒラメ・マゴチに加えネイリ(カンパチ)の回遊も豊富。",
     "official_source_url": "https://www.city.hioki.kagoshima.jp/"
   },
@@ -1038,14 +1624,26 @@
     "ecoregion_id": "JP_OKINAWA",
     "name": "宮古島 平良港 護岸・防波堤 (Miyakojima Hirara Port)",
     "spot_type": "SEAWALL",
-    "lat": 24.8059,
-    "lng": 125.2738,
+    "lat": 24.80594,
+    "lng": 125.27332,
     "casting_start_deg": 220,
     "casting_end_deg": 340,
-    "fishing_methods": ["LURE"],
-    "target_species": ["タマン", "カスミアジ", "カンモンハタ", "アオリイカ"],
-    "best_tides": ["ALL"],
-    "best_times": ["DAWN", "DUSK"],
+    "fishing_methods": [
+      "LURE"
+    ],
+    "target_species": [
+      "タマン",
+      "カスミアジ",
+      "カンモンハタ",
+      "アオリイカ"
+    ],
+    "best_tides": [
+      "ALL"
+    ],
+    "best_times": [
+      "DAWN",
+      "DUSK"
+    ],
     "description": "宮古島市街地すぐの大型港湾護岸。リーフエッジ寄りのガーラ(カスミアジ)・タマン・ミーバイの好ポイント。",
     "official_source_url": "https://www.city.miyakojima.lg.jp/"
   }
