@@ -90,7 +90,7 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
           center: { lat: centerRef.current.lat, lng: centerRef.current.lng },
           zoom: levelToGlobalZoom(levelRef.current),
           minZoom: 2,
-          maxZoom: 20,
+          maxZoom: 19,
           disableDefaultUI: true,
           disableDoubleClickZoom: true,
           scaleControl: true,
@@ -196,6 +196,24 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
 
   // 공통 투영 브릿지 등록
   React.useEffect(() => {
+    const getGoogleInternalScale = (proj: any) => {
+      const map = mapRef.current;
+      const el = hostRef.current;
+      if (!map || !el || !proj) return { sx: 1, sy: 1 };
+      const cssW = el.offsetWidth;
+      const cssH = el.offsetHeight;
+      if (cssW <= 0 || cssH <= 0) return { sx: 1, sy: 1 };
+      const mapCenter = map.getCenter?.();
+      if (!mapCenter) return { sx: 1, sy: 1 };
+      const centerPt = proj.fromLatLngToContainerPixel(mapCenter);
+      if (!centerPt) return { sx: 1, sy: 1 };
+      // 부모 CSS transform: scale(digitalZoom)에 의해 Google Maps 내부 투영이 getBoundingClientRect() 크기(2x/3x)로
+      // 확장된 경우 이를 감지해 비스케일 CSS 픽셀 좌표로 정규화 (이중 스케일링으로 마커가 화면 밖으로 날아가는 현상 원천 차단)
+      const sx = centerPt.x > cssW * 0.65 ? (centerPt.x * 2) / cssW : 1;
+      const sy = centerPt.y > cssH * 0.65 ? (centerPt.y * 2) / cssH : 1;
+      return { sx, sy };
+    };
+
     const project = (lat: number, lng: number) => {
       const gMaps = googleMapsRef.current;
       const overlay = overlayViewRef.current;
@@ -203,7 +221,9 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
       const proj = overlay.getProjection?.();
       if (!proj) return null;
       const pt = proj.fromLatLngToContainerPixel(new gMaps.LatLng(lat, lng));
-      return pt ? { x: pt.x, y: pt.y } : null;
+      if (!pt) return null;
+      const { sx, sy } = getGoogleInternalScale(proj);
+      return { x: pt.x / sx, y: pt.y / sy };
     };
 
     bridgeRef.current = {
@@ -260,7 +280,8 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
         const unscaledH = rect.height / digitalZoom;
         const unscaledX = unscaledW / 2 + (clientX - cx) / digitalZoom;
         const unscaledY = unscaledH / 2 + (clientY - cy) / digitalZoom;
-        const ll = proj.fromContainerPixelToLatLng(new gMaps.Point(unscaledX, unscaledY));
+        const { sx, sy } = getGoogleInternalScale(proj);
+        const ll = proj.fromContainerPixelToLatLng(new gMaps.Point(unscaledX * sx, unscaledY * sy));
         return ll ? { lat: ll.lat(), lng: ll.lng() } : null;
       },
       metersToPixels: (lat: number, lng: number, meters: number) => {
@@ -307,6 +328,17 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
       notifyViewport();
     }
   }, [center.lat, center.lng, level, notifyViewport]);
+
+  // 디지털 줌 상태 시 Google Maps 네이티브 드래그/휠 줌 비활성화 (이중 줌 충돌 차단)
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (digitalZoom > 1.0) {
+      map.setOptions({ gestureHandling: 'none', draggable: false, scrollwheel: false });
+    } else {
+      map.setOptions({ gestureHandling: 'greedy', draggable: true, scrollwheel: true });
+    }
+  }, [digitalZoom, isReady]);
 
   // mapTypeId 동기화 (ROADMAP / HYBRID)
   React.useEffect(() => {
