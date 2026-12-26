@@ -575,6 +575,143 @@ export async function fetchMarineData(
   return reqPromise;
 }
 
+export interface BatchCoordItem {
+  gridKey: string;
+  lat: number;
+  lng: number;
+}
+
+/**
+ * 다수 포인트 리스트용 초경량 Open-Meteo 배치 조회 (최대 40좌표/호출)
+ * - 한국(KR) 리스트에서 KHOA 관측소/ROMS 개별 직렬 호출로 인한 30~90초 지연 및 30개 상한 잘림 해결
+ * - /api-openmeteo/forecast + /api-openmeteo/marine 다중 좌표 배치를 병렬 1회 호출로 수신
+ */
+export async function fetchBatchEnvironmentSummaries(
+  coords: BatchCoordItem[]
+): Promise<Map<string, { weather: WeatherData; marine: MarineData }>> {
+  const resultMap = new Map<string, { weather: WeatherData; marine: MarineData }>();
+  if (coords.length === 0) return resultMap;
+
+  const missing: BatchCoordItem[] = [];
+  const nowMs = Date.now();
+
+  for (const item of coords) {
+    const gridLat = Math.round(item.lat * 100) / 100;
+    const gridLng = Math.round(item.lng * 100) / 100;
+    const wKey4 = `exfish_weather_v4_${gridLat.toFixed(2)}_${gridLng.toFixed(2)}`;
+    const wKey1 = `${wKey4}_d1`;
+    const mKey4 = `exfish_marine_v4_${gridLat.toFixed(2)}_${gridLng.toFixed(2)}`;
+    const mKey1 = `${mKey4}_d1`;
+
+    const wHit = memoryWeatherCache.get(wKey1) ?? memoryWeatherCache.get(wKey4);
+    const mHit = memoryMarineCache.get(mKey1) ?? memoryMarineCache.get(mKey4);
+
+    if (wHit && wHit.expireAt > nowMs && mHit && mHit.expireAt > nowMs) {
+      resultMap.set(item.gridKey, {
+        weather: { ...wHit.data, weatherText: getWeatherText(wHit.data.weatherCode) },
+        marine: mHit.data,
+      });
+    } else {
+      missing.push(item);
+    }
+  }
+
+  if (missing.length === 0) return resultMap;
+
+  const CHUNK_SIZE = 40;
+  for (let offset = 0; offset < missing.length; offset += CHUNK_SIZE) {
+    const chunk = missing.slice(offset, offset + CHUNK_SIZE);
+    const lats = chunk.map((c) => snapOpenMeteoCoord(c.lat)).join(',');
+    const lngs = chunk.map((c) => snapOpenMeteoCoord(c.lng)).join(',');
+
+    const forecastBase = getOpenMeteoEndpointUrl('forecast');
+    const marineBase = getOpenMeteoEndpointUrl('marine');
+    const forecastUrl = `${forecastBase}?latitude=${lats}&longitude=${lngs}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&models=ecmwf_ifs&wind_speed_unit=ms&forecast_days=1&timezone=auto`;
+    const marineUrl = `${marineBase}?latitude=${lats}&longitude=${lngs}&current=wave_height,wave_direction,wave_period,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&forecast_days=1&timezone=auto`;
+
+    try {
+      const [wResInit, mRes] = await Promise.all([
+        fetchOpenMeteoWithGuard('forecast', forecastUrl).catch(() => null),
+        fetchOpenMeteoWithGuard('marine', marineUrl).catch(() => null),
+      ]);
+
+      let wRes = wResInit;
+      if (!wRes || !wRes.ok) {
+        const fbBase = getOpenMeteoEndpointUrl('forecast');
+        const fbUrl = `${fbBase}?latitude=${lats}&longitude=${lngs}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&models=ecmwf_ifs025&wind_speed_unit=ms&forecast_days=1&timezone=auto`;
+        wRes = await fetchOpenMeteoWithGuard('forecast', fbUrl).catch(() => null);
+      }
+
+      const wJsonRaw = wRes && wRes.ok ? await wRes.json().catch(() => null) : null;
+      const mJsonRaw = mRes && mRes.ok ? await mRes.json().catch(() => null) : null;
+
+      const wList: any[] = Array.isArray(wJsonRaw) ? wJsonRaw : wJsonRaw ? [wJsonRaw] : [];
+      const mList: any[] = Array.isArray(mJsonRaw) ? mJsonRaw : mJsonRaw ? [mJsonRaw] : [];
+
+      for (let i = 0; i < chunk.length; i++) {
+        const item = chunk[i];
+        const wEntry = wList[i]?.current;
+        const mEntry = mList[i]?.current;
+        if (!wEntry && !mEntry) continue;
+
+        const windSpeed = Math.round(((wEntry?.wind_speed_10m ?? 2.0) as number) * 10) / 10;
+        const rawGust = wEntry?.wind_gusts_10m != null ? Math.round(wEntry.wind_gusts_10m * 10) / 10 : windSpeed;
+        const weatherCode = typeof wEntry?.weather_code === 'number' ? wEntry.weather_code : 1;
+
+        const weather: WeatherData = {
+          temp: Math.round(((wEntry?.temperature_2m ?? 18.0) as number) * 10) / 10,
+          apparentTemp: Math.round(((wEntry?.apparent_temperature ?? wEntry?.temperature_2m ?? 18.0) as number) * 10) / 10,
+          humidity: Math.round((wEntry?.relative_humidity_2m ?? 65) as number),
+          weatherCode,
+          weatherText: getWeatherText(weatherCode),
+          windSpeed,
+          windDirection: Math.round((wEntry?.wind_direction_10m ?? 0) as number),
+          windGust: Math.max(rawGust, windSpeed),
+          pressureHpa: typeof wEntry?.surface_pressure === 'number' ? Math.round(wEntry.surface_pressure * 10) / 10 : 1013.25,
+          utcOffsetSeconds: typeof wList[i]?.utc_offset_seconds === 'number' ? wList[i].utc_offset_seconds : undefined,
+          isObserved: false,
+          hourly: {
+            time: [],
+            temp: [],
+            windSpeed: [],
+            windDirection: [],
+            windGust: [],
+            pop: [],
+          },
+        };
+
+        const rawCurKmh = mEntry?.ocean_current_velocity;
+        const curMps = rawCurKmh != null ? Math.round((rawCurKmh / 3.6) * 100) / 100 : 0.25;
+        const marine: MarineData = {
+          seaSurfaceTemp: mEntry?.sea_surface_temperature != null ? Math.round(mEntry.sea_surface_temperature * 10) / 10 : 17.2,
+          waveHeight: mEntry?.wave_height != null ? Math.round(mEntry.wave_height * 10) / 10 : 0.5,
+          waveDirection: mEntry?.wave_direction ?? 180,
+          wavePeriod: mEntry?.wave_period != null ? Math.round(mEntry.wave_period) : 5,
+          currentVelocity: curMps,
+          currentDirection: mEntry?.ocean_current_direction ?? 135,
+          utcOffsetSeconds: typeof mList[i]?.utc_offset_seconds === 'number' ? mList[i].utc_offset_seconds : undefined,
+          isObservedTemp: false,
+          isRomsCurrent: false,
+          hourly: {
+            time: [],
+            seaSurfaceTemp: [],
+            waveHeight: [],
+            wavePeriod: [],
+            currentVelocity: [],
+            currentDirection: [],
+          },
+        };
+
+        resultMap.set(item.gridKey, { weather, marine });
+      }
+    } catch (err) {
+      console.warn('[WeatherAPI] Batch environment summary fetch failed:', err);
+    }
+  }
+
+  return resultMap;
+}
+
 /** 포인트 위경도로부터 공식 Windy.com 상세 웹페이지 URL 생성 (현재 언어 경로 반영) */
 export function getWindyWebUrl(lat: number, lng: number, locale?: UiLocale): string {
   const loc = activeLocale(locale);

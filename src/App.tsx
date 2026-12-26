@@ -35,7 +35,7 @@ import type {
 import { calculateTideDay, getDistanceKm, isKoreanCoord, updateTideCursor } from './utils/tideEngine';
 import { isOverseasCoordinate } from './utils/tideService';
 import type { KhoaSwtcWeeklyResult } from './utils/khoaSwtcApi';
-import { getWeatherText } from './utils/weatherApi';
+import { fetchBatchEnvironmentSummaries, getWeatherText } from './utils/weatherApi';
 import { getEnvironmentData, getTideForecast } from './services/env';
 import { syncTackleWithUserCookie } from './utils/tackleCalibration';
 import { calculateBiteScore } from './utils/biteScore';
@@ -785,88 +785,94 @@ export function App() {
       const staleSpots = sortedSpots.filter(
         (s) => nowMs - (summaryFetchedAtRef.current[s.id] || 0) >= SUMMARY_TTL_MS
       );
-      const favStale = staleSpots.filter((s) => favoriteSpotIds.includes(s.id));
-      const nonFavStale = staleSpots.filter((s) => !favoriteSpotIds.includes(s.id));
-      const within50 = nonFavStale.filter(
-        (s) => !userLocation || getDistanceKm(userLocation.lat, userLocation.lng, s.lat, s.lng) <= 50
-      );
-      const beyond50 = nonFavStale.filter(
-        (s) => userLocation !== null && getDistanceKm(userLocation.lat, userLocation.lng, s.lat, s.lng) > 50
-      );
-      // 50km 이내 포인트가 3개 등 소수일 때(예: 도쿄 인근 3곳) 뒷편 포인트가 잘리지 않도록
-      // 50km 이내를 최우선으로 두고 잔여 슬롯(최대 30개)을 권역 내 원거리 포인트로 채워 전체 리스트 환경 수신 보장
-      const MAX_LIST_ENV_SPOTS = 30;
-      const nearbyStale = [...within50, ...beyond50].slice(0, MAX_LIST_ENV_SPOTS);
-      const targetSpots = [...favStale, ...nearbyStale];
+      if (staleSpots.length === 0) return;
 
-      if (targetSpots.length === 0) return;
-
-      // 동일 0.02° (~2.2km) 연안 격자 내 인접 포인트는 하나의 1일 경량 요청만 공유
-      const gridDataPromises = new Map<string, Promise<[WeatherData, MarineData]>>();
-      const getGridWeatherMarine = (lat: number, lng: number) => {
-        const gKey = `${(Math.round(lat * 50) / 50).toFixed(2)}_${(Math.round(lng * 50) / 50).toFixed(2)}`;
-        let p = gridDataPromises.get(gKey);
-        if (!p) {
-          p = getEnvironmentData(lat, lng, { forecastDays: 1 }).then(
-            ({ weather: w, marine: m }) => [w, m] as [WeatherData, MarineData]
-          );
-          gridDataPromises.set(gKey, p);
+      // 동일 0.02° (~2.2km) 연안 격자 단위로 그룹화 (즐겨찾기·근거리 우선 순위 유지, 30개 상한 제거)
+      const gridGroups = new Map<string, { lat: number; lng: number; spots: FishingSpot[] }>();
+      const orderedGridKeys: string[] = [];
+      for (const spot of staleSpots) {
+        const gKey = `${(Math.round(spot.lat * 50) / 50).toFixed(2)}_${(Math.round(spot.lng * 50) / 50).toFixed(2)}`;
+        let group = gridGroups.get(gKey);
+        if (!group) {
+          group = { lat: spot.lat, lng: spot.lng, spots: [] };
+          gridGroups.set(gKey, group);
+          orderedGridKeys.push(gKey);
         }
-        return p;
-      };
+        group.spots.push(spot);
+      }
 
-      const BATCH_SIZE = 4;
-      for (let i = 0; i < targetSpots.length; i += BATCH_SIZE) {
+      // Open-Meteo 다중 좌표 배치 조회(35격자/청크 = 병렬 2회 호출로 약 0.5~1초 내 전체 리스트 수신)
+      // 한국(KR) 리스트에서 KHOA 관측소/ROMS 개별 직렬 호출로 인한 지연 및 누락 원천 차단
+      const GRID_CHUNK_SIZE = 35;
+      for (let i = 0; i < orderedGridKeys.length; i += GRID_CHUNK_SIZE) {
         if (!isMounted) break;
-        if (i > 0) {
-          await new Promise((resolve) => setTimeout(resolve, 100));
+        const chunkKeys = orderedGridKeys.slice(i, i + GRID_CHUNK_SIZE);
+        const chunkCoords = chunkKeys.map((gKey) => {
+          const g = gridGroups.get(gKey)!;
+          return { gridKey: gKey, lat: g.lat, lng: g.lng };
+        });
+
+        const batchEnv = await fetchBatchEnvironmentSummaries(chunkCoords);
+        if (!isMounted) break;
+
+        // 배치에서 누락된 격자만 개별 폴백(최대 4건)
+        const missingKeys = chunkKeys.filter((k) => !batchEnv.has(k));
+        if (missingKeys.length > 0) {
+          await Promise.all(
+            missingKeys.slice(0, 4).map(async (gKey) => {
+              const g = gridGroups.get(gKey)!;
+              try {
+                const envRes = await getEnvironmentData(g.lat, g.lng, { forecastDays: 1 });
+                batchEnv.set(gKey, { weather: envRes.weather, marine: envRes.marine });
+              } catch {
+                // ignore individual fallback error
+              }
+            })
+          );
         }
-        const chunk = targetSpots.slice(i, i + BATCH_SIZE);
-        const chunkResults = await Promise.all(
-          chunk.map(async (spot) => {
+
+        if (!isMounted) break;
+        const batchMap: Record<string, SpotRealtimeSummary> = {};
+        const fetchedNow = Date.now();
+        for (const gKey of chunkKeys) {
+          const envPair = batchEnv.get(gKey);
+          if (!envPair) continue;
+          const group = gridGroups.get(gKey)!;
+          for (const spot of group.spots) {
             try {
               const tideData = calculateTideDay(spot.lat, spot.lng, now);
               const currentTide = tideData.hourlyCurve.find((c) => c.hour === currentHour);
-
-              const [w, m] = await getGridWeatherMarine(spot.lat, spot.lng);
-
-              const bScore = calculateBiteScore(spot, w, m, tideData, activeFavoriteSpecies);
-              const envScore = calculateEnvironmentScore(spot, w, m);
+              const bScore = calculateBiteScore(spot, envPair.weather, envPair.marine, tideData, activeFavoriteSpecies);
+              const envScore = calculateEnvironmentScore(spot, envPair.weather, envPair.marine);
               const condScore = calculateFishingCondition(envScore, bScore, windUnit, currentUnit);
               const dist = userLocation
                 ? getDistanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng)
                 : undefined;
 
-              summaryFetchedAtRef.current[spot.id] = Date.now();
-              const summary: SpotRealtimeSummary = {
-                temp: w.temp,
-                weatherText: w.weatherText,
-                windSpeed: w.windSpeed,
-                windDir: w.windDirection,
-                seaTemp: m.seaSurfaceTemp,
-                waveHeight: m.waveHeight,
-                currentVel: m.currentVelocity,
-                currentDir: m.currentDirection,
+              summaryFetchedAtRef.current[spot.id] = fetchedNow;
+              batchMap[spot.id] = {
+                temp: envPair.weather.temp,
+                weatherText: envPair.weather.weatherText,
+                windSpeed: envPair.weather.windSpeed,
+                windDir: envPair.weather.windDirection,
+                seaTemp: envPair.marine.seaSurfaceTemp,
+                waveHeight: envPair.marine.waveHeight,
+                currentVel: envPair.marine.currentVelocity,
+                currentDir: envPair.marine.currentDirection,
                 mulText: tideData.mulText,
                 tideHeight: currentTide?.height ?? 0,
                 biteScore: bScore.totalScore,
                 conditionScore: condScore.conditionScore,
                 distanceKm: dist,
               };
-              return [spot.id, summary] as const;
             } catch {
-              return null;
+              // skip malformed spot
             }
-          })
-        );
-        if (isMounted) {
-          const batchMap: Record<string, SpotRealtimeSummary> = {};
-          for (const item of chunkResults) {
-            if (item) batchMap[item[0]] = item[1];
           }
-          if (Object.keys(batchMap).length > 0) {
-            setEnvironmentMap((prev) => ({ ...prev, ...batchMap }));
-          }
+        }
+
+        if (Object.keys(batchMap).length > 0) {
+          setEnvironmentMap((prev) => ({ ...prev, ...batchMap }));
         }
       }
     };

@@ -1019,10 +1019,10 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
             ) : null
           )}
 
-          {/* 3. 선택 포인트 착수 수심·안착 HUD + 바람/편류 + 조류 라벨 */}
+          {/* 3. 선택 포인트 착수 수심·안착 HUD (Expert 전용) + 바람/편류 + 조류 라벨 */}
           {tacticalHudData && (
             <>
-              {tacticalHudData.hasCasting && tacticalHudData.badgePt && (
+              {uiMode === 'expert' && tacticalHudData.hasCasting && tacticalHudData.badgePt && (
                 <div
                   style={{
                     position: 'absolute',

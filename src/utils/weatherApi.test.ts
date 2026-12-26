@@ -11,6 +11,7 @@ vi.mock('./nativeBridge', () => ({
 }));
 
 import {
+  fetchBatchEnvironmentSummaries,
   fetchWeatherData,
   fetchMarineData,
   fetchHistoricalWeatherAndMarine,
@@ -291,5 +292,47 @@ describe('weatherApi Open-Meteo 방어 및 CDN 프록시 라우팅', () => {
     const res = await fetchWeatherData(35.30, 139.30);
     expect(res.temp).toBe(20);
     expect(calledUrls.some((u) => u.startsWith('https://api.open-meteo.com/v1/forecast'))).toBe(true);
+  });
+
+  it('fetchBatchEnvironmentSummaries는 다중 한국 좌표를 단일 배치(forecast+marine)로 수신하고 유속을 m/s로 정규화한다', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('marine')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              { current: { wave_height: 0.7, wave_direction: 160, wave_period: 6, ocean_current_velocity: 1.8, ocean_current_direction: 90, sea_surface_temperature: 14.5 } },
+              { current: { wave_height: 1.1, wave_direction: 210, wave_period: 7, ocean_current_velocity: 3.6, ocean_current_direction: 270, sea_surface_temperature: 11.2 } },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify([
+            { current: { temperature_2m: 4.2, relative_humidity_2m: 55, apparent_temperature: 1.5, weather_code: 0, wind_speed_10m: 5.5, wind_direction_10m: 315, wind_gusts_10m: 7.2, surface_pressure: 1020 } },
+            { current: { temperature_2m: -1.3, relative_humidity_2m: 62, apparent_temperature: -5.0, weather_code: 2, wind_speed_10m: 8.1, wind_direction_10m: 290, wind_gusts_10m: 10.4, surface_pressure: 1018 } },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const batch = await fetchBatchEnvironmentSummaries([
+      { gridKey: '35.10_129.04', lat: 35.10, lng: 129.04 },
+      { gridKey: '37.46_126.60', lat: 37.46, lng: 126.60 },
+    ]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2); // forecast 1회 + marine 1회
+    expect(batch.size).toBe(2);
+    const busan = batch.get('35.10_129.04')!;
+    const incheon = batch.get('37.46_126.60')!;
+    expect(busan.weather.temp).toBe(4.2);
+    expect(busan.marine.seaSurfaceTemp).toBe(14.5);
+    expect(busan.marine.currentVelocity).toBe(0.5); // 1.8 km/h -> 0.5 m/s
+    expect(incheon.weather.temp).toBe(-1.3);
+    expect(incheon.marine.seaSurfaceTemp).toBe(11.2);
+    expect(incheon.marine.currentVelocity).toBe(1.0); // 3.6 km/h -> 1.0 m/s
   });
 });
