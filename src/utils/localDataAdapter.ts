@@ -37,6 +37,31 @@ export function localGetSpots(): FishingSpot[] {
   return readList<FishingSpot>(KEY_LOCAL_SPOTS, INITIAL_SPOTS).filter((s) => !s.is_deleted);
 }
 
+/** 로컬 전용 모드에서 사용자가 직접 추가/수정한 포인트만 조회 (INITIAL_SPOTS 시드 오염 방지) */
+export function localGetUserSpotsOnly(): FishingSpot[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(KEY_LOCAL_SPOTS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((s: FishingSpot) => !s.is_deleted) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function localGetUserLogsOnly(): CatchLog[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(KEY_LOCAL_LOGS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((l: CatchLog) => !l.is_deleted) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function localUpsertSpot(spot: FishingSpot): boolean {
   const list = readList<FishingSpot>(KEY_LOCAL_SPOTS, INITIAL_SPOTS);
   const idx = list.findIndex((s) => s.id === spot.id);

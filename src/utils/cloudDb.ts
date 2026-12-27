@@ -2,13 +2,15 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Capacitor } from '@capacitor/core';
 import type { CatchLog, FishingSpot, FishingShop, SpotMemo, ShopMemo } from '../types';
 import { INITIAL_CATCH_LOGS, INITIAL_SPOTS } from './storage';
-import { getApiBaseUrl, getDataMode, isLocalDataMode } from './apiBase';
+import { getApiBaseUrl, getDataMode, isHardLocalDevMode, isLocalDataMode } from './apiBase';
 import {
   localDeleteLog,
   localDeleteSpot,
   localGetLogs,
   localGetShops,
   localGetSpots,
+  localGetUserLogsOnly,
+  localGetUserSpotsOnly,
   localUpsertLog,
   localUpsertSpot,
 } from './localDataAdapter';
@@ -539,8 +541,8 @@ export async function uploadPhotoToStorage(
 ): Promise<string> {
   if (!dataUrl || !dataUrl.startsWith('data:image/')) return dataUrl;
   if (isLocalDataMode()) {
-    // 로컬 개발 모드에서는 외부 네트워크 요청 0건 유지
-    return '';
+    // 로컬 전용 모드: 외부 업로드(Vercel Blob) 차단 및 로컬 DataURL 유지
+    return dataUrl;
   }
 
   const match = /^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/.exec(dataUrl);
@@ -587,13 +589,31 @@ export async function uploadPhotoToStorage(
   return json.url;
 }
 
-/** 포인트 조회 (VITE_DATA_MODE=local -> 로컬, cdn -> 단일 스냅샷 Edge CDN + ETag + 비공개 병합 + L1 pendingOverrides) */
+/** 포인트 조회 (VITE_DATA_MODE=local -> 로컬, local_only -> 공용 클라우드 레퍼런스 읽기 + 로컬 저장소 병합, cloud_sync -> Edge CDN + 비공개 병합) */
 export async function fetchCloudSpotsDelta(sinceIso?: string | null): Promise<DeltaSyncResult<FishingSpot>> {
-  if (isLocalDataMode()) {
+  if (isHardLocalDevMode()) {
     return {
       rows: localGetSpots(),
       deletedIds: [],
       maxUpdatedAt: new Date().toISOString(),
+      isFullSync: true,
+    };
+  }
+
+  // local_only 모드: 클라우드 공용 포인트는 레퍼런스로 항상 표시하고, 사용자가 추가/수정한 로컬 포인트와 병합
+  if (isLocalDataMode()) {
+    const edgeRows = await fetchMasterViaEdgeProxy('fishing_spots');
+    const publicSpots = edgeRows
+      ? edgeRows.filter((r: any) => r.is_deleted !== true && r.is_public !== false).map(fromDbSpotRecord)
+      : [];
+    const localSpots = publicSpots.length > 0 ? localGetUserSpotsOnly() : localGetSpots();
+    const mergedMap = new Map<string, FishingSpot>();
+    for (const s of publicSpots) mergedMap.set(s.id, s);
+    for (const ls of localSpots) mergedMap.set(ls.id, ls);
+    return {
+      rows: Array.from(mergedMap.values()),
+      deletedIds: [],
+      maxUpdatedAt: (edgeRows && extractMaxTimestamp(edgeRows)) || new Date().toISOString(),
       isFullSync: true,
     };
   }
@@ -692,13 +712,33 @@ export async function fetchCloudSpotsDelta(sinceIso?: string | null): Promise<De
   };
 }
 
-/** 조과 조회 (VITE_DATA_MODE=local -> 로컬, cdn -> Edge CDN 단일 스냅샷 + ETag + 비공개 병합 + L1 pendingOverrides) */
+/** 조과 조회 (VITE_DATA_MODE=local -> 로컬, local_only -> 공용 조과 레퍼런스 + 로컬 조과 병합, cloud_sync -> Edge CDN + 비공개 병합) */
 export async function fetchCloudLogsDelta(sinceIso?: string | null): Promise<DeltaSyncResult<CatchLog>> {
-  if (isLocalDataMode()) {
+  if (isHardLocalDevMode()) {
     return {
       rows: localGetLogs(),
       deletedIds: [],
       maxUpdatedAt: new Date().toISOString(),
+      isFullSync: true,
+    };
+  }
+
+  if (isLocalDataMode()) {
+    const edgeRows = await fetchMasterViaEdgeProxy('catch_logs');
+    const publicLogs = edgeRows
+      ? edgeRows.filter((r: any) => r.is_deleted !== true && r.is_public !== false).map(fromDbLogRecord)
+      : [];
+    const localLogs = publicLogs.length > 0 ? localGetUserLogsOnly() : localGetLogs();
+    const mergedMap = new Map<string, CatchLog>();
+    for (const l of publicLogs) mergedMap.set(l.id, l);
+    for (const ll of localLogs) mergedMap.set(ll.id, ll);
+    const sorted = Array.from(mergedMap.values())
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 200);
+    return {
+      rows: sorted,
+      deletedIds: [],
+      maxUpdatedAt: (edgeRows && extractMaxTimestamp(edgeRows)) || new Date().toISOString(),
       isFullSync: true,
     };
   }
@@ -1161,7 +1201,7 @@ function fromDbShopRecord(raw: any): FishingShop {
 }
 
 export async function fetchCloudShopsDelta(sinceIso?: string | null): Promise<DeltaSyncResult<FishingShop>> {
-  if (isLocalDataMode()) {
+  if (isHardLocalDevMode()) {
     return {
       rows: localGetShops(),
       deletedIds: [],

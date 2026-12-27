@@ -634,16 +634,26 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
           <div className="flex gap-2 pt-1">
             <button
               type="button"
+              disabled={config.storageMode !== 'local_only'}
               onClick={handleExport}
-              className="flex-1 flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 py-2 text-xs font-semibold text-slate-200"
+              className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-semibold transition ${
+                config.storageMode === 'local_only'
+                  ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200'
+                  : 'border-slate-800 bg-slate-900/50 text-slate-500 opacity-50 cursor-not-allowed'
+              }`}
             >
               <Download className="w-3.5 h-3.5" />
               {t('config.exportBackup', undefined, locale)}
             </button>
             <button
               type="button"
+              disabled={config.storageMode !== 'local_only'}
               onClick={() => fileInputRef.current?.click()}
-              className="flex-1 flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 py-2 text-xs font-semibold text-slate-200"
+              className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-semibold transition ${
+                config.storageMode === 'local_only'
+                  ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200'
+                  : 'border-slate-800 bg-slate-900/50 text-slate-500 opacity-50 cursor-not-allowed'
+              }`}
             >
               <Upload className="w-3.5 h-3.5" />
               {t('config.importBackup', undefined, locale)}
@@ -652,10 +662,20 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
               ref={fileInputRef}
               type="file"
               accept=".exfish,application/json"
+              disabled={config.storageMode !== 'local_only'}
               className="hidden"
               onChange={handleImportFile}
             />
           </div>
+          {config.storageMode !== 'local_only' && (
+            <p className="text-[11px] text-slate-500">
+              {locale === 'ja'
+                ? '※ バックアップ・復元機能は「ローカル専用」選択時のみ有効になります。'
+                : locale === 'en'
+                  ? '※ Backup & Restore are enabled only when Local-Only mode is selected.'
+                  : '※ 백업/복원 기능은 [로컬 전용] 모드를 선택해야 활성화됩니다.'}
+            </p>
+          )}
           {statusMsg && <p className="text-[11px] text-cyan-300">{statusMsg}</p>}
         </div>
 

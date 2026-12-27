@@ -29,7 +29,11 @@ export function getDataMode(): ExFishDataMode {
   return 'cdn';
 }
 
+export function isHardLocalDevMode(): boolean {
+  return getDataMode() === 'local';
+}
+
 export function isLocalDataMode(): boolean {
-  if (getDataMode() === 'local') return true;
+  if (isHardLocalDevMode()) return true;
   return getCachedAppConfig().storageMode === 'local_only';
 }

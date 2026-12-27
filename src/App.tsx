@@ -92,10 +92,6 @@ export function App() {
   const [isConfigModalOpen, setIsConfigModalOpen] = React.useState(false);
   const activeFavoriteSpecies = React.useMemo(() => getActiveFavoriteSpecies(appConfig), [appConfig]);
 
-  // 일본 50개 공공 레퍼런스 포인트를 클라우드 spots 상태와 완전 분리 보관
-  // (reloadData의 setSpots(cachedSpots/nextSpots) 동기화가 일본 레퍼런스 포인트를 덮어써 소실시키는 레이스 컨디션 영구 차단)
-  const [jpRefSpots, setJpRefSpots] = React.useState<FishingSpot[]>([]);
-
   // 한반도(+제주·마라도·울릉도·독도) 판별 헬퍼 — tideEngine.isKoreanCoord와 단일 기준(SSOT) 공유 (대마도 제외)
   const isKoreanSpot = React.useCallback((s: FishingSpot): boolean => {
     if (s.country_code === 'JP') return false;
@@ -103,25 +99,19 @@ export function App() {
     return isKoreanCoord(s.lat, s.lng);
   }, []);
 
-  // 현재 선택된 국가(homeRegion)에 해당하는 포인트만 엄격 격리 (JP 선택 시 한국 포인트 노출/최단거리 혼입 차단)
+  // 현재 선택된 국가(homeRegion)에 해당하는 포인트만 엄격 격리 (JP/KR 모두 DB 기반 단일 소스)
   const activeRegionSpots = React.useMemo(() => {
     if (appConfig.homeRegion === 'JP') {
-      const cloudJp = spots.filter((s) => !isKoreanSpot(s));
-      const seen = new Set(cloudJp.map((s) => s.id));
-      const merged = [...cloudJp];
-      for (const refSpot of jpRefSpots) {
-        if (!seen.has(refSpot.id)) {
-          seen.add(refSpot.id);
-          merged.push(refSpot);
-        }
-      }
-      return merged;
+      return spots.filter((s) => !isKoreanSpot(s));
     }
     return spots.filter((s) => isKoreanSpot(s));
-  }, [spots, jpRefSpots, appConfig.homeRegion, isKoreanSpot]);
+  }, [spots, appConfig.homeRegion, isKoreanSpot]);
+
+  const reloadDataRef = React.useRef<(force?: boolean) => Promise<void>>(async () => {});
 
   const handleUpdateAppConfig = React.useCallback((next: AppConfigV2) => {
     const prevRegion = appConfig.homeRegion;
+    const prevStorageMode = appConfig.storageMode;
     const saved = saveAppConfig(next);
     setAppConfig(saved);
     setMapProvider(saved.mapProvider);
@@ -137,26 +127,10 @@ export function App() {
         zoom: manifest.defaultViewport.zoom,
       });
     }
-  }, [appConfig.homeRegion]);
-
-  // 일본 권역 선택 시 50개 공공 랜드마크 레퍼런스 포인트 동적 청크 로드 (별도 불변 상태로 유지)
-  React.useEffect(() => {
-    if (appConfig.homeRegion !== 'JP') return;
-    if (jpRefSpots.length > 0) return;
-    let cancelled = false;
-    import('./data/jpReferenceSpots.json')
-      .then((mod) => {
-        if (cancelled) return;
-        const jpRefs = (mod.default || []) as FishingSpot[];
-        if (jpRefs.length > 0) {
-          setJpRefSpots(jpRefs);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [appConfig.homeRegion, jpRefSpots.length]);
+    if (saved.storageMode !== prevStorageMode) {
+      reloadDataRef.current(true);
+    }
+  }, [appConfig.homeRegion, appConfig.storageMode]);
 
   // 로그인 상태 관리 (소셜 로그인 및 30일 세션 유지)
   const [currentUser, setCurrentUser] = React.useState<AuthUser | null>(() => getSavedAuthUser());
@@ -232,6 +206,7 @@ export function App() {
           if (res.user.windUnit) setWindUnit(res.user.windUnit);
           if (res.user.currentUnit) setCurrentUnit(res.user.currentUnit);
           setIsConfigModalOpen(false);
+          reloadDataRef.current(true);
         }
       });
     }
@@ -716,6 +691,10 @@ export function App() {
       isSyncingRef.current = false;
     }
   }, []);
+
+  React.useEffect(() => {
+    reloadDataRef.current = reloadData;
+  }, [reloadData]);
 
   React.useEffect(() => {
     reloadData(false);
@@ -2011,6 +1990,7 @@ export function App() {
           setCurrentUser(user);
           if (user.windUnit) setWindUnit(user.windUnit);
           if (user.currentUnit) setCurrentUnit(user.currentUnit);
+          reloadDataRef.current(true);
         }}
         onLogout={() => {
           setCurrentUser(null);
