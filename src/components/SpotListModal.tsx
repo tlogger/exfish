@@ -84,7 +84,7 @@ export const SpotListModal: React.FC<SpotListModalProps> = ({
       ? {
           title: '釣りポイント一覧', count: '件', genre: '釣法', all: 'すべて', lure: '🎣 ルアー', surf: '⚓ 投げ', float: '🔴 ウキ',
           fav: 'お気に入り', mine: 'マイポイント', mineOn: '✓ マイポイント', filterPh: 'ポイント名・魚種で絞り込み...',
-          sort: '並び替え', cond: '釣行スコア', dist: '近い順', gpsNeed: ' (GPS必要)', name: '名前順', latest: '新着順',
+          sort: '並び替え', cond: '釣り指数', dist: '近い順', gpsNeed: ' (GPS必要)', name: '名前順', latest: '新着順',
           empty: '条件に一致するポイントがありません。', dest: '目的地', species: '魚種', cast: '方向', allDir: '全方位',
           scoreTag: '指数', sst: '水温', wave: '波高', loading: 'リアルタイム海況を取得中...',
         }

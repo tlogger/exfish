@@ -193,28 +193,50 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[180] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-5">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div className="w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
+        {/* 상단 고정 헤더: 설정 타이틀 + 저장 · Logout · 닫기 */}
+        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-5 py-3.5 shrink-0">
           <div className="flex items-center gap-2 text-white font-bold text-base">
             <Sliders className="w-4 h-4 text-cyan-400" />
-            <span>
-              {locale === 'ja'
-                ? '設定・アカウント'
-                : locale === 'en'
-                  ? 'Settings & Account'
-                  : '환경 설정 · 계정 정보'}
-            </span>
+            <span>{t('config.title', undefined, locale)}</span>
             <span className="text-[10px] font-mono text-slate-400 font-normal">v{APP_VERSION}</span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
-            aria-label={t('common.close', undefined, locale)}
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (currentUser && nicknameDraft.trim() && nicknameDraft.trim() !== (currentUser.customNickname || currentUser.name)) {
+                  handleSaveNickname();
+                }
+                onClose();
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/50 bg-cyan-500/20 hover:bg-cyan-500/30 px-2.5 py-1 text-xs font-semibold text-cyan-200 transition"
+            >
+              <Check className="w-3.5 h-3.5" />
+              {t('common.save', undefined, locale)}
+            </button>
+            {currentUser && (
+              <button
+                type="button"
+                onClick={handleLogoutClick}
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-950/40 hover:bg-rose-900/50 px-2.5 py-1 text-xs font-semibold text-rose-300 transition"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Logout
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+              aria-label={t('common.close', undefined, locale)}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
+
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
 
         {/* Unified Account Section */}
         <div className="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
@@ -225,16 +247,6 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                 {locale === 'ja' ? 'アカウント情報' : locale === 'en' ? 'Account' : '계정 정보'}
               </span>
             </div>
-            {currentUser && (
-              <button
-                type="button"
-                onClick={handleLogoutClick}
-                className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-950/40 hover:bg-rose-900/50 px-2 py-0.5 text-[10.5px] font-semibold text-rose-300"
-              >
-                <LogOut className="w-3 h-3" />
-                {locale === 'ja' ? 'ログアウト' : locale === 'en' ? 'Sign Out' : '로그아웃'}
-              </button>
-            )}
           </div>
 
           {currentUser ? (
@@ -367,45 +379,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
           </div>
         </div>
 
-        {/* Regional Favorite Target Species (Syncs with homeRegion & uiLocale) */}
-        <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-              <Heart className="w-3.5 h-3.5 text-rose-400" />
-              <span>
-                {locale === 'ja'
-                  ? 'マイ注目対象魚'
-                  : locale === 'en'
-                    ? 'My Target Species'
-                    : '나의 관심 대상어종'}
-              </span>
-            </div>
-            <span className="text-[10px] font-mono text-slate-400">
-              {config.homeRegion} · {activeFavorites.length}
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-            {regionalSpeciesOptions.map((sp) => {
-              const selected = activeFavorites.includes(sp.key);
-              return (
-                <button
-                  key={sp.key}
-                  type="button"
-                  onClick={() => handleToggleFavoriteSpecies(sp.key)}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                    selected
-                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
-                      : 'border-slate-700 bg-slate-800/80 text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {selected ? '✓ ' : ''}{sp.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Basic / Expert Mode (All Regions) */}
+        {/* Easy / Expert Mode (국가 바로 아래 배치) */}
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-slate-300">
             {t('config.uiMode', undefined, locale)}
@@ -430,31 +404,30 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
           </div>
         </div>
 
-        {/* Map Provider */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-300">
-            {t('config.mapProvider', undefined, locale)}
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {allowedMaps.map((prov: MapProvider) => (
-              <button
-                key={prov}
-                type="button"
-                onClick={() => update({ mapProvider: prov })}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold uppercase transition ${
-                  config.mapProvider === prov
-                    ? 'border-cyan-400 bg-cyan-500/15 text-white'
-                    : 'border-slate-700 bg-slate-800 text-slate-400'
-                }`}
-              >
-                {prov}
-              </button>
-            ))}
+        {/* Map Provider (한국 선택 시에만 노출, 해외는 OSM 고정) */}
+        {config.homeRegion === 'KR' && (
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-300">
+              {t('config.mapProvider', undefined, locale)}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {allowedMaps.map((prov: MapProvider) => (
+                <button
+                  key={prov}
+                  type="button"
+                  onClick={() => update({ mapProvider: prov })}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold uppercase transition ${
+                    config.mapProvider === prov
+                      ? 'border-cyan-400 bg-cyan-500/15 text-white'
+                      : 'border-slate-700 bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {prov}
+                </button>
+              ))}
+            </div>
           </div>
-          {allowedMaps.length === 1 && (
-            <p className="text-[11px] text-slate-400">{t('config.mapLockedOsm', undefined, locale)}</p>
-          )}
-        </div>
+        )}
 
         {/* Units (5 region-dependent units) */}
         <div className="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/50 p-3">
@@ -476,7 +449,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                         : 'border-slate-700 bg-slate-800 text-slate-400'
                     }`}
                   >
-                    {u}
+                    {u === 'ms' ? 'm/s' : u}
                   </button>
                 ))}
               </div>
@@ -495,7 +468,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                         : 'border-slate-700 bg-slate-800 text-slate-400'
                     }`}
                   >
-                    {u}
+                    {u === 'ms' ? 'm/s' : u}
                   </button>
                 ))}
               </div>
@@ -607,6 +580,44 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
           </div>
         </div>
 
+        {/* 나의 관심 대상어종 (카드 없이 플랫 전개, 데이터 저장 및 백업 위 배치) */}
+        <div className="space-y-2 border-t border-slate-800 pt-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+              <Heart className="w-3.5 h-3.5 text-rose-400" />
+              <span>
+                {locale === 'ja'
+                  ? 'マイターゲット魚種'
+                  : locale === 'en'
+                    ? 'My Target Species'
+                    : '나의 관심 대상어종'}
+              </span>
+            </div>
+            <span className="text-[10px] font-mono text-slate-400">
+              {config.homeRegion} · {activeFavorites.length}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {regionalSpeciesOptions.map((sp) => {
+              const selected = activeFavorites.includes(sp.key);
+              return (
+                <button
+                  key={sp.key}
+                  type="button"
+                  onClick={() => handleToggleFavoriteSpecies(sp.key)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    selected
+                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                      : 'border-slate-700 bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {selected ? '✓ ' : ''}{sp.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Storage & .exfish Backup */}
         <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
@@ -667,15 +678,6 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
               onChange={handleImportFile}
             />
           </div>
-          {config.storageMode !== 'local_only' && (
-            <p className="text-[11px] text-slate-500">
-              {locale === 'ja'
-                ? '※ バックアップ・復元機能は「ローカル専用」選択時のみ有効になります。'
-                : locale === 'en'
-                  ? '※ Backup & Restore are enabled only when Local-Only mode is selected.'
-                  : '※ 백업/복원 기능은 [로컬 전용] 모드를 선택해야 활성화됩니다.'}
-            </p>
-          )}
           {statusMsg && <p className="text-[11px] text-cyan-300">{statusMsg}</p>}
         </div>
 
@@ -687,6 +689,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
           <p className="text-[11px] leading-relaxed text-slate-400">
             {t('config.creditsBody', undefined, locale)}
           </p>
+        </div>
         </div>
       </div>
     </div>

@@ -36,7 +36,7 @@ export function getWeatherText(code: number, locale?: UiLocale): string {
       61: '雨 🌧️', 63: '雨 🌧️', 65: '大雨 🌧️',
       71: '雪 ❄️', 73: '雪 ❄️', 75: '雪 ❄️',
       80: 'にわか雨 🌦️', 81: 'にわか雨 🌦️', 82: '強い雨 🌦️',
-      95: '雷雨 ⛈️', def: '穏やか 🌤️',
+      95: '雷雨 ⛈️', def: '晴れ 🌤️',
     },
     en: {
       0: 'Clear ☀️', 1: 'Mostly Clear 🌤️', 2: 'Partly Cloudy ⛅', 3: 'Overcast ☁️',

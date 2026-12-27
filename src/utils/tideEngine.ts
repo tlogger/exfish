@@ -794,7 +794,7 @@ export function calculateTideDay(
         timeRange: `${d > 0 ? `(${prefixDisp}) ` : ''}${formatTime(ssStart)} ~ ${formatTime(ssEnd)}`,
         reason:
           uiLoc === 'ja'
-            ? '日没ゴールデンアワー (捕食魚が接岸)'
+            ? '夕マズメ (ベイト接岸)'
             : uiLoc === 'en'
               ? 'Sunset golden hour (predators move shallow)'
               : '일몰 골든아워 (포식성 어종 연안 접근)',

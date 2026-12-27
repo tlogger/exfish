@@ -201,7 +201,7 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
         <div className="flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2 flex-wrap">
             <span className="text-[11px] font-semibold text-slate-400">
-              {uiLocale === 'ja' ? '釣行指数' : uiLocale === 'en' ? 'Condition' : '낚시 여건'}
+              {uiLocale === 'ja' ? '釣り指数' : uiLocale === 'en' ? 'Fishing Index' : '낚시 여건'}
             </span>
             <span className={`text-3xl font-black tabular-nums leading-none ${getScoreTextColor(selectedCond.conditionScore)}`}>
               {selectedCond.conditionScore}

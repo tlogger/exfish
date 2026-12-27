@@ -776,7 +776,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
             {isNow
-              ? (uiLocale === 'ja' ? '⏱️ リアルタイム環境' : uiLocale === 'en' ? '⏱️ Live Conditions' : '⏱️ 실시간 환경')
+              ? (uiLocale === 'ja' ? '⏱️ リアルタイム気象' : uiLocale === 'en' ? '⏱️ Live Forecast' : '⏱️ 실시간 환경')
               : (uiLocale === 'ja'
                   ? `⏱️ ${targetMonth}/${targetDate} ${targetHourStr}:00 (+${timelineOffsetHours}h予測)`
                   : uiLocale === 'en'
@@ -1674,7 +1674,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                     <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono mb-1 px-1">
                       <span>00:00</span>
                       <span className="text-emerald-300 font-sans font-semibold">
-                        {uiLocale === 'ja' ? '24時間 連続潮位カーブ' : uiLocale === 'en' ? '24h Continuous Tide Curve' : '24시간 연속 조위 변화 곡선'}
+                        {uiLocale === 'ja' ? '24時間 潮位グラフ' : uiLocale === 'en' ? '24h Tide Chart' : '24시간 연속 조위 변화 곡선'}
                       </span>
                       <span>24:00</span>
                     </div>
@@ -1767,10 +1767,10 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                                   <span className="font-bold text-emerald-400 text-[11px]">{uiLocale === 'ja' ? '干潮' : uiLocale === 'en' ? 'Low' : '간조'}</span>
                                 )}
                                 {isSunrise && (
-                                  <span className="font-medium text-slate-300 text-[11px]">{uiLocale === 'ja' ? '日出' : uiLocale === 'en' ? 'Sunrise' : '일출'}</span>
+                                  <span className="font-medium text-slate-300 text-[11px]">{uiLocale === 'ja' ? '日の出' : uiLocale === 'en' ? 'Sunrise' : '일출'}</span>
                                 )}
                                 {isSunset && (
-                                  <span className="font-medium text-slate-400 text-[11px]">{uiLocale === 'ja' ? '日没' : uiLocale === 'en' ? 'Sunset' : '일몰'}</span>
+                                  <span className="font-medium text-slate-400 text-[11px]">{uiLocale === 'ja' ? '日の入り' : uiLocale === 'en' ? 'Sunset' : '일몰'}</span>
                                 )}
                               </td>
                               <td className="py-1 px-2.5 text-right whitespace-nowrap">
@@ -2824,7 +2824,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                       dest: '目的地', naviLabel: 'ナビ検索:', related: '関連URL', access: 'アクセス・駐車情報',
                       noAccess: '登録されたアクセス情報はありません。', castDir: 'キャスト方向', allDir: '全方位',
                       info: '情報・ガイド', speciesInfo: '魚種図鑑', tideGuide: '潮汐ガイド', beginner: '初心者ルアーガイド',
-                      physics: 'キャスティング物理学', scoreHelp: '釣行スコア基準', checklist: '釣行チェックリスト',
+                      physics: 'キャスティング物理学', scoreHelp: '釣り指数基準', checklist: '釣行チェックリスト',
                       ytBtn: 'YouTube検索', playBtn: 'Google Playアプリ', version: 'システムバージョン',
                     }
                   : uiLocale === 'en'
