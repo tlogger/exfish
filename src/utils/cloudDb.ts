@@ -22,7 +22,7 @@ const STORAGE_KEY_SHOP_MEMOS = 'espfish_shop_memos';
 const STORAGE_KEY_ETAG_PREFIX = 'exfish_cdn_etag_v1_';
 const STORAGE_KEY_SNAPSHOT_PREFIX = 'exfish_cdn_snapshot_v1_';
 const STORAGE_KEY_PENDING_OVERRIDES = 'exfish_pending_overrides_v1';
-const PENDING_OVERRIDE_TTL_MS = 6 * 60 * 1000; // 6분 고정 TTL (CDN s-maxage=300초 상회)
+const PENDING_OVERRIDE_TTL_MS = 30 * 60 * 1000; // 30분 TTL (Edge CDN s-maxage=300 + SWR=600초 상회)
 
 interface PendingOverrideEntry<T = any> {
   op: 'upsert' | 'delete';

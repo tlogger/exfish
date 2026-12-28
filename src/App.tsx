@@ -973,7 +973,10 @@ export function App() {
       }
       if (editingSpot) {
         const updatedSpot: FishingSpot = { ...editingSpot, ...spotData };
-        await saveCloudSpot(updatedSpot);
+        const saved = await saveCloudSpot(updatedSpot);
+        if (!saved) {
+          throw new Error('로그인 세션이 없거나 만료되어 저장되지 않았습니다. 다시 로그인하거나 Local 모드를 선택하세요.');
+        }
         setSpots((prev) => {
           const next = prev.map((s) => (s.id === updatedSpot.id ? updatedSpot : s));
           saveAllCachedSpots(next);
@@ -990,7 +993,10 @@ export function App() {
           author_name: currentUser ? currentUser.id : '나의 포인트',
           created_at: new Date().toISOString(),
         };
-        await saveCloudSpot(newSpot);
+        const saved = await saveCloudSpot(newSpot);
+        if (!saved) {
+          throw new Error('로그인 세션이 없거나 만료되어 저장되지 않았습니다. 다시 로그인하거나 Local 모드를 선택하세요.');
+        }
         setSpots((prev) => {
           const next = [newSpot, ...prev.filter((s) => s.id !== newSpot.id)];
           saveAllCachedSpots(next);

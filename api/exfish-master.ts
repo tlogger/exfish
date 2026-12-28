@@ -134,7 +134,7 @@ export default async function handler(req: any, res: any) {
     const etag = `"${crypto.createHash('sha256').update(bodyStr).digest('base64url').slice(0, 24)}"`;
 
     res.setHeader('ETag', etag);
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
 
     const ifNoneMatch = req.headers?.['if-none-match'] || req.headers?.['If-None-Match'];
     if (ifNoneMatch && String(ifNoneMatch).trim() === etag) {

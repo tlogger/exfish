@@ -35,8 +35,9 @@ export default async function handler(req: any, res: any) {
 
   if (req.method === 'GET') {
     try {
-      const spotsUrl = `${SUPABASE_URL}/rest/v1/fishing_spots?select=*&user_id=eq.${encodeURIComponent(userId)}&is_public=eq.false&is_deleted=neq.true&order=created_at.desc&limit=500`;
-      const logsUrl = `${SUPABASE_URL}/rest/v1/catch_logs?select=*&user_id=eq.${encodeURIComponent(userId)}&is_public=eq.false&is_deleted=neq.true&order=created_at.desc&limit=500`;
+      // 본인 소유 포인트·조과는 공개/비공개 여부와 무관하게 최신 DB 값을 반환해 Edge CDN 캐시 지연(s-maxage/SWR) 중 등록 직후 리로드 소실 방지
+      const spotsUrl = `${SUPABASE_URL}/rest/v1/fishing_spots?select=*&user_id=eq.${encodeURIComponent(userId)}&is_deleted=neq.true&order=created_at.desc&limit=500`;
+      const logsUrl = `${SUPABASE_URL}/rest/v1/catch_logs?select=*&user_id=eq.${encodeURIComponent(userId)}&is_deleted=neq.true&order=created_at.desc&limit=500`;
 
       const [spotsRes, logsRes] = await Promise.all([
         fetch(spotsUrl, { headers, signal: AbortSignal.timeout(8000) }),
