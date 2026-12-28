@@ -196,22 +196,24 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
 
   // 공통 투영 브릿지 등록
   React.useEffect(() => {
-    const getGoogleInternalScale = (proj: any) => {
+    const getGoogleCenterOffset = (proj: any) => {
       const map = mapRef.current;
       const el = hostRef.current;
-      if (!map || !el || !proj) return { sx: 1, sy: 1 };
+      if (!map || !el || !proj) return { ox: 0, oy: 0 };
       const cssW = el.offsetWidth;
       const cssH = el.offsetHeight;
-      if (cssW <= 0 || cssH <= 0) return { sx: 1, sy: 1 };
+      if (cssW <= 0 || cssH <= 0) return { ox: 0, oy: 0 };
       const mapCenter = map.getCenter?.();
-      if (!mapCenter) return { sx: 1, sy: 1 };
+      if (!mapCenter) return { ox: 0, oy: 0 };
       const centerPt = proj.fromLatLngToContainerPixel(mapCenter);
-      if (!centerPt) return { sx: 1, sy: 1 };
-      // 부모 CSS transform: scale(digitalZoom)에 의해 Google Maps 내부 투영이 getBoundingClientRect() 크기(2x/3x)로
-      // 확장된 경우 이를 감지해 비스케일 CSS 픽셀 좌표로 정규화 (이중 스케일링으로 마커가 화면 밖으로 날아가는 현상 원천 차단)
-      const sx = centerPt.x > cssW * 0.65 ? (centerPt.x * 2) / cssW : 1;
-      const sy = centerPt.y > cssH * 0.65 ? (centerPt.y * 2) / cssH : 1;
-      return { sx, sy };
+      if (!centerPt) return { ox: 0, oy: 0 };
+      // 부모 CSS transform: scale(digitalZoom)에 의해 Google Maps 내부 컨테이너 중심 오프셋이
+      // getBoundingClientRect() 크기(2x/3x) 기준으로 이동하더라도 타일 투영 배율(2^zoom)은 비스케일(1x)을 유지하므로,
+      // 중심점 오프셋만 차감해 비스케일 CSS 픽셀 좌표(0..cssW, 0..cssH)로 정규화한다.
+      return {
+        ox: centerPt.x - cssW / 2,
+        oy: centerPt.y - cssH / 2,
+      };
     };
 
     const project = (lat: number, lng: number) => {
@@ -222,8 +224,8 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
       if (!proj) return null;
       const pt = proj.fromLatLngToContainerPixel(new gMaps.LatLng(lat, lng));
       if (!pt) return null;
-      const { sx, sy } = getGoogleInternalScale(proj);
-      return { x: pt.x / sx, y: pt.y / sy };
+      const { ox, oy } = getGoogleCenterOffset(proj);
+      return { x: pt.x - ox, y: pt.y - oy };
     };
 
     bridgeRef.current = {
@@ -248,8 +250,8 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
 
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
-        const unscaledW = rect.width / digitalZoom;
-        const unscaledH = rect.height / digitalZoom;
+        const unscaledW = container.offsetWidth || rect.width / digitalZoom;
+        const unscaledH = container.offsetHeight || rect.height / digitalZoom;
         const screenX = cx + (pt.x - unscaledW / 2) * digitalZoom;
         const screenY = cy + (pt.y - unscaledH / 2) * digitalZoom;
         return {
@@ -276,12 +278,12 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
 
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
-        const unscaledW = rect.width / digitalZoom;
-        const unscaledH = rect.height / digitalZoom;
+        const unscaledW = container.offsetWidth || rect.width / digitalZoom;
+        const unscaledH = container.offsetHeight || rect.height / digitalZoom;
         const unscaledX = unscaledW / 2 + (clientX - cx) / digitalZoom;
         const unscaledY = unscaledH / 2 + (clientY - cy) / digitalZoom;
-        const { sx, sy } = getGoogleInternalScale(proj);
-        const ll = proj.fromContainerPixelToLatLng(new gMaps.Point(unscaledX * sx, unscaledY * sy));
+        const { ox, oy } = getGoogleCenterOffset(proj);
+        const ll = proj.fromContainerPixelToLatLng(new gMaps.Point(unscaledX + ox, unscaledY + oy));
         return ll ? { lat: ll.lat(), lng: ll.lng() } : null;
       },
       metersToPixels: (lat: number, lng: number, meters: number) => {

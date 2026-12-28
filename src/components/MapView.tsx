@@ -1024,7 +1024,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
         return (
           <div
-            className="relative isolate z-0 w-full h-full transition-transform duration-200 origin-center select-none"
+            className="relative isolate z-0 w-full h-full origin-center select-none"
             style={{
               transform: digitalZoom > 1.0 ? `scale(${digitalZoom})` : 'none',
               transformOrigin: 'center center',
