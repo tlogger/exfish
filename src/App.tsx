@@ -1330,14 +1330,14 @@ export function App() {
   const spotLogs = selectedSpot ? catchLogs.filter((log) => log.spot_id === selectedSpot.id) : [];
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans">
+    <div className="flex flex-col h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans pb-[env(safe-area-inset-bottom)]">
       {/* 웹 및 모바일 앱 공통 1초 스플래시 스크린 (시각적 검증 및 브랜딩) */}
       {showSplash && (
         <SplashScreen onFinish={() => setShowSplash(false)} durationMs={1000} />
       )}
 
-      {/* 글로벌 상단 헤더 & 내비게이션 바 */}
-      <header className="h-14 bg-slate-900 border-b border-slate-800 px-3 sm:px-4 flex items-center justify-between shrink-0 z-30 shadow-md gap-2">
+      {/* 글로벌 상단 헤더 & 내비게이션 바 (iOS/PWA safe-area-inset-top 대응) */}
+      <header className="min-h-14 pt-[env(safe-area-inset-top)] bg-slate-900 border-b border-slate-800 px-3 sm:px-4 py-1.5 flex items-center justify-between shrink-0 z-30 shadow-md gap-2">
         {/* 로고 (ExFish 브랜딩 및 버전 정보 표시, 클릭 시 페이지 새로고침) */}
         <button
           type="button"

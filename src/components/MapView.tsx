@@ -1351,9 +1351,9 @@ export const MapView: React.FC<MapViewProps> = ({
         );
       })()}
 
-      {/* 지도 우상단 플로팅 컨트롤: 보조 툴바 패널 & 비거리 예측 팝오버 (모바일 드로어 열림 시에만 모바일에서 숨김, PC는 상시 flex 유지) */}
+      {/* 지도 우상단 플로팅 컨트롤: 보조 툴바 패널 & 비거리 예측 팝오버 (모바일은 좌상단 기상 HUD와 겹치지 않도록 top-14 배치) */}
       <div
-        className={`absolute top-4 right-4 z-40 flex-col items-end gap-2 pointer-events-auto ${
+        className={`absolute top-14 right-3 md:top-4 md:right-4 z-40 flex-col items-end gap-2 pointer-events-auto ${
           isMobileDrawerOpen ? 'hidden md:flex' : 'flex'
         }`}
       >
