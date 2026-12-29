@@ -5,14 +5,10 @@ import type { UiLocale, UiMode } from '../core/config/countryManifest';
 import type { AuthUser } from './LoginModal';
 import { formatTempSi } from '../core/units/siBoundary';
 import { localizeSpeciesName } from '../core/ecology/speciesRegistry';
-import { JP_SPECIES_DATABASE } from '../data/jpSpeciesDatabase';
-import { SPECIES_ENCYCLOPEDIA } from '../utils/speciesDatabase';
 import { getSpeciesRigInfo } from '../utils/speciesRigs';
-import { getKrRegionalSpeciesNames } from '../utils/biteScore';
 import { formatCurrentVelocity, formatWindSpeed } from '../utils/weatherApi';
 import { calculateTideDay, localizeTideState } from '../utils/tideEngine';
 import { generatePostMortemReport } from '../utils/postMortemEngine';
-import { t } from '../i18n';
 
 export interface SpotLogsTabProps {
   spot: FishingSpot;

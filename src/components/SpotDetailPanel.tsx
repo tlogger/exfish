@@ -14,7 +14,6 @@ import {
   Trash2,
   Waves,
 } from 'lucide-react';
-import { YAxis } from 'recharts';
 import type {
   BiteScoreBreakdown,
   CatchLog,
@@ -28,8 +27,6 @@ import type {
   WindUnit
 } from '../types';
 import { calculateBiteScore, calculateSingleSpeciesScore, getKrRegionalSpeciesNames } from '../utils/biteScore';
-import { resolveCastCenterDeg } from '../utils/spotComparison';
-import { localizeTideState } from '../utils/tideEngine';
 const ChecklistModal = React.lazy(() =>
   import('./ChecklistModal').then((m) => ({ default: m.ChecklistModal }))
 );
@@ -56,13 +53,11 @@ import { JP_SPECIES_DATABASE } from '../data/jpSpeciesDatabase';
 import { localizeSpeciesName, localizeSpotType, resolveJpEcoregion } from '../core/ecology/speciesRegistry';
 import type { DepthCalibrationRecord } from '../types';
 import type { UiLocale, UiMode } from '../core/config/countryManifest';
-import { getCachedAppConfig } from '../core/config/appConfigStore';
 import {
   formatTempSi,
 } from '../core/units/siBoundary';
 import { t } from '../i18n';
 import { SpeciesQuickModal } from './SpeciesQuickModal';
-import { getSpeciesRigInfo } from '../utils/speciesRigs';
 import {
   formatWindSpeed,
   getWeatherText,
@@ -74,7 +69,6 @@ import { SpotDirectionsTab } from './SpotDirectionsTab';
 import { SpotMemosTab } from './SpotMemosTab';
 import { SpotWeatherTideTab } from './SpotWeatherTideTab';
 import { SpotLogsTab } from './SpotLogsTab';
-import { generatePostMortemReport } from '../utils/postMortemEngine';
 import { playEvacuationBeep } from '../utils/tideAlertSound';
 import { sendEmergencyEvacuationNotification, requestNotificationPermission } from '../utils/nativeBridge';
 import { findNearestKhoaStation, isOverseasCoordinate } from '../utils/tideService';
