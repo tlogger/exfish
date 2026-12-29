@@ -3,6 +3,7 @@ import { X, Navigation, Store, Edit2, Trash2, MessageSquarePlus, Eye } from 'luc
 import type { FishingShop, ShopMemo, ShopMemoTag } from '../types';
 import { fetchShopMemos, saveShopMemo, deleteShopMemo } from '../utils/cloudDb';
 import { isOverseasCoordinate } from '../utils/tideService';
+import { pickLocaleText } from '../utils/i18nDialog';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
 
 interface ShopDetailPanelProps {
@@ -188,7 +189,7 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm(`'${shop.name}' 낚시점을 삭제하시겠습니까?`)) {
+                  if (window.confirm(pickLocaleText(`'${shop.name}' 낚시점을 삭제하시겠습니까?`, `「${shop.name}」を削除しますか？`, `Delete tackle shop "${shop.name}"?`))) {
                     onDeleteShop(shop.id);
                   }
                 }}

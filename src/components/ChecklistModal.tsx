@@ -261,7 +261,7 @@ export const ChecklistModal: React.FC<ChecklistModalProps> = ({
   const categories = L.cats;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
       <div className="bg-[#0F172A] border border-slate-700/60 rounded-[16px] w-full max-w-3xl text-slate-100 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
         {/* 상단 헤더 */}
         <div className="px-4 sm:px-6 py-3.5 bg-[#0F172A] border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">

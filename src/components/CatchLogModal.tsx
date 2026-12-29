@@ -1,4 +1,5 @@
 import React from 'react';
+import { pickLocaleText } from '../utils/i18nDialog';
 import { ArrowUp, Clock, Compass, RefreshCw, ShieldAlert } from 'lucide-react';
 import type { CatchLog, CurrentUnit, FishingMethod, TideDayInfo, WeatherData, WindUnit } from '../types';
 import { syncCatchEnvironment, getMinAllowedCatchDateStr, isWithinAllowedCatchWindow } from '../utils/catchSync';
@@ -375,7 +376,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!fishSpecies.trim()) {
-      alert('잡은 어종 또는 대상 어종을 입력해주세요.');
+      alert(pickLocaleText('잡은 어종 또는 대상 어종을 입력해주세요.', '釣れた魚種または対象魚種を入力してください。', 'Please enter the caught or target species.'));
       return;
     }
 
@@ -600,7 +601,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
           };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg text-white shadow-2xl p-6 my-8 max-h-[90vh] overflow-y-auto">
         {/* 헤더 */}
         <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">

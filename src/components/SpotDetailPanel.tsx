@@ -57,6 +57,7 @@ import {
   formatTempSi,
 } from '../core/units/siBoundary';
 import { t } from '../i18n';
+import { pickLocaleText } from '../utils/i18nDialog';
 import { SpeciesQuickModal } from './SpeciesQuickModal';
 import {
   formatWindSpeed,
@@ -278,7 +279,6 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
   };
 
   const handleDeleteSpotMemo = async (memoId: string) => {
-    if (!confirm('이 현장 메모를 삭제하시겠습니까?')) return;
     await deleteCloudMemo(memoId);
     setSpotMemos((prev) => prev.filter((m) => m.id !== memoId));
   };
@@ -990,7 +990,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                         try {
                           if (navigator.clipboard) {
                             await navigator.clipboard.writeText(shareText);
-                            alert(`포인트 요약 및 링크가 클립보드에 복사되었습니다.\n\n${shareText}`);
+                            alert(`${pickLocaleText('포인트 요약 및 링크가 클립보드에 복사되었습니다.', 'ポイント概要とリンクをクリップボードにコピーしました。', 'Spot summary and link copied to clipboard.')}\n\n${shareText}`);
                           } else {
                             const ta = document.createElement('textarea');
                             ta.value = shareText;
@@ -998,10 +998,10 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
                             ta.select();
                             document.execCommand('copy');
                             document.body.removeChild(ta);
-                            alert(`포인트 요약 및 링크가 클립보드에 복사되었습니다.\n\n${shareText}`);
+                            alert(`${pickLocaleText('포인트 요약 및 링크가 클립보드에 복사되었습니다.', 'ポイント概要とリンクをクリップボードにコピーしました。', 'Spot summary and link copied to clipboard.')}\n\n${shareText}`);
                           }
                         } catch {
-                          alert(`포인트 정보:\n${shareText}`);
+                          alert(`${pickLocaleText('포인트 정보', 'ポイント情報', 'Spot Info')}:\n${shareText}`);
                         }
                       }}
                       className="p-1.5 rounded-lg bg-[#1E293B] text-slate-200 hover:text-emerald-300 border border-slate-700/60 transition"

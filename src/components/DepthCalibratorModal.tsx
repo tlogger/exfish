@@ -68,7 +68,7 @@ export const DepthCalibratorModal: React.FC<DepthCalibratorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[190] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[190] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
       <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-white font-bold text-base">

@@ -192,7 +192,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[180] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[180] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
       <div className="w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
         {/* 상단 고정 헤더: 설정 타이틀 + 저장 · Logout · 닫기 */}
         <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-5 py-3.5 shrink-0">

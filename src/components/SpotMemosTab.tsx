@@ -221,7 +221,13 @@ export const SpotMemosTab: React.FC<SpotMemosTabProps> = ({
                   {(isAdmin || m.user_name === (currentUser?.name || '') || m.user_id === 'user-me' || (currentUser && m.user_id === currentUser.id)) && (
                     <button
                       onClick={() => {
-                        if (window.confirm('이 필드 메모를 삭제하시겠습니까?')) {
+                        const msg =
+                          uiLocale === 'ja'
+                            ? 'このメモを削除しますか？'
+                            : uiLocale === 'en'
+                              ? 'Delete this field note?'
+                              : '이 현장 메모를 삭제하시겠습니까?';
+                        if (window.confirm(msg)) {
                           onDeleteMemo(m.id);
                         }
                       }}

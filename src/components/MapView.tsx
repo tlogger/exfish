@@ -1,4 +1,5 @@
 import React from 'react';
+import { pickLocaleText } from '../utils/i18nDialog';
 import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Ruler, Wind } from 'lucide-react';
 import { UnifiedMapOverlay } from './UnifiedMapOverlay';
 import { MapTacklePopover } from './MapTacklePopover';
@@ -237,7 +238,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
   const startZoneDigitizing = React.useCallback(() => {
     if (!currentUser) {
-      window.alert('금지구역 작도는 로그인 후 이용할 수 있습니다.');
+      alert(pickLocaleText('금지구역 작도는 로그인 후 이용할 수 있습니다.', '禁止区域の作成はログイン後に利用できます。', 'Please sign in to draw prohibited zones.'));
       return;
     }
     prevMapModeBeforeDigitizeRef.current = mapMode;
@@ -691,7 +692,7 @@ export const MapView: React.FC<MapViewProps> = ({
     } catch (err) {
       setIsLocating(false);
       console.warn('Geolocation error:', err);
-      alert('현재 위치 정보를 가져올 수 없습니다. GPS 및 위치 권한을 확인해 주세요.');
+      alert(pickLocaleText('현재 위치 정보를 가져올 수 없습니다. GPS 및 위치 권한을 확인해 주세요.', '現在地を取得できません。GPSと位置情報の権限を確認してください。', 'Unable to get current location. Please check GPS and location permissions.'));
     }
   };
 

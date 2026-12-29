@@ -16,6 +16,7 @@ import { startSocialAuth, isUserAdmin, type AuthProvider } from '../services/oau
 import { APP_VERSION } from '../version';
 import type { UiLocale } from '../core/config/countryManifest';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
+import { pickLocaleText } from '../utils/i18nDialog';
 import { t } from '../i18n';
 
 export interface AuthUser {
@@ -270,7 +271,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       if (selectedSpecies.length > 1) {
         setSelectedSpecies(selectedSpecies.filter((s) => s !== spName));
       } else {
-        alert('최소 1개 이상의 관심 대상어를 선택해 주세요.');
+        alert(pickLocaleText('최소 1개 이상의 관심 대상어를 선택해 주세요.', 'ターゲット魚種を1つ以上選択してください。', 'Please select at least 1 target species.'));
       }
     } else {
       setSelectedSpecies([...selectedSpecies, spName]);
@@ -381,7 +382,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const currentMonth = getCurrentMonth();
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
       <div className="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl text-slate-100 flex flex-col max-h-[92vh] overflow-hidden my-4">
         {/* 모달 헤더 */}
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-slate-950/70 shrink-0">

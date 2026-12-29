@@ -1,4 +1,5 @@
 import React from 'react';
+import { pickLocaleText } from '../utils/i18nDialog';
 import { Check, Cloud, Copy, Database, HelpCircle, Loader2, RefreshCw, Smartphone, Trash2, X } from 'lucide-react';
 import {
   clearCloudConfig,
@@ -164,7 +165,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
 
   // 연결 해제
   const handleDisconnect = () => {
-    if (window.confirm('클라우드 DB 연동을 해제하고 로컬 모드로 전환하시겠습니까? (로컬 데이터는 유지됩니다)')) {
+    if (window.confirm(pickLocaleText('클라우드 DB 연동을 해제하고 로컬 모드로 전환하시겠습니까? (로컬 데이터는 유지됩니다)', 'クラウドDB連携を解除してローカルモードに切り替えますか？（ローカルデータは保持されます）', 'Disconnect cloud DB and switch to local mode? (Local data will be kept)'))) {
       clearCloudConfig();
       setUrl('');
       setAnonKey('');
@@ -192,7 +193,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
       <div className="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-lg shadow-2xl text-slate-100 flex flex-col max-h-[90vh] overflow-hidden">
         {/* 모달 헤더 */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-slate-950/50">

@@ -17,6 +17,7 @@ import { ConfigModal } from './components/ConfigModal';
 import { getActiveFavoriteSpecies, loadAppConfig, saveAppConfig } from './core/config/appConfigStore';
 import { COUNTRY_MANIFESTS, type AppConfigV2 } from './core/config/countryManifest';
 import { t } from './i18n';
+import { pickLocaleText } from './utils/i18nDialog';
 import { SYNC_COOLDOWN_MS, useCloudDataSync } from './hooks/useCloudDataSync';
 import type {
   BiteScoreBreakdown,
@@ -104,6 +105,11 @@ export function App() {
   }, [spots, appConfig.homeRegion, isKoreanSpot]);
 
   const reloadDataRef = React.useRef<(force?: boolean) => Promise<void>>(async () => {});
+
+  // 현재 언어(uiLocale)에 맞춰 <html lang="..."> 속성 자동 동기화 (스크린리더·한자 폰트·번역 제안 정합성)
+  React.useEffect(() => {
+    document.documentElement.lang = appConfig.uiLocale;
+  }, [appConfig.uiLocale]);
 
   const handleUpdateAppConfig = React.useCallback((next: AppConfigV2) => {
     const prevRegion = appConfig.homeRegion;
@@ -800,7 +806,7 @@ export function App() {
       setIsSpotModalOpen(false);
     } catch (e: any) {
       console.error('Supabase spot save error:', e);
-      alert(`Supabase DB 저장에 실패했습니다: ${e?.message || '연결 또는 권한을 확인하세요.'}`);
+      alert(`${pickLocaleText('Supabase DB 저장에 실패했습니다', 'Supabase DB保存に失敗しました', 'Failed to save to Supabase DB')}: ${e?.message || pickLocaleText('연결 또는 권한을 확인하세요.', '接続または権限を確認してください。', 'Check connection or permissions.')}`);
     }
   };
 
@@ -822,7 +828,7 @@ export function App() {
       }
     } catch (e: any) {
       console.error('Supabase spot delete error:', e);
-      alert(`Supabase DB 삭제에 실패했습니다: ${e?.message || ''}`);
+      alert(`${pickLocaleText('Supabase DB 삭제에 실패했습니다', 'Supabase DB削除に失敗しました', 'Failed to delete from Supabase DB')}: ${e?.message || ''}`);
     }
   };
 
@@ -876,7 +882,7 @@ export function App() {
       }
     } catch (e: any) {
       console.error('Supabase shop delete error:', e);
-      alert(`낚시점 삭제에 실패했습니다: ${e?.message || ''}`);
+      alert(`${pickLocaleText('낚시점 삭제에 실패했습니다', '釣具店の削除に失敗しました', 'Failed to delete tackle shop')}: ${e?.message || ''}`);
     }
   };
 
@@ -900,7 +906,7 @@ export function App() {
       handleSelectSpot(updatedSpot, false, false);
     } catch (e: any) {
       console.error('Failed to update spot directly:', e);
-      alert(`포인트 업데이트에 실패했습니다: ${e?.message || ''}`);
+      alert(`${pickLocaleText('포인트 업데이트에 실패했습니다', 'ポイント更新に失敗しました', 'Failed to update spot')}: ${e?.message || ''}`);
     }
   };
 
@@ -929,7 +935,7 @@ export function App() {
       setSelectedSpot(updated);
       setMicroAdjustSpot(null);
     } catch (e: any) {
-      alert(`위치 저장 중 오류가 발생했습니다: ${e?.message || ''}`);
+      alert(`${pickLocaleText('위치 저장 중 오류가 발생했습니다', '位置保存中にエラーが発生しました', 'Failed to save location')}: ${e?.message || ''}`);
     }
   };
 
@@ -955,6 +961,23 @@ export function App() {
     setIsCompareModalOpen(true);
   };
 
+  // PC 웹 환경 Escape 키로 최상위 모달 순차 닫기
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isConfigModalOpen) { setIsConfigModalOpen(false); return; }
+      if (isCatchLogModalOpen) { setIsCatchLogModalOpen(false); setEditingCatchLog(null); return; }
+      if (isSpotModalOpen) { setIsSpotModalOpen(false); setEditingSpot(null); return; }
+      if (isShopModalOpen) { setIsShopModalOpen(false); setEditingShop(null); return; }
+      if (isCompareModalOpen) { setIsCompareModalOpen(false); return; }
+      if (isSpotListModalOpen) { setIsSpotListModalOpen(false); return; }
+      if (isHelpModalOpen) { setIsHelpModalOpen(false); return; }
+      if (isChecklistModalOpen) { setIsChecklistModalOpen(false); return; }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isConfigModalOpen, isCatchLogModalOpen, isSpotModalOpen, isShopModalOpen, isCompareModalOpen, isSpotListModalOpen, isHelpModalOpen, isChecklistModalOpen]);
+
   // 세션 단위 다채비(히트/꽝 동시) 조과 배치 저장 핸들러
   const handleSaveSessionCatchLogs = async (logsData: Omit<CatchLog, 'id' | 'created_at'>[]) => {
     try {
@@ -977,7 +1000,7 @@ export function App() {
       setIsCatchLogModalOpen(false);
     } catch (e: any) {
       console.error('Session catch logs save error:', e);
-      alert(`세션 다채비 조과 저장에 실패했습니다: ${e?.message || ''}`);
+      alert(`${pickLocaleText('세션 다채비 조과 저장에 실패했습니다', '複数仕掛けの釣果保存に失敗しました', 'Failed to save session catch logs')}: ${e?.message || ''}`);
     }
   };
 
@@ -1016,7 +1039,7 @@ export function App() {
       setIsCatchLogModalOpen(false);
     } catch (e: any) {
       console.error('Supabase catch log save error:', e);
-      alert(`Supabase DB 조과 저장에 실패했습니다: ${e?.message || ''}`);
+      alert(`${pickLocaleText('Supabase DB 조과 저장에 실패했습니다', '釣果データの保存に失敗しました', 'Failed to save catch log')}: ${e?.message || ''}`);
     }
   };
 
@@ -1031,7 +1054,7 @@ export function App() {
       });
     } catch (e: any) {
       console.error('Supabase catch log delete error:', e);
-      alert(`Supabase DB 조과 삭제에 실패했습니다: ${e?.message || ''}`);
+      alert(`${pickLocaleText('Supabase DB 조과 삭제에 실패했습니다', '釣果データの削除に失敗しました', 'Failed to delete catch log')}: ${e?.message || ''}`);
     }
   };
 
