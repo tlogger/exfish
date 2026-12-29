@@ -648,7 +648,9 @@ export function calculateAerodynamicCastingDrift(
   weightGrams: number = 25,
   peLineSize: number = 1.0,
   wormLengthInches: number = 2.0,
-  baitConfig?: BaitConfig
+  baitConfig?: BaitConfig,
+  rodPower?: RodPower,
+  rodLengthM?: number
 ): CastingDriftResult {
   const safeWeight = Math.max(0.5, Math.min(250, weightGrams));
   const safePE = Math.max(0.4, Math.min(3.0, peLineSize));
@@ -662,14 +664,15 @@ export function calculateAerodynamicCastingDrift(
   if (angleDiff < -180) angleDiff += 360;
   const alphaRad = (angleDiff * Math.PI) / 180;
 
-  const headwindMps = safeWindSpeed * Math.cos(alphaRad);
+  const tailwindMps = safeWindSpeed * Math.cos(alphaRad);
+  const headwindMps = -tailwindMps; // 양수(+) = 맞바람, 음수(-) = 순풍
   const crosswindMps = safeWindSpeed * Math.sin(alphaRad);
 
   const effectiveBait: BaitConfig = baitConfig ?? getBaitSpecs('LURE', wormLengthInches, 'GRUB');
   const rigParams = resolveRigPhysicsParams(safeWeight, effectiveBait);
   const rodSpec = resolveRodPhysicsSpec(
-    safeWeight > 35 ? 'MH' : safeWeight < 6 ? 'UL' : 'M',
-    2.6,
+    rodPower ?? (safeWeight > 35 ? 'MH' : safeWeight < 6 ? 'UL' : 'M'),
+    rodLengthM ?? 2.6,
     effectiveBait
   );
 
@@ -692,6 +695,7 @@ export function calculateAerodynamicCastingDrift(
   const effectiveDist = Math.max(2, Math.round(simWind.distX * scaleToBase));
   const flightTimeSec = Math.round(simWind.flightTime * Math.sqrt(scaleToBase) * 10) / 10;
 
+  // 루어 단독 편류(y ∝ t^2 ∝ s^1)와 원줄 풍압 편류(F_line ∝ L ∝ s^1 -> y ∝ s^2)의 기하평균 s^1.5 스케일링
   const rawDriftY = simWind.driftY * Math.pow(scaleToBase, 1.5);
   const driftM = Math.min(baseDistanceM * 0.45, Math.abs(rawDriftY));
   const signedDrift = rawDriftY >= 0 ? driftM : -driftM;
@@ -704,10 +708,10 @@ export function calculateAerodynamicCastingDrift(
   const xActual = xTarget + signedDrift * Math.sin(radNormal);
   const yActual = yTarget + signedDrift * Math.cos(radNormal);
 
-  // 순수 직선 착수 거리: 횡풍 시 배부름 편류(signedDrift)로 인해 무풍 비거리보다 길어지는 피타고라스 왜곡 차단
+  // 순수 직선 착수 거리: 순풍이 아닐 때(맞바람·횡풍) 배부름 편류로 인해 무풍 비거리보다 길어지는 피타고라스 왜곡 차단
   const rawHypotDist = Math.round(Math.sqrt(xActual * xActual + yActual * yActual));
   const actualDistanceM =
-    headwindMps <= 0.1
+    tailwindMps <= 0.1
       ? Math.min(baseDistanceM, Math.max(effectiveDist, Math.round(effectiveDist * 0.6 + rawHypotDist * 0.4)))
       : rawHypotDist;
   const actualBearingRad = Math.atan2(xActual, yActual);
@@ -820,7 +824,8 @@ export function calculateSinkingPhysics(
 
   const sinkSpeedMps = Math.round(Math.max(0.05, Math.min(4.0, simIdeal.vAvg)) * 100) / 100;
   const fallTimeSec = Math.max(0.5, Math.round(simCurr.bottomTime * 10) / 10);
-  const effSinkSpeedMps = Math.round(Math.max(0.04, effectiveSinkDepth / fallTimeSec) * 100) / 100;
+  // 미착저(reached=false) 시에도 실제 도달 수심 기준 평균 침강 속도(simCurr.vAvg)를 사용해 속도 폭증 방지
+  const effSinkSpeedMps = Math.round(Math.max(0.04, Math.min(4.0, simCurr.vAvg)) * 100) / 100;
   const driftDistanceM = Math.round(simCurr.driftDist * 10) / 10;
 
   const recommendedMinWeightG = Math.max(

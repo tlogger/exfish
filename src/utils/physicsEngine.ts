@@ -594,11 +594,17 @@ export function simulateSink3D(input: SinkSimInput): SinkSimResult {
       const vr_h = Math.hypot(vrx, vry);
       const v_total = Math.hypot(vr_h, vrz) + 1e-9;
       const liftMag = 0.5 * rho_w * ClA * vr_mag * vr_mag;
-      // 상향 양력 (-z)으로 에기 활공 침강 감속 구현
-      flz = -liftMag * (vr_h / v_total);
-      if (vr_h > 1e-6) {
-        flx = liftMag * (-vrz / v_total) * (vrx / vr_h);
-        fly = liftMag * (-vrz / v_total) * (vry / vr_h);
+      // 에기(ClCd > 0)는 침강 시 사선 자세로 활공하므로, 무조류(currSurf≈0)에서도 수직 침강 속도(vrz)가
+      // 상향 양력(flz)과 전방(-x) 활공 추력(flx)을 유도하도록 모델링
+      const effGlideRatio = Math.max(0.45, vr_h / v_total);
+      flz = -liftMag * effGlideRatio * 0.55;
+      if (currSurf <= 0.01) {
+        if (vrz > 1e-4) {
+          flx = -liftMag * (vrz / v_total) * 0.45;
+        }
+      } else if (vr_h > 1e-6) {
+        flx = liftMag * (-vrz / v_total) * (vrx / vr_h) * 0.45;
+        fly = liftMag * (-vrz / v_total) * (vry / vr_h) * 0.45;
       }
     }
 
@@ -661,7 +667,10 @@ export function simulateSink3D(input: SinkSimInput): SinkSimResult {
   const rho_mid = calcSeawaterDensity(T_w, S_psu, depth * 0.5);
   const m_eff_g = (m_tot - rho_mid * V_tot) * 1000.0;
   const F_eff = Math.max(0.0, (m_tot - rho_mid * V_tot) * G - (0.0018 + (input.rig.holeF || 0.0)));
-  const uCrit = Math.sqrt(F_eff / (0.3 * 0.5 * rho_mid * 1.2 * d_line * (depth * 1.35)));
+  // RK4 적분 내부 F_bow_z(L_sub = z * 1.15, alpha_slip = 0.15 * dirAlphaScale)와 대수적으로 일치하는 임계 유속
+  const alphaSlip = 0.15 * dirAlphaScale;
+  const uCritDenom = 0.3 * 0.5 * rho_mid * 1.2 * d_line * (depth * 1.15) * alphaSlip * alphaSlip;
+  const uCrit = uCritDenom > 0 ? Math.sqrt(F_eff / uCritDenom) : 0;
   const reached = max_z >= depth - 0.02;
   const v_avg = max_z / Math.max(t, 1e-6);
 
