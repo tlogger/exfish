@@ -46,9 +46,6 @@ import {
   deleteCloudCatchLog,
   deleteCloudShop,
   deleteCloudSpot,
-  fetchCloudLogsDelta,
-  fetchCloudShopsDelta,
-  fetchCloudSpotsDelta,
   saveCloudCatchLog,
   saveCloudShop,
   saveCloudSpot,
@@ -57,7 +54,6 @@ import {
 import {
   cacheSpotMetadata,
   getAllCachedShops,
-  getAllCachedSpots,
   saveAllCachedShops,
   saveAllCachedSpots,
   subscribeNetworkStatus,
