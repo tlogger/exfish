@@ -13,7 +13,6 @@ import {
   Play,
   PlusCircle,
   RotateCcw,
-  Send,
   Share2,
   Star,
   Trash2,
@@ -81,6 +80,8 @@ import {
 } from '../utils/weatherApi';
 import { build12HourConditionForecast } from '../utils/fishingCondition';
 import { SpotDashboardTab } from './SpotDashboardTab';
+import { SpotDirectionsTab } from './SpotDirectionsTab';
+import { SpotMemosTab } from './SpotMemosTab';
 import { generatePostMortemReport } from '../utils/postMortemEngine';
 import { playEvacuationBeep } from '../utils/tideAlertSound';
 import { sendEmergencyEvacuationNotification, requestNotificationPermission } from '../utils/nativeBridge';
@@ -95,7 +96,6 @@ import {
 } from '../utils/tackleCalibration';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
-import { APP_VERSION } from '../version';
 
 interface SpotDetailPanelProps {
   spot: FishingSpot;
@@ -2768,437 +2768,43 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
 
           {activeTab === 'DIRECTIONS' && (
-          <div className="divide-y divide-slate-800/80 text-sm">
-            {/* 목적지 안내 & 도보 진입로/주차 팁 (대시보드처럼 플랫 레이아웃) */}
-            {(() => {
-              const isOverseas = isOverseasCoordinate(spot.lat, spot.lng);
-              const googleDirUrl = `https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}`;
-              const googleStreetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${spot.lat},${spot.lng}`;
-              const primaryNavUrl = isOverseas ? googleDirUrl : kakaoNaviUrl;
-              const primaryNavLabel = isOverseas
-                ? uiLocale === 'ja' ? 'Googleマップ' : 'Google Maps'
-                : '카카오맵';
-              const streetViewUrl = isOverseas
-                ? googleStreetViewUrl
-                : `https://map.kakao.com/link/roadview/${spot.lat},${spot.lng}`;
-              const streetViewLabel = isOverseas
-                ? uiLocale === 'ja' ? 'ストリートビュー' : 'Street View'
-                : '로드뷰';
-              const infoL =
-                uiLocale === 'ja'
-                  ? {
-                      dest: '目的地', naviLabel: 'ナビ検索:', related: '関連URL', access: 'アクセス・駐車情報',
-                      noAccess: '登録されたアクセス情報はありません。', castDir: 'キャスト方向', allDir: '全方位',
-                      info: '情報・ガイド', speciesInfo: '魚種図鑑', tideGuide: '潮汐ガイド', beginner: '初心者ルアーガイド',
-                      physics: 'キャスティング物理学', scoreHelp: '釣り指数基準', checklist: '釣行チェックリスト',
-                      ytBtn: 'YouTube検索', playBtn: 'Google Playアプリ', version: 'システムバージョン',
-                    }
-                  : uiLocale === 'en'
-                  ? {
-                      dest: 'Destination', naviLabel: 'Navigation:', related: 'Link', access: 'Access & Parking',
-                      noAccess: 'No access notes recorded.', castDir: 'Casting Direction', allDir: 'All directions',
-                      info: 'Guides & Info', speciesInfo: 'Species Guide', tideGuide: 'Tide Guide', beginner: 'Beginner Lure Guide',
-                      physics: 'Casting Physics', scoreHelp: 'Score Formula', checklist: 'Pre-Trip Checklist',
-                      ytBtn: 'YouTube Search', playBtn: 'Google Play App', version: 'App Version',
-                    }
-                  : {
-                      dest: '목적지', naviLabel: '네비 검색 지명:', related: '관련 URL', access: '도보 진입로 & 주차 팁',
-                      noAccess: '등록된 진입로 정보가 없습니다.', castDir: '캐스팅 공략 방향', allDir: '전방위 (모든 방향 공략 가능)',
-                      info: '정보', speciesInfo: '어종 정보', tideGuide: '조석의 이해', beginner: '초보 루어낚시 가이드',
-                      physics: '낚시의 물리학', scoreHelp: '낚시 지수 기준', checklist: '낚시 전 체크 리스트',
-                      ytBtn: '유튜브 검색 링크', playBtn: 'Google Play 앱', version: '시스템 버전',
-                    };
+            <SpotDirectionsTab
+              spot={spot}
+              uiLocale={uiLocale}
+              kakaoNaviUrl={kakaoNaviUrl}
+              destinationName={destinationName}
+              openExternalUrl={openExternalUrl}
+              onOpenSpeciesInfo={() => setIsSpeciesInfoModalOpen(true)}
+              onOpenTideGuide={() => setIsTideGuideOpen(true)}
+              onOpenBeginnerGuide={() => setIsBeginnerGuideOpen(true)}
+              onOpenFishingPhysics={() => setIsFishingPhysicsOpen(true)}
+              onOpenRockfishBait={() => setIsRockfishBaitOpen(true)}
+              onOpenBiteScoreHelp={() => setIsBiteScoreHelpOpen(true)}
+              onOpenChecklist={() => setIsChecklistOpen(true)}
+            />
+          )}
 
-              const searchTopicKw = uiLocale === 'ja' ? '釣り ポイント' : uiLocale === 'en' ? 'fishing spot' : '낚시';
-              const localizedTargets = (spot.target_species || []).map((sp) => localizeSpeciesName(sp, uiLocale));
-              const youtubeKeywords = Array.from(
-                new Set(
-                  [spot.name, searchTopicKw, ...localizedTargets]
-                    .map((kw) => kw?.trim())
-                    .filter((kw): kw is string => Boolean(kw))
-                )
-              ).join(' ');
-              const youtubeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeKeywords)}`;
-
-              return (
-                <>
-                  <div className="py-2.5 px-1 space-y-2">
-                    <span className="text-xs font-bold text-slate-100">{infoL.dest}</span>
-                    <div className="text-xs space-y-2 pt-0.5">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="truncate">
-                          <strong className="text-slate-400">{infoL.naviLabel}</strong>{' '}
-                          <a
-                            href={primaryNavUrl}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              openExternalUrl(primaryNavUrl);
-                            }}
-                            className="text-emerald-300 font-bold hover:text-emerald-200 underline decoration-emerald-500/50 hover:decoration-emerald-300 inline-flex items-center gap-1 transition"
-                            title={primaryNavLabel}
-                          >
-                            <span>{destinationName}</span>
-                            <ExternalLink size={12} className="text-emerald-400" />
-                          </a>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => openExternalUrl(primaryNavUrl)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold transition cursor-pointer"
-                          >
-                            {primaryNavLabel}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openExternalUrl(streetViewUrl)}
-                            className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-slate-800 text-slate-200 border border-slate-700/60 text-[11px] font-bold transition cursor-pointer"
-                          >
-                            {streetViewLabel}
-                          </button>
-                          {(spot.related_url || spot.official_source_url) && (
-                            <button
-                              type="button"
-                              onClick={() => openExternalUrl((spot.related_url || spot.official_source_url)!)}
-                              className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-slate-800 text-emerald-300 border border-slate-700/60 text-[11px] font-bold transition cursor-pointer"
-                              title={spot.related_url || spot.official_source_url}
-                            >
-                              {infoL.related}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {spot.navi_url && (
-                        <div className="truncate">
-                          <strong className="text-slate-400">URL:</strong>{' '}
-                          <a
-                            href={spot.navi_url}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              openExternalUrl(spot.navi_url!);
-                            }}
-                            className="text-emerald-300 underline"
-                          >
-                            {spot.navi_url}
-                          </a>
-                        </div>
-                      )}
-
-                      <div className="pt-1.5 space-y-1">
-                        <span className="text-[11px] font-bold text-slate-400">{infoL.access}</span>
-                        <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">
-                          {spot.directions || infoL.noAccess}
-                        </p>
-                      </div>
-
-                      {spot.casting_directions && spot.casting_directions.length > 0 && (
-                        <div className="pt-1.5 space-y-0.5 text-xs text-slate-300">
-                          <span className="text-[11px] font-bold text-slate-400">{infoL.castDir}</span>
-                          <p className="text-emerald-300 font-semibold">
-                            {spot.casting_directions.includes('ALL') ? infoL.allDir : spot.casting_directions.join(', ')}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="py-2.5 px-1 space-y-2">
-                    <span className="text-xs font-bold text-slate-100">{infoL.info}</span>
-                    <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setIsSpeciesInfoModalOpen(true)}
-                        className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      >
-                        {infoL.speciesInfo}
-                      </button>
-                      {!isOverseas && (
-                        <button
-                          type="button"
-                          onClick={() => setIsTideGuideOpen(true)}
-                          className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                        >
-                          {infoL.tideGuide}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setIsBeginnerGuideOpen(true)}
-                        className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      >
-                        {infoL.beginner}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsFishingPhysicsOpen(true)}
-                        className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      >
-                        {infoL.physics}
-                      </button>
-                      {!isOverseas && (
-                        <button
-                          type="button"
-                          onClick={() => setIsRockfishBaitOpen(true)}
-                          className="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                        >
-                          우럭 낚시와 미끼
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setIsBiteScoreHelpOpen(true)}
-                        className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      >
-                        {infoL.scoreHelp}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsChecklistOpen(true)}
-                        className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      >
-                        {infoL.checklist}
-                      </button>
-                      <a
-                        href={youtubeSearchUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                        title={youtubeKeywords}
-                      >
-                        {infoL.ytBtn}
-                      </a>
-                      <a
-                        href="https://play.google.com/store/apps/details?id=com.tlogger.exfish"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center justify-center active:scale-98 cursor-pointer"
-                      >
-                        {infoL.playBtn}
-                      </a>
-                    </div>
-                  </div>
-
-                  <div className="py-2.5 px-1 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                    <span>{infoL.version}</span>
-                    <span className="text-emerald-300 font-bold">v{APP_VERSION}</span>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        )}
-
-        {/* 💬 커뮤니티 현장 메모 (Spot Memos / 실시간 팁 & 방명록) */}
-        {activeTab === 'MEMOS' && (() => {
-          const isUserLoggedIn = Boolean(currentUser && currentUser.name);
-          const authorValue = isUserLoggedIn ? currentUser!.name : newMemoAuthor;
-
-          return (
-            <div className="space-y-[6px] text-xs">
-              {/* 새 메모 작성 폼 */}
-              <div className="p-[10px] bg-[#1E293B] border border-slate-700/60 rounded-[16px] space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setIsMemoDrawerOpen(!isMemoDrawerOpen)}
-                  className="w-full flex items-center justify-between cursor-pointer select-none py-0.5"
-                >
-                  <span className="font-semibold text-slate-100 text-xs">
-                    {uiLocale === 'ja' ? 'メモを投稿' : uiLocale === 'en' ? 'Add Field Note' : '메모 남기기'}
-                  </span>
-                  <ChevronDown
-                    size={15}
-                    className={`text-slate-400 transition-transform duration-200 ${
-                      isMemoDrawerOpen ? 'rotate-180 text-emerald-400' : ''
-                    }`}
-                  />
-                </button>
-
-                {isMemoDrawerOpen && (
-                  <form onSubmit={handleAddSpotMemo} className="space-y-2 pt-1.5 border-t border-slate-700/60">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-[10px] text-slate-400 block mb-0.5">
-                          {uiLocale === 'ja' ? 'ニックネーム' : uiLocale === 'en' ? 'Author' : '작성자 닉네임'}
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={authorValue}
-                          onChange={(e) => {
-                            if (!isUserLoggedIn) setNewMemoAuthor(e.target.value);
-                          }}
-                          readOnly={isUserLoggedIn}
-                          placeholder={uiLocale === 'ja' ? 'アングラー名' : uiLocale === 'en' ? 'Angler name' : '조사 닉네임'}
-                          className={`w-full border rounded-lg px-2.5 py-1.5 text-white font-medium focus:outline-none text-xs ${
-                            isUserLoggedIn
-                              ? 'bg-[#0F172A]/70 border-slate-700/50 text-slate-400 cursor-not-allowed'
-                              : 'bg-[#0F172A] border-slate-700/60 focus:border-emerald-400'
-                          }`}
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[10px] text-slate-400 block mb-0.5">
-                          {uiLocale === 'ja' ? 'カテゴリ' : uiLocale === 'en' ? 'Category' : '메모 유형'}
-                        </label>
-                        <select
-                          value={newMemoTag}
-                          onChange={(e) => setNewMemoTag(e.target.value as SpotMemoTag)}
-                          className="w-full bg-[#0F172A] border border-slate-700/60 rounded-lg px-2 py-1.5 text-white focus:outline-none focus:border-emerald-400 text-xs"
-                        >
-                          <option value="GENERAL">{uiLocale === 'ja' ? '一般' : uiLocale === 'en' ? 'General' : '일반'}</option>
-                          <option value="SAFETY">{uiLocale === 'ja' ? '安全' : uiLocale === 'en' ? 'Safety' : '안전'}</option>
-                          <option value="PARKING">{uiLocale === 'ja' ? 'アクセス' : uiLocale === 'en' ? 'Access' : '이동'}</option>
-                          <option value="CONDITION">{uiLocale === 'ja' ? '状況' : uiLocale === 'en' ? 'Condition' : '상황'}</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <textarea
-                        rows={5}
-                        required
-                        value={newMemoContent}
-                        onChange={(e) => setNewMemoContent(e.target.value)}
-                        placeholder={
-                          uiLocale === 'ja'
-                            ? '例: 干潮2時間前から進入可能。濡れたテトラ・磯は滑りやすいので注意!'
-                            : uiLocale === 'en'
-                              ? 'e.g. Trail clears 2h before low tide. Wet rocks are slippery!'
-                              : '예: 간조 2시간 전부터 진입로가 드러납니다. 갯바위 젖은 곳 매우 미끄러우니 안전 유의하세요!'
-                        }
-                        className="w-full bg-[#0F172A] border border-slate-700/60 rounded-xl p-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 text-xs leading-relaxed min-h-[110px]"
-                      />
-                    </div>
-
-                    <div className="flex justify-end">
-                      <button
-                        type="submit"
-                        disabled={isSubmittingMemo || !newMemoContent.trim()}
-                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:opacity-40 text-slate-950 font-bold transition cursor-pointer"
-                      >
-                        <Send size={12} />
-                        <span>
-                          {isSubmittingMemo
-                            ? (uiLocale === 'ja' ? '投稿中...' : uiLocale === 'en' ? 'Posting...' : '등록 중...')
-                            : (uiLocale === 'ja' ? '投稿' : uiLocale === 'en' ? 'Post' : '등록')}
-                        </span>
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </div>
-
-              {/* 태그 필터 칩 */}
-              <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
-                {[
-                  { id: 'ALL', label: uiLocale === 'ja' ? 'すべて' : uiLocale === 'en' ? 'All' : '전체' },
-                  { id: 'SAFETY', label: uiLocale === 'ja' ? '安全' : uiLocale === 'en' ? 'Safety' : '안전' },
-                  { id: 'PARKING', label: uiLocale === 'ja' ? 'アクセス' : uiLocale === 'en' ? 'Access' : '진입' },
-                  { id: 'CONDITION', label: uiLocale === 'ja' ? '状況' : uiLocale === 'en' ? 'Condition' : '상황' },
-                  { id: 'GENERAL', label: uiLocale === 'ja' ? 'ヒント' : uiLocale === 'en' ? 'Tips' : '일반팁' },
-                ].map((f) => (
-                  <button
-                    key={f.id}
-                    onClick={() => setMemoFilterTag(f.id)}
-                    className={`px-2.5 py-1 rounded-xl text-[11px] font-medium shrink-0 transition cursor-pointer border ${
-                      memoFilterTag === f.id
-                        ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
-                        : 'bg-[#1E293B] text-slate-400 border-slate-700/60 hover:text-slate-200'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* 메모 카드 리스트 */}
-              {(() => {
-                const filtered = spotMemos.filter((m) => memoFilterTag === 'ALL' || m.tag === memoFilterTag);
-
-                if (filtered.length === 0) {
-                  return (
-                    <div className="p-[10px] py-8 text-center bg-[#1E293B] rounded-[16px] border border-slate-700/60 text-slate-400 space-y-1">
-                      <MessageSquare size={28} className="mx-auto text-slate-600" />
-                      <p className="text-xs">
-                        {uiLocale === 'ja' ? '現地のヒントを残しましょう' : uiLocale === 'en' ? 'Share local tips for this spot' : '현장 팁을 남기세요'}
-                      </p>
-                    </div>
-                  );
-                }
-
-                return filtered.map((m) => {
-                  const isSafety = m.tag === 'SAFETY';
-                  const isParking = m.tag === 'PARKING';
-                  const isCondition = m.tag === 'CONDITION';
-
-                  const tagBadge = isSafety ? (
-                    <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/40 text-[10px] font-bold">
-                      안전
-                    </span>
-                  ) : isParking ? (
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
-                      진입
-                    </span>
-                  ) : isCondition ? (
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
-                      상황
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded-md bg-[#0F172A] text-slate-300 border border-slate-700/60 text-[10px]">
-                      일반
-                    </span>
-                  );
-
-                  const dateStr = new Date(m.created_at).toLocaleDateString('ko-KR', {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  });
-
-                  return (
-                    <div
-                      key={m.id}
-                      className={`p-[10px] rounded-[16px] bg-[#1E293B] space-y-1.5 border transition ${
-                        isSafety
-                          ? 'border-amber-500/40'
-                          : 'border-slate-700/60'
-                      }`}
-                    >
-                      <div className="flex justify-between items-center">
-                        <div className="flex items-center gap-2">
-                          {tagBadge}
-                          <span className="font-bold text-slate-100 text-xs">{m.user_name}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-slate-500 font-mono">{dateStr}</span>
-                          {(isAdmin || m.user_name === (currentUser?.name || '') || m.user_id === 'user-me' || (currentUser && m.user_id === currentUser.id)) && (
-                            <button
-                              onClick={() => {
-                                if (window.confirm('이 필드 메모를 삭제하시겠습니까?')) {
-                                  handleDeleteSpotMemo(m.id);
-                                }
-                              }}
-                              className="p-1 rounded-lg text-slate-500 hover:text-amber-300 hover:bg-[#0F172A] transition"
-                              title={isAdmin ? "메모 삭제 (관리자 권한)" : "메모 삭제"}
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      <p className="text-slate-300 text-xs leading-relaxed whitespace-pre-line pl-0.5">
-                        {m.content}
-                      </p>
-                    </div>
-                  );
-                });
-              })()}
-            </div>
-          );
-        })()}
+          {activeTab === 'MEMOS' && (
+            <SpotMemosTab
+              uiLocale={uiLocale}
+              currentUser={currentUser}
+              isAdmin={isAdmin}
+              spotMemos={spotMemos}
+              isMemoDrawerOpen={isMemoDrawerOpen}
+              setIsMemoDrawerOpen={setIsMemoDrawerOpen}
+              newMemoAuthor={newMemoAuthor}
+              setNewMemoAuthor={setNewMemoAuthor}
+              newMemoTag={newMemoTag}
+              setNewMemoTag={setNewMemoTag}
+              newMemoContent={newMemoContent}
+              setNewMemoContent={setNewMemoContent}
+              isSubmittingMemo={isSubmittingMemo}
+              memoFilterTag={memoFilterTag}
+              setMemoFilterTag={setMemoFilterTag}
+              onAddMemo={handleAddSpotMemo}
+              onDeleteMemo={handleDeleteSpotMemo}
+            />
+          )}
       </div>
 
       {/* 6대 가이드 & 점검 모달 (버튼 클릭 시 지연 로딩으로 초기 번들 경량화) */}
