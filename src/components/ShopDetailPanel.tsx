@@ -46,63 +46,7 @@ export const ShopDetailPanel: React.FC<ShopDetailPanelProps> = ({
       .finally(() => {
         if (active) setIsLoadingMemos(false);
       });
-    const uiLocale = getCachedAppConfig().uiLocale ?? 'ko';
-  const SL =
-    uiLocale === 'ja'
-      ? {
-          promoDefault: 'ExFish 提携おすすめ釣具店',
-          restroom: 'トイレ',
-          store: '売店/コンビニ',
-          yes: 'あり',
-          no: 'なし/未確認',
-          nav: isOverseas ? 'Googleマップ案内' : 'カカオマップ案内',
-          rv: isOverseas ? 'ストリートビュー' : 'ロードビュー',
-          coords: '座標:',
-          memosTitle: 'ユーザー現地メモ',
-          memoPh: '営業時間、エサ在庫、駐車ヒントなどを残してください',
-          post: '投稿',
-          loginHint: 'ログインすると営業時間・エサ・設備メモを投稿できます。',
-          loading: 'メモ読み込み中...',
-          empty: 'まだ登録されたメモはありません。',
-          tags: { RESTROOM: 'トイレ', STORE: '売店', BAIT: 'エサ/仕掛け', PARKING: '駐車', GENERAL: '一般' } as Record<ShopMemoTag, string>,
-        }
-      : uiLocale === 'en'
-        ? {
-            promoDefault: 'ExFish Partner Tackle Shop',
-            restroom: 'Restroom',
-            store: 'Store',
-            yes: 'Yes',
-            no: 'None/Unverified',
-            nav: isOverseas ? 'Google Maps Directions' : 'KakaoMap Directions',
-            rv: isOverseas ? 'Street View' : 'Roadview',
-            coords: 'Coords:',
-            memosTitle: 'User Field Notes',
-            memoPh: 'Share hours, bait stock, or parking tips...',
-            post: 'Post',
-            loginHint: 'Sign in to post hours, bait availability, and facility notes.',
-            loading: 'Loading notes...',
-            empty: 'No field notes yet.',
-            tags: { RESTROOM: 'Restroom', STORE: 'Store', BAIT: 'Bait/Rig', PARKING: 'Parking', GENERAL: 'General' } as Record<ShopMemoTag, string>,
-          }
-        : {
-            promoDefault: 'ExFish 제휴 추천 낚시점',
-            restroom: '화장실',
-            store: '매점/편의점',
-            yes: '있음',
-            no: '없음/미확인',
-            nav: isOverseas ? 'Google Maps 길안내' : '카카오맵 길안내',
-            rv: isOverseas ? 'Street View' : '로드뷰',
-            coords: '좌표:',
-            memosTitle: '이용자 현장 메모',
-            memoPh: '영업시간, 미끼 재고, 주차 팁 등을 남겨주세요',
-            post: '등록',
-            loginHint: '로그인하시면 영업시간·미끼·편의시설 메모를 남길 수 있습니다.',
-            loading: '메모 불러오는 중...',
-            empty: '아직 등록된 현장 메모가 없습니다.',
-            tags: TAG_LABELS,
-          };
-
-  return () => {
+    return () => {
       active = false;
     };
   }, [shop.id]);

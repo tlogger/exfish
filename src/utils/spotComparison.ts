@@ -16,15 +16,6 @@ import { calculateSwellRisk, getWeatherText } from './weatherApi';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
 import type { UiLocale } from '../core/config/countryManifest';
 
-function describeWeatherCode(code: number): string {
-  if (code === 0) return '맑음';
-  if (code <= 3) return '구름 조금';
-  if (code <= 48) return '안개/흐림';
-  if (code <= 67) return '비';
-  if (code <= 77) return '눈';
-  return '소나기/뇌우';
-}
-
 const KOREAN_DIR_TO_DEG: Record<string, number> = {
   '북': 0, 'N': 0,
   '북동': 45, 'NE': 45,

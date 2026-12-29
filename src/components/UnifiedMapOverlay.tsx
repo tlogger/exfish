@@ -61,7 +61,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
   onSelectShop,
   pendingNewSpot,
   setPendingNewSpot,
-  contextMenuSpot,
+  contextMenuSpot: _contextMenuSpot,
   setContextMenuSpot,
   onOpenContextMenu,
   microAdjustSpot,

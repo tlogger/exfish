@@ -3,7 +3,6 @@ import {
   Bell,
   ChevronDown,
   Clock,
-  Compass,
   Edit,
   ExternalLink,
   Fish,
@@ -16,13 +15,10 @@ import {
   RotateCcw,
   Send,
   Share2,
-  ShieldAlert,
   Star,
-  Thermometer,
   Trash2,
   Volume2,
   Waves,
-  Wind
 } from 'lucide-react';
 import { Area, AreaChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type {
@@ -78,13 +74,10 @@ import { t } from '../i18n';
 import { SpeciesQuickModal } from './SpeciesQuickModal';
 import { getSpeciesRigInfo } from '../utils/speciesRigs';
 import {
-  calculateSwellRisk,
   formatCurrentVelocity,
   formatWindSpeed,
   getWeatherText,
   getWindyWebUrl,
-  getWindDirectionKor,
-  getCurrentDirectionKor,
 } from '../utils/weatherApi';
 import { build12HourConditionForecast } from '../utils/fishingCondition';
 import { SpotDashboardTab } from './SpotDashboardTab';
@@ -99,7 +92,6 @@ import {
   calculateSinkingPhysics,
   getSavedTackleConfig,
   getTackleShortLabel,
-  solveLeadCastAimPoint,
 } from '../utils/tackleCalibration';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
@@ -163,7 +155,6 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
   onUpdateSpotCalibration: _onUpdateSpotCalibration,
 }) => {
   const [activeTab, setActiveTab] = React.useState<'DASHBOARD' | 'WEATHER_TIDE' | 'LOGS' | 'DIRECTIONS' | 'MEMOS'>('DASHBOARD');
-  const [isSafetyAccordionOpen, setIsSafetyAccordionOpen] = React.useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = React.useState(0);
   const [isChecklistOpen, setIsChecklistOpen] = React.useState(false);
   const [isBiteScoreHelpOpen, setIsBiteScoreHelpOpen] = React.useState(false);
@@ -172,7 +163,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
   const [isFishingPhysicsOpen, setIsFishingPhysicsOpen] = React.useState(false);
   const [isSpeciesInfoModalOpen, setIsSpeciesInfoModalOpen] = React.useState(false);
   const [isRockfishBaitOpen, setIsRockfishBaitOpen] = React.useState(false);
-  const [dashboardSelectedHourIdx, setDashboardSelectedHourIdx] = React.useState(0);
+  const [dashboardSelectedHourIdx] = React.useState(0);
   const [expandedSpecies, setExpandedSpecies] = React.useState<string | null>(null);
   const [selectedEncyclopediaSpecies, setSelectedEncyclopediaSpecies] = React.useState<string | null>(null);
   const [encyclopediaCategory, setEncyclopediaCategory] = React.useState<string>('ALL');
@@ -189,10 +180,6 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
     }, 30000);
     return () => clearInterval(timer);
   }, []);
-
-  React.useEffect(() => {
-    setIsSafetyAccordionOpen(false);
-  }, [spot.id]);
 
   // 관리자(구글 paedros@gmail.com) 및 작성자 권한 판별
   const isAdmin = isUserAdmin(currentUser);
@@ -333,7 +320,6 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
 
   // 아코디언 드로어(Drawer) 상태: 기본 숨김 (화살표 터치 시 펼침)
   const [isSpeciesBiteDrawerOpen, setIsSpeciesBiteDrawerOpen] = React.useState(false);
-  const [isEncyclopediaDrawerOpen, setIsEncyclopediaDrawerOpen] = React.useState(false);
   const [isMemoDrawerOpen, setIsMemoDrawerOpen] = React.useState(false);
 
   // 네비 목적지 명칭: 사용자가 지정한 navi_name이 있으면 그것을 우선 사용, 없으면 spot.name
@@ -437,11 +423,6 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
     ? getWeatherText(weather.hourly.weatherCode[weatherIdx], uiLocale)
     : (weather ? getWeatherText(weather.weatherCode, uiLocale) : '--');
 
-  const simPop =
-    weatherIdx >= 0 && weather?.hourly?.pop && weather.hourly.pop[weatherIdx] != null
-      ? weather.hourly.pop[weatherIdx]
-      : 0;
-
   const simPressureHpa = isNow
     ? weather?.pressureHpa
     : weatherIdx >= 0 && weather?.hourly?.pressureHpa && weather.hourly.pressureHpa[weatherIdx] != null
@@ -527,21 +508,6 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
     const first = spot.casting_directions?.find((d) => d !== 'ALL');
     return first ? compassMap[first] : undefined;
   }, [spot.casting_start_deg, spot.casting_end_deg, spot.casting_directions]);
-
-  // 맞춤형 채비 선행 조준 / 적정 무게 처방
-  const leadCastPrescription = React.useMemo(() => {
-    const bearing = castBearingDeg ?? 90;
-    return solveLeadCastAimPoint(
-      bearing,
-      tackleConfig.calibratedDistanceMeters,
-      simWindSpeed,
-      simWindDir,
-      simCurrentVel,
-      simCurrentDir,
-      Math.max(1.0, realDepthResult.realDepthM),
-      tackleConfig
-    );
-  }, [castBearingDeg, tackleConfig, simWindSpeed, simWindDir, simCurrentVel, simCurrentDir, realDepthResult.realDepthM]);
 
   // 실시간/시뮬레이션 바람(풍속·풍향) 반영 비거리 및 착수 시간
   const selectedCastPhysics = React.useMemo(() => {

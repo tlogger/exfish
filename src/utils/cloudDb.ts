@@ -1,7 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Capacitor } from '@capacitor/core';
 import type { CatchLog, FishingSpot, FishingShop, SpotMemo, ShopMemo } from '../types';
-import { INITIAL_CATCH_LOGS, INITIAL_SPOTS } from './storage';
 import { getApiBaseUrl, getDataMode, isHardLocalDevMode, isLocalDataMode } from './apiBase';
 import {
   localDeleteLog,

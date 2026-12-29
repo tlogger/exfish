@@ -1,13 +1,9 @@
 import React from 'react';
 import {
-  Compass,
   Filter,
   List,
   MapPin,
   SlidersHorizontal,
-  Thermometer,
-  Waves,
-  Wind,
   X,
   Star
 } from 'lucide-react';
@@ -20,8 +16,6 @@ import type {
 import {
   formatCurrentVelocity,
   formatWindSpeed,
-  getWindDirectionKor,
-  getCurrentDirectionKor,
 } from '../utils/weatherApi';
 import { getDistanceKm } from '../utils/tideEngine';
 import { localizeSpeciesName, localizeSpotType } from '../core/ecology/speciesRegistry';

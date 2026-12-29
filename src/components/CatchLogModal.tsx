@@ -113,16 +113,6 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
     return calcDurationMinutes(startTime, endTime);
   }, [startTime, endTime]);
 
-  // 시간 포맷 헬퍼 (예: '3시간 20분')
-  const formatDurationKor = (mins: number) => {
-    if (mins <= 0) return '0분';
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    if (h > 0 && m > 0) return `${h}시간 ${m}분`;
-    if (h > 0) return `${h}시간`;
-    return `${m}분`;
-  };
-
   const triggerPicker = (e: React.MouseEvent<HTMLInputElement>) => {
     try {
       (e.target as any).showPicker?.();

@@ -48,10 +48,7 @@ import { t } from '../i18n';
 import {
   getSavedTackleConfig,
   saveTackleConfig,
-  getTackleShortLabel,
   calculateSinkingPhysics,
-  calculateAerodynamicCastingDrift,
-  solveLeadCastAimPoint,
   RodPower,
   TackleRigConfig,
   WEIGHT_PRESETS,
@@ -75,43 +72,6 @@ import {
   triggerHaptic,
   setupVolumeZoomListener,
 } from '../utils/nativeBridge';
-
-// 8방위 문자열을 방위각(도) 및 한글 라벨로 변환
-const CASTING_BEARINGS: Record<string, { deg: number; label: string }> = {
-  N: { deg: 0, label: '북(N)' },
-  NE: { deg: 45, label: '북동(NE)' },
-  E: { deg: 90, label: '동(E)' },
-  SE: { deg: 135, label: '남동(SE)' },
-  S: { deg: 180, label: '남(S)' },
-  SW: { deg: 225, label: '남서(SW)' },
-  W: { deg: 270, label: '서(W)' },
-  NW: { deg: 315, label: '북서(NW)' },
-};
-
-// 대권 항로 공식에 따른 목표 좌표(위도, 경도) 계산 (비거리 distanceMeters 지점)
-function calculateDestinationPoint(
-  lat: number,
-  lng: number,
-  bearingDeg: number,
-  distanceMeters: number
-): [number, number] {
-  const R = 6378137; // 지구 반지름 (m)
-  const d = distanceMeters;
-  const bearing = (bearingDeg * Math.PI) / 180;
-  const latRad = (lat * Math.PI) / 180;
-  const lngRad = (lng * Math.PI) / 180;
-
-  const endLatRad = Math.asin(
-    Math.sin(latRad) * Math.cos(d / R) +
-    Math.cos(latRad) * Math.sin(d / R) * Math.cos(bearing)
-  );
-  const endLngRad = lngRad + Math.atan2(
-    Math.sin(bearing) * Math.sin(d / R) * Math.cos(latRad),
-    Math.cos(d / R) - Math.sin(latRad) * Math.sin(endLatRad)
-  );
-
-  return [(endLatRad * 180) / Math.PI, (endLngRad * 180) / Math.PI];
-}
 
 // 두 위경도 좌표 간의 방위각 (0~359°) 및 거리(미터) 계산
 function calculateDistanceAndBearing(
@@ -854,8 +814,6 @@ export const MapView: React.FC<MapViewProps> = ({
     ? spots.filter((s) => favoriteSpotIds.includes(s.id))
     : spots;
 
-  // 실제 카카오 맵 mapTypeId (스카이뷰 또는 하이브리드)
-  const kakaoMapTypeId = mapMode === 'HYBRID' ? 'HYBRID' : 'ROADMAP';
   const isDarkMode = mapMode === 'DARK';
 
   return (

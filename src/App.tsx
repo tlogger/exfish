@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, Filter, List, Loader2, LogIn, Map as MapIcon, Moon, Satellite, Search, Settings, Sliders, Star, Sun, User, X } from 'lucide-react';
+import { Filter, List, Loader2, Map as MapIcon, Moon, Satellite, Search, Settings, Sliders, Star, Sun, User, X } from 'lucide-react';
 import { MapView, type MapMode } from './components/MapView';
 import { SpotDetailPanel } from './components/SpotDetailPanel';
 import { SpotFormModal } from './components/SpotFormModal';
@@ -33,7 +33,6 @@ import type {
   WindUnit
 } from './types';
 import { calculateTideDay, getDistanceKm, isKoreanCoord, updateTideCursor } from './utils/tideEngine';
-import { isOverseasCoordinate } from './utils/tideService';
 import type { KhoaSwtcWeeklyResult } from './utils/khoaSwtcApi';
 import { fetchBatchEnvironmentSummaries, getWeatherText } from './utils/weatherApi';
 import { getEnvironmentData, getTideForecast } from './services/env';
@@ -173,12 +172,6 @@ export function App() {
     }
     return 'ko';
   });
-  const handleChangeMapSecondaryLang = React.useCallback((lang: MapSecondaryLang) => {
-    setMapSecondaryLang(lang);
-    try {
-      localStorage.setItem('exfish_map_secondary_lang', lang);
-    } catch {}
-  }, []);
   const [viewOnlyFavorites, setViewOnlyFavorites] = React.useState<boolean>(false);
   const [isTacklePopoverOpen, setIsTacklePopoverOpen] = React.useState<boolean>(false);
 

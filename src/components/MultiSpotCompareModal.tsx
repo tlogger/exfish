@@ -11,7 +11,6 @@ import {
   sortComparisonMetrics,
 } from '../utils/spotComparison';
 import { getSavedTackleConfig, type TackleRigConfig } from '../utils/tackleCalibration';
-import { loadTacklePresetStore, selectTacklePreset } from '../utils/tacklePresets';
 
 interface MultiSpotCompareModalProps {
   isOpen: boolean;

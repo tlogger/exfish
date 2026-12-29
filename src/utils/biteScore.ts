@@ -1,4 +1,4 @@
-import * as SunCalc from 'suncalc';
+﻿import * as SunCalc from 'suncalc';
 import { BiteScoreBreakdown, FishingSpot, MarineData, SpeciesBiteScore, TideDayInfo, WeatherData } from '../types';
 import { SPECIES_ENCYCLOPEDIA, SpeciesEcology } from './speciesDatabase';
 import { JP_SPECIES_DATABASE, type JpSpeciesEntry } from '../data/jpSpeciesDatabase';

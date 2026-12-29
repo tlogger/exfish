@@ -16,7 +16,7 @@ export const GoogleBaseMap: React.FC<BaseMapProps> = ({
   level,
   digitalZoom,
   mapMode,
-  isDarkMode,
+  isDarkMode: _isDarkMode,
   isStrictAdmin,
   showHaeroadEnc,
   secondaryLang = 'ko',

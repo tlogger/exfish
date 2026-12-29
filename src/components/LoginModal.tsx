@@ -4,13 +4,10 @@ import {
   X,
   Check,
   Heart,
-  Sparkles,
   Wind,
   Waves,
   Compass,
-  LogOut,
   AlertCircle,
-  Download,
 } from 'lucide-react';
 import { DEFAULT_POPULAR_SPECIES, SPECIES_ENCYCLOPEDIA } from '../utils/speciesDatabase';
 import type { CurrentUnit, MapProvider, MapSecondaryLang, WindUnit } from '../types';
