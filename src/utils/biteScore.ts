@@ -51,7 +51,7 @@ export function estimateTargetWaterTemp(
  * 엄격 비선형 대사 감쇠 수온 활성도 계산기 (30점 만점)
  * 1. 최적 활성 구간 [optMin, optMax]: 30점 만점 (ratio = 1.0)
  * 2. 경계 감쇠 구간 (min, optMin) / (optMax, max):
- *    수온 점수는 lin^1.35, 비수온 대사 계수(ratio)는 lin^1.15로 감쇠하여
+ *    선형 활성 비율(lin)을 수온 점수와 비수온 대사 계수(ratio) 모두에 적용해
  *    최적 이탈 시 명확히 낮아지되 생존 범위 내에서 과도하게 1점으로 추락하지 않도록 균형화
  * 3. 생존 한계 도달·초과 (<= min 또는 >= max): 0점, ratio = 0, isStress = true (총점 10점 이하 강제 제한)
  */

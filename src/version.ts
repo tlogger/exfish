@@ -6,5 +6,5 @@
  * cc: 버그 픽스 카운트업
  * yyyymmdd: 빌드 및 배포 날짜
  */
-export const APP_VERSION = '1.09.02-20261210';
+export const APP_VERSION = '1.10.00-20261229';
 export const APP_DISPLAY_NAME = 'ExFish';
