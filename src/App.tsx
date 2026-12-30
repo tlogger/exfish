@@ -18,6 +18,7 @@ import { getActiveFavoriteSpecies, loadAppConfig, saveAppConfig } from './core/c
 import { COUNTRY_MANIFESTS, type AppConfigV2 } from './core/config/countryManifest';
 import { t } from './i18n';
 import { pickLocaleText } from './utils/i18nDialog';
+import { resolveSeawardCastingArc } from './core/geometry/waterTileLoader';
 import { SYNC_COOLDOWN_MS, useCloudDataSync } from './hooks/useCloudDataSync';
 import type {
   BiteScoreBreakdown,
@@ -785,8 +786,22 @@ export function App() {
         handleSelectSpot(updatedSpot);
         setEditingSpot(null);
       } else {
+        // 신규 포인트 등록 시 캐스팅 아크 미지정이면 단일 벡터 타일(water) 레이캐스트로 바다 방향 기본값 자동 산출
+        let autoStartDeg = spotData.casting_start_deg;
+        let autoEndDeg = spotData.casting_end_deg;
+        if (autoStartDeg === undefined || autoEndDeg === undefined) {
+          try {
+            const autoArc = await resolveSeawardCastingArc(spotData.lat, spotData.lng, {
+              windDirDeg: weather?.windDirection,
+            });
+            autoStartDeg = autoArc.primary.startDeg;
+            autoEndDeg = autoArc.primary.endDeg;
+          } catch {}
+        }
         const newSpot: FishingSpot = {
           ...spotData,
+          casting_start_deg: autoStartDeg,
+          casting_end_deg: autoEndDeg,
           id: `spot-${Date.now()}`,
           user_id: currentUser ? currentUser.id : 'user-me',
           author_name: currentUser ? currentUser.id : '나의 포인트',

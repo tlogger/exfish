@@ -8,6 +8,7 @@ import { resolveForecastAtOffset } from '../utils/forecastPreview';
 import type { BaseMapProps, MapCanvasBridge, MapMode, MeasureSegment, SharedMapCanvasProps } from './mapCanvasTypes';
 import { clampLevelForProvider, computeApproxViewportBounds, normalizeWgs84Center } from '../utils/mapCoordSync';
 import { loadZonesForBounds } from '../utils/zoneCache';
+import { resolveSeawardCastingArc } from '../core/geometry/waterTileLoader';
 import { findZoneHitsAtPoint } from '../utils/zoneSpatial';
 import type { ProhibitedZoneFeature } from '../types/prohibitedZone';
 import type { FishingSpot, FishingShop, WeatherData, MarineData, WindUnit, CurrentUnit, TideDayInfo, SweetSpot, MapProvider, MapSecondaryLang, DepthCalibrationRecord } from '../types';
@@ -341,6 +342,9 @@ export const MapView: React.FC<MapViewProps> = ({
 
   // [요구사항 4-3] 캐스팅 방향 전용 설정 모드 상태
   const [castingConfigSpot, setCastingConfigSpot] = React.useState<FishingSpot | null>(null);
+  const castingConfigSpotRef = React.useRef<FishingSpot | null>(null);
+  castingConfigSpotRef.current = castingConfigSpot;
+  const [castingAutoStatus, setCastingAutoStatus] = React.useState<'idle' | 'loading' | 'vector' | 'fallback'>('idle');
   const [tempCastingEnabled, setTempCastingEnabled] = React.useState(true);
   const [tempStartDeg, setTempStartDeg] = React.useState(45);
   const [tempEndDeg, setTempEndDeg] = React.useState(135);
@@ -614,16 +618,40 @@ export const MapView: React.FC<MapViewProps> = ({
     }
   }, [volumeToast]);
 
-  // [요구사항 4-3] 캐스팅 방향 전용 설정 모드 열기/저장
+  const runAutoSeawardArc = React.useCallback((spot: FishingSpot) => {
+    setCastingAutoStatus('loading');
+    resolveSeawardCastingArc(spot.lat, spot.lng, {
+      windDirDeg: weather?.windDirection,
+    })
+      .then((res) => {
+        if (castingConfigSpotRef.current?.id !== spot.id) return;
+        setTempCastingEnabled(true);
+        setTempStartDeg(res.primary.startDeg);
+        setTempEndDeg(res.primary.endDeg);
+        setCastingAutoStatus(res.source === 'vector_raycast' ? 'vector' : 'fallback');
+      })
+      .catch(() => {
+        if (castingConfigSpotRef.current?.id !== spot.id) return;
+        setCastingAutoStatus('fallback');
+      });
+  }, [weather?.windDirection]);
+
+  // [요구사항 4-3] 캐스팅 방향 전용 설정 모드 열기/저장 (기본 ON + 미설정 시 바다 방향 자동 레이캐스트)
   const handleOpenCastingConfig = (spot: FishingSpot) => {
     setCastingConfigSpot(spot);
     setSweetSpotConfigSpot(null);
     setContextMenuSpot(null);
     setCenter({ lat: spot.lat, lng: spot.lng });
     setLevel(2); // 적어도 맵 거리 200m까지 확대
-    setTempCastingEnabled(spot.casting_start_deg !== undefined && spot.casting_end_deg !== undefined);
-    setTempStartDeg(spot.casting_start_deg ?? 45);
-    setTempEndDeg(spot.casting_end_deg ?? 135);
+    const hasSavedArc = spot.casting_start_deg !== undefined && spot.casting_end_deg !== undefined;
+    setTempCastingEnabled(true);
+    setTempStartDeg(spot.casting_start_deg ?? 300);
+    setTempEndDeg(spot.casting_end_deg ?? 60);
+    if (!hasSavedArc) {
+      runAutoSeawardArc(spot);
+    } else {
+      setCastingAutoStatus('idle');
+    }
   };
 
   const handleSaveCastingConfig = async () => {
@@ -1536,21 +1564,41 @@ export const MapView: React.FC<MapViewProps> = ({
       {/* 캐스팅 방향 실시간 지도 설정 바텀 메뉴 */}
       {castingConfigSpot && (
         <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 backdrop-blur-md border border-cyan-500/60 rounded-2xl shadow-2xl p-4 w-[92vw] max-w-lg text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-cyan-400">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-800 gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-sm font-bold text-cyan-400 truncate">
                 🎯 {uiLocale === 'ja' ? 'キャスト方向設定' : uiLocale === 'en' ? 'Casting Direction' : '캐스팅 방향 설정'}
               </span>
+              {castingAutoStatus === 'loading' && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 shrink-0">
+                  {uiLocale === 'ja' ? '海方向検出中…' : uiLocale === 'en' ? 'Detecting sea…' : '바다 감지 중…'}
+                </span>
+              )}
+              {castingAutoStatus === 'vector' && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0">
+                  {uiLocale === 'ja' ? '🌊 海側自動' : uiLocale === 'en' ? '🌊 Seaward Auto' : '🌊 바다 자동'}
+                </span>
+              )}
             </div>
-            <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={tempCastingEnabled}
-                onChange={(e) => setTempCastingEnabled(e.target.checked)}
-                className="w-4 h-4 rounded text-cyan-500 bg-slate-800 border-slate-700 focus:ring-cyan-500"
-              />
-              <span>{uiLocale === 'ja' ? '表示' : uiLocale === 'en' ? 'Show' : '보기'}</span>
-            </label>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => runAutoSeawardArc(castingConfigSpot)}
+                className="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 cursor-pointer"
+                title={uiLocale === 'ja' ? 'ベクトルタイルから海側方向を自動算出' : uiLocale === 'en' ? 'Auto-orient arc toward water' : '벡터 타일 기반으로 바다 방향 자동 맞춤'}
+              >
+                {uiLocale === 'ja' ? '海側自動' : uiLocale === 'en' ? 'Auto Sea' : '바다 자동'}
+              </button>
+              <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={tempCastingEnabled}
+                  onChange={(e) => setTempCastingEnabled(e.target.checked)}
+                  className="w-4 h-4 rounded text-cyan-500 bg-slate-800 border-slate-700 focus:ring-cyan-500"
+                />
+                <span>{uiLocale === 'ja' ? '表示' : uiLocale === 'en' ? 'Show' : '보기'}</span>
+              </label>
+            </div>
           </div>
 
           {tempCastingEnabled ? (
