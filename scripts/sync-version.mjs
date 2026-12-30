@@ -12,6 +12,7 @@ const versionPropsPath = path.join(rootDir, 'android', 'app', 'version.propertie
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check');
+const bumpCode = args.includes('--bump-code');
 const setIdx = args.indexOf('--set');
 const setValue = setIdx !== -1 ? args[setIdx + 1] : null;
 const bumpArg = args.find((a) => a === '--bump' || a.startsWith('--bump='));
@@ -58,7 +59,7 @@ let versionCode = Math.max(gradleVc, propsVc, 26);
 if (setValue) {
   const parsed = parseSemver(setValue);
   rawVersion = formatSemver(parsed);
-  if (rawVersion !== pkg.version) {
+  if (bumpCode) {
     versionCode += 1;
   }
   pkg.version = rawVersion;
@@ -85,11 +86,16 @@ if (setValue) {
   } else {
     throw new Error(`Unknown bump kind: ${bumpKind} (use major, minor, or patch)`);
   }
-  versionCode += 1;
+  if (bumpCode) {
+    versionCode += 1;
+  }
   rawVersion = formatSemver({ major, minor, patch });
   pkg.version = rawVersion;
   writeIfChanged(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
 } else {
+  if (bumpCode) {
+    versionCode += 1;
+  }
   rawVersion = formatSemver(parseSemver(rawVersion));
 }
 
