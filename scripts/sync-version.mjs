@@ -40,12 +40,14 @@ function writeIfChanged(filePath, nextContent) {
 }
 
 // Read the highest known versionCode from version.properties and build.gradle so it never regresses
-const gradlePrev = fs.readFileSync(gradlePath, 'utf8');
+const hasGradle = fs.existsSync(gradlePath);
+const gradlePrev = hasGradle ? fs.readFileSync(gradlePath, 'utf8') : '';
 const gradleVcMatch = gradlePrev.match(/versionCode\s+(\d+)/);
 const gradleVc = gradleVcMatch ? Number(gradleVcMatch[1]) : 0;
 
+const hasVersionProps = fs.existsSync(versionPropsPath);
 let propsVc = 0;
-if (fs.existsSync(versionPropsPath)) {
+if (hasVersionProps) {
   const propsText = fs.readFileSync(versionPropsPath, 'utf8');
   const vcMatch = propsText.match(/VERSION_CODE\s*=\s*(\d+)/);
   if (vcMatch) propsVc = Number(vcMatch[1]);
@@ -109,13 +111,17 @@ if (checkOnly) {
   const gradleBase = currentGradleVn.split('-')[0];
   const errors = [];
   if (tsBase !== pkgBase) errors.push(`src/version.ts (${currentTsVersion}) != package.json (${pkgBase})`);
-  if (gradleBase !== pkgBase) errors.push(`android/app/build.gradle versionName (${currentGradleVn}) != package.json (${pkgBase})`);
-  if (propsVc !== gradleVc) errors.push(`android/app/version.properties (${propsVc}) != build.gradle versionCode (${gradleVc})`);
+  if (hasGradle && gradleBase !== pkgBase) {
+    errors.push(`android/app/build.gradle versionName (${currentGradleVn}) != package.json (${pkgBase})`);
+  }
+  if (hasGradle && hasVersionProps && propsVc !== gradleVc) {
+    errors.push(`android/app/version.properties (${propsVc}) != build.gradle versionCode (${gradleVc})`);
+  }
   if (errors.length > 0) {
     console.error('[version:check] Drift detected:\n  - ' + errors.join('\n  - '));
     process.exit(1);
   }
-  console.log(`[version:check] OK — ${pkgBase} (versionCode: ${gradleVc}, app: ${currentTsVersion})`);
+  console.log(`[version:check] OK — ${pkgBase} (versionCode: ${hasGradle ? gradleVc : 'skip-no-android'}, app: ${currentTsVersion})`);
   process.exit(0);
 }
 
@@ -126,7 +132,7 @@ const effectiveFullVersion =
     : fullVersion;
 
 const updated = [];
-if (writeIfChanged(versionPropsPath, `VERSION_CODE=${versionCode}\n`)) {
+if (hasGradle && writeIfChanged(versionPropsPath, `VERSION_CODE=${versionCode}\n`)) {
   updated.push('android/app/version.properties');
 }
 
@@ -138,12 +144,14 @@ if (writeIfChanged(versionTsPath, nextVersionTs)) {
   updated.push('src/version.ts');
 }
 
-const nextGradle = gradlePrev
-  .replace(/versionCode\s+\d+/, `versionCode ${versionCode}`)
-  .replace(/versionName\s+"[^"]+"/, `versionName "${effectiveFullVersion}"`);
-if (writeIfChanged(gradlePath, nextGradle)) {
-  updated.push('android/app/build.gradle');
+if (hasGradle) {
+  const nextGradle = gradlePrev
+    .replace(/versionCode\s+\d+/, `versionCode ${versionCode}`)
+    .replace(/versionName\s+"[^"]+"/, `versionName "${effectiveFullVersion}"`);
+  if (writeIfChanged(gradlePath, nextGradle)) {
+    updated.push('android/app/build.gradle');
+  }
 }
 
 const status = updated.length > 0 ? `updated: ${updated.join(', ')}` : 'already in sync';
-console.log(`[version:sync] ${effectiveFullVersion} (versionCode: ${versionCode}) — ${status}`);
+console.log(`[version:sync] ${effectiveFullVersion} (versionCode: ${hasGradle ? versionCode : 'skip-no-android'}) — ${status}`);
