@@ -2,6 +2,49 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.00.00] — 2026-12-30
+### Added
+- **버전 자동 동기화 체계 구축 (`scripts/sync-version.mjs`)**: `package.json`을 단일 진실 공급원(SSOT)으로 삼아 `src/version.ts`, `android/app/build.gradle`(`versionCode`/`versionName`), `android/app/version.properties`를 자동 동기화(`prebuild`, `version`, `cap:sync`, `build:release` 훅 및 `--check`/`--set`/`--bump=major|minor|patch` 지원).
+- **문서 체계 전면 최신화**: `DESIGN_SPEC.md`·`README.md`를 `2.00.00` 실제 코드 기준으로 동기화하고, 사용자용 [docs/FEATURES_USER.md](./docs/FEATURES_USER.md)와 개발자용 [docs/FEATURES_DEV.md](./docs/FEATURES_DEV.md) 2종으로 분리 작성.
+- **엔진 독립형 바다 방향 자동 캐스팅 아크 (`328069b`)**: 단일 OpenFreeMap MVT `.pbf` 타일(`z=14`) 24방위 수역 레이캐스트(`waterTileLoader.ts` → `waterRaycaster.ts`)로 지도 엔진과 무관하게 바다 방향 자동 정렬 및 포인트 설정 시 캐스팅 아크 기본 ON.
+### Fixed
+- **VWorld 지명 검색·정중앙 핀·디지털 줌 포인트 추가 (`0ed4f11`)**: VWorld 선택 시 Kakao SDK 온디맨드 로드, 검색 결과 지도 정중앙 이동 및 `📍` 핀 표시, 디지털 줌 상태에서 롱프레스/더블클릭 포인트 추가 지원.
+- **UX·접근성·오류 방어 일괄 개선 (`94bd7bc`)**: 루트 `ErrorBoundary`, `<html lang>` 실시간 동기화, 메모 삭제 이중 `confirm()` 수정, `i18nDialog.ts` 기반 `alert`/`confirm` 3개 언어 다국어화, `Escape` 키 모달 닫기, 17개 모달 `role="dialog" aria-modal="true"`.
+- **물리 엔진 모순 해결 및 불변식 TDD (`763aae7`)**: `uCrit` 수식(RK4 `L_sub = 1.15H`·`alphaSlip` 일치), 정수 구간 에기 활공 양력 활성화, `reached=false` 시 `effSinkSpeedMps` 반영, `headwindMps` 부호 통일 및 `physicsConsistency.test.ts` 추가.
+
+## [1.10.00] — 2026-12-29
+### Changed
+- **대규모 모듈 리팩토링 (`7fc62f3` ~ `5cc55ed`)**: `SpotDetailPanel.tsx` 4개 탭 분리(`3,383 → ~1,520줄`), `MapTacklePopover.tsx` 분리(`MapView.tsx` `3,005 → ~1,818줄`), `useCloudDataSync.ts` 분리, `pendingOverrides.ts`·`cloudDbSerializers.ts` 분리, `src/` `no-unused-vars` 0건 달성.
+- **릴리스 정합성 (`006ce6b`)**: `1.10.00-20261229` 버전 업(`versionCode 26`), `BiteScoreHelpModal` 및 `biteScore.ts` 주석 동기화.
+### Fixed
+- **공개 포인트 새로고침 소실 방어 (`c0c860d`)**: `api/my-private-data.ts` 본인 소유 미삭제 행 전체 반환, `api/exfish-master.ts` SWR `86400 → 600`, `pendingOverrides` TTL `6m → 30m`, `saveCloudSpot()` 반환값 확인.
+- **Google Maps `2x`/`3x` 디지털 줌 마커 어긋남 수정 (`ef03670`)**: `getGoogleCenterOffset` 중심 오프셋 정규화 및 `transition-transform` 제거.
+
+## [1.09.00 ~ 1.09.02] — 2026-12-10 ~ 2026-12-28
+### Added
+- **설정 통합 및 `ja`/`en` 낚시 용어 교정 (`f8719cd`)**: 환경설정+계정 통합 카드, `Easy`/`Expert` 명칭 통일, 상단 고정 저장/로그아웃, 관심 어종 flat 전개, 일본어·영어 현장 용어 다듬기.
+- **저장소 분리 및 일본 50개 포인트 DB 서빙 (`07e21d0`, `247133e`, `accffe7`)**: `Local (Private)`에서도 공용 레퍼런스 조회·백업/복원 게이팅, 전국 50개 일본 워킹 루어 포인트 OSM 좌표 교정 및 DB 이관.
+- **Windy 스타일 바람 흐름 오버레이 (`bb5ea09`)**: Canvas 2D 바람 입자 및 접이식 `+24h` 타임 슬라이더(캐스팅 아크·수심 실시간 연동).
+- **일본 전용 로그인 및 횡풍 라인 배부름 보정 (`fffd9f1`, `68d8124`)**: 일본 Google 전용 로그인, 맞바람 저탄도 펀치 및 횡풍 배부름 재보정.
+### Fixed
+- **Android safe-area 및 모바일 HUD 분리 (`3a9cfa0`, `49b5bdf`, `cf09b2b`)**: 시스템 바 여백 적용 및 바람 그래프/HUD/스케일바 겹침 해결.
+- **EXIF GPS 및 프록시 타임아웃 수정 (`441e62b`, `927d6de`)**: 파일 선택 시 `application/octet-stream` 우선으로 GPS 보존, 프록시 오류 시 직접 호출 폴백(`2m/s` 고착 해결).
+- **OSM 패닝 지연 제거 및 마커 클러스터링 (`b049750`, `f995807`)**: 디지털 줌 마커 소실 방지 및 화면 공간 클러스터링 추가.
+
+## [1.07.00 ~ 1.08.00] — 2026-12-01 ~ 2026-12-09
+### Added
+- **글로벌 KR+JP 아키텍처 & 3개 언어 완전 다국어화 (`aad3463` ~ `c2b96ce`, `76be34c`)**: `countryManifest.ts`, `speciesRegistry.ts`, `siBoundary.ts` 기반 SI 단위/풍향 관행 분리, `ko`/`ja`/`en` 전체 UI·가이드·1-Tap 콤보 다국어화.
+- **국가별 환경 프로바이더 & JMA 조석 프록시 (`7767b22`, `dbd137b`, `8a9c4c2`)**: `src/services/env/` 라우터, JMA 42개 항구 프록시(`openmeteo-proxy.ts` 통합), 일본 5단계 `潮回り`, KR+JP 21일 조석 일치성 TDD.
+- **Easy / Expert 모드 구분 및 1-Tap 채비 전면 개정 (`43325a0`)**: 최대 8개 프리셋, 미끼 가변 선택, 카운트다운 보정 탭 이관.
+### Fixed
+- **KR/JP 해역 경계·어종 입질 곡선·해외 리스트 동기화 (`55e9783`, `4e20fa0`, `5e50690`, `a6964ca`, `6b077c8`)**: 제주/마라도/울릉도/독도(KR) vs 대마도(JP) 경계 통일, 볼락 14°C 경계 수온 및 동해 어종 풀 보정, 해외 포인트 비교 시간 연동.
+
+## [1.04.00 ~ 1.06.00] — 2026-11-20 ~ 2026-11-28
+### Added
+- **글로벌 조석·기상 지원 및 릴리즈 (`0c64dd8`, v1.06.00)**: 해외 전역 조석/기상 지원 및 APK·AAB 패키징.
+- **4대 지도 통합 기반 (`a1cd054`, `9449b72`, `fcb354d`, `35abcb0`, `ddbdec0`)**: `UnifiedMapOverlay` 통합, VWorld 배경/다크 모드/프록시(`icn1` + 직접 폴백), 다중 구간 거리 측정, 스케일 바.
+- **'꽝' 복기 엔진 및 상세 UI 고도화 (`5a2d649`, `009064a`, `bf9a310`, `d3eccc7`, `0d49334`)**: 사리 탁도/저서 손실 복기, Pretendard 폰트, UI 토큰 통일, Google Maps 비동기 `importLibrary` 로더.
+
 ## [1.03.00] — 2026-11-15
 ### Added
 - **공용 낚시점 POI & 해로드(HaeRoad) ENC 오버레이**: `fishing_shops` / `shop_memos` 독립 레이어 및 `ShopFormModal`/`ShopDetailPanel` 구현, 관리자(`paedros@gmail.com`) 전용 `/api/haeroad-tile` XYZ 전자해도 타일 오버레이(50% 투명도, 디지털 줌 연동).

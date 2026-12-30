@@ -1,23 +1,30 @@
-# 🎣 ExFish - 스마트 바다낚시 & 비거리/물때 예측 플랫폼
+# 🎣 ExFish - 글로벌 바다낚시 & 물리 기반 비거리/물때 인텔리전스 플랫폼
 
-한국 연안 갯바위·방파제·해변 낚시 포인트, KHOA 공식 7일 조석 예보·수온·조류, 채비별 공기역학 비거리/침강 물리 엔진, 실시간 출조 조과 기록을 제공하는 반응형 웹·Android(Capacitor) 하이브리드 플랫폼입니다.
+> **슬로건**: *"ex-gf, ex-wife, and ex-fish. 떠나버린 물고기를 기리며..."*  
+> **현재 버전**: `2.00.00-20261230` (`versionCode 27`)  
+> **라이브 서비스**: [https://exfish.vercel.app](https://exfish.vercel.app)
 
----
-
-## 🌟 주요 기능
-
-1. **KHOA 공식 조석·해양 기상 연동**
-   - 국립해양조사원(KHOA) 스마트조석예보 및 공공데이터 OpenAPI 연동 (Vercel Edge Rewrite `/api-khoa`, `/api-swtc` 기반 CORS 우회).
-   - 항포구별 종속항 조석 개정수 및 72시간 물때·풍향·풍속·조류 시각화.
-2. **채비 비거리 & 수심 침강 물리 엔진**
-   - 로드(UL~H 루어대, 원투대), 합사(PE), 미끼(루어 g/oz/주꾸미·에기, 캐스팅볼, 메탈지그 1~80g)별 비거리 반경 및 침강 시간·조류 드리프트 계산.
-3. **카카오맵 포인트 탐색 & 소셜 연동**
-   - 카카오맵 기반 포인트 마커, 풍향/조류 방향 오버레이, 포인트 등록·공유 및 카카오내비/로드뷰 연결.
-   - 카카오·네이버·구글 간편 로그인 및 Supabase 클라우드 동기화.
+ExFish는 한국(KR)·일본(JP)을 비롯한 글로벌 연안 앵글러를 위해 **4대 지도 엔진**, **3D RK4 비거리/침강 물리 엔진**, **국가별 조석·기상 라우터**, **어종 생태 기반 입질 지수**, **'꽝(Skunk)' 과학적 복기 기록**을 제공하는 반응형 웹·Android(Capacitor 8) 하이브리드 플랫폼입니다.
 
 ---
 
-## 🚀 개발 및 배포 (Vercel)
+## 🌟 주요 기능 요약
+
+- **4대 통합 지도 엔진 & 디지털 슈퍼 줌**: Kakao / VWorld(KR) · Google · OSM(MapLibre) 전환, 주간/위성/야간 다크 모드, `2x`/`3x` 디지털 줌, 마커 클러스터링, Windy 스타일 바람 오버레이(`+24h` 슬라이더), 단일 MVT 타일 기반 바다 방향 자동 캐스팅 아크.
+- **3D RK4 비거리 & 침강 물리 엔진**: 공기/해수 밀도, 맞바람/횡풍 라인 배부름, 에기 활공 양력, 임계유속(`uCrit`), 1-Tap 채비 프리셋 콤보(최대 8개), 카운트다운 수심 보정(Expert).
+- **국가별 조석·해양 기상 라우터**: 한국(KHOA 53개 관측소·SWTC·7/8물제), 일본(JMA 42개 항구 프록시·5단계 `潮回り`), 해외/글로벌(Open-Meteo `0.02°` 스냅 프록시 + 서킷 브레이커).
+- **글로벌 다국어 & UI 모드 분리**: `KR / JP` 멀티리전 + `ko / ja / en` 3개 언어 + SI 단위 경계(`siBoundary.ts`), **Easy / Expert** 정보 밀도 모드, **Local (Private) / Cloud (Share)** 저장소 모드.
+- **조과 · '꽝' 사후 복기 & 안전 경보**: 다채비 세션 기록, EXIF/XMP GPS 자동 추출, '꽝' 물리 복기, 지형별 조건부 고립 경보(KR).
+
+자세한 문서:
+- **사용자 기능 안내**: [docs/FEATURES_USER.md](./docs/FEATURES_USER.md)
+- **개발자 기능/모듈 명세**: [docs/FEATURES_DEV.md](./docs/FEATURES_DEV.md)
+- **세부 설계 사양서**: [DESIGN_SPEC.md](./DESIGN_SPEC.md)
+- **변경 이력**: [CHANGELOG.md](./CHANGELOG.md)
+
+---
+
+## 🚀 개발 및 버전 관리
 
 ```bash
 # 의존성 설치
@@ -26,13 +33,22 @@ npm install
 # 로컬 개발 서버 실행
 npm run dev
 
-# 단위 테스트 및 프로덕션 빌드 검증
+# 버전 자동 동기화 및 검증 (package.json 기준 -> src/version.ts, android/app/build.gradle, version.properties)
+npm run version:sync
+npm run version:check
+npm run version:bump         # patch +1 & versionCode +1
+npm run version:bump:minor   # minor +1 & versionCode +1
+npm run version:bump:major   # major +1 & versionCode +1
+
+# 단위 테스트 / 타입 체크 / 빌드 / 린트
 npm test
-npm run build
+npm run build                # prebuild 훅으로 version:sync 자동 실행
+npm run lint
 
 # Vercel 프로덕션 자동 배포 (GitHub origin/main 연동)
 git push origin main
 ```
 
-- **프로덕션 URL**: `https://exfish.vercel.app`
-- Vercel CLI로 수동 배포할 때는 `npx vercel link`로 프로젝트를 연결한 뒤 `npm run deploy` (`npx vercel --prod --yes`)를 실행합니다.
+- **버전 단일 진실 공급원(SSOT)**: `package.json`의 `"version"` 필드를 기준으로 `scripts/sync-version.mjs`가 `src/version.ts`, `android/app/build.gradle`, `android/app/version.properties`를 자동 동기화합니다.
+- **수동 배포**: `npx vercel link` 연결 후 `npm run deploy` (`npx vercel --prod --yes`).
+- **Android 빌드**: `npm run cap:sync` (`version:sync` 자동 포함), `npm run build:apk`, `npm run build:release`.
