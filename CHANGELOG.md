@@ -2,6 +2,11 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.02.01] — 2026-12-30
+### Fixed
+- **Cloud Import 로그인 세션 안내 분리 (`ConfigModal.tsx`)**: 로그인된 상태에서 HMAC 세션 토큰(`exfish_user_session_token`)이 누락/만료된 경우 "먼저 로그인하세요" 대신 **"세션 토큰 만료 — Logout 후 재로그인"** 안내를 명확히 출력.
+- **`local → cloud → local` 전환 시 내 클라우드 포인트(⬡)가 사각형(□)으로 바뀌던 버그 수정 (`cloudDb.ts`)**: `local_only` 병합 시 이미 클라우드에 존재하는 동일 ID 포인트는 로컬 사본이 더 최신(`updated_at > cloud`)일 때만 덮어쓰도록 변경해 `storage_origin: 'cloud'` 보존.
+
 ## [2.02.00] — 2026-12-30
 ### Added
 - **마커 아이콘 3도형+배지 이중 구분 (`MaterialSpotMarker.tsx`, `spotMarkerStyle.ts`, `UnifiedMapOverlay.tsx`)**: SVG 정밀 렌더링으로 타인 Cloud Public(원형 ○), 내 Cloud(육각형 ⬡, Private 시 🔒), 내 Local(사각형 □, Private 시 점선+🔒), 관리자 타인 Cloud Private(보라 테두리 사각형+🔒)를 직관적으로 구분하고 `spotMarkerStyle.test.ts` TDD 7건 추가.

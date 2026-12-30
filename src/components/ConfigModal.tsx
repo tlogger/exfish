@@ -222,12 +222,22 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
         const privateSpotCount = activeSpots.length - publicSpotCount;
         const activeLogs = parsed.logs.filter((l) => !l.is_deleted);
         const activeMemos = parsed.memos.filter((m) => !(m as { is_deleted?: boolean }).is_deleted);
-        if (!currentUser || !canWriteCloudRecord(currentUser.id).ok) {
+        if (!currentUser) {
           setStatusMsg(
             pickLocaleText(
               '클라우드 업로드를 위해 먼저 로그인하세요.',
               'クラウドへアップロードするには先にログインしてください。',
               'Please log in first to upload backup data to the cloud.'
+            )
+          );
+          return;
+        }
+        if (!canWriteCloudRecord(currentUser.id).ok) {
+          setStatusMsg(
+            pickLocaleText(
+              '클라우드 인증 세션 토큰이 없거나 만료되었습니다. 설정 상단의 Logout 후 다시 로그인해 주세요.',
+              'クラウド認証セッショントークンがないか期限切れです。Logout後に再ログインしてください。',
+              'Cloud session token is missing or expired. Please Logout and sign in again.'
             )
           );
           return;

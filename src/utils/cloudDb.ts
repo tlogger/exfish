@@ -294,7 +294,18 @@ export async function fetchCloudSpotsDelta(sinceIso?: string | null): Promise<De
     const localSpots = (publicSpots.length > 0 ? localGetUserSpotsOnly() : localGetSpots()).map((s) => ({ ...s, storage_origin: 'local' as const }));
     const mergedMap = new Map<string, FishingSpot>();
     for (const s of publicSpots) mergedMap.set(s.id, s);
-    for (const ls of localSpots) mergedMap.set(ls.id, ls);
+    for (const ls of localSpots) {
+      const existingCloud = mergedMap.get(ls.id);
+      if (!existingCloud) {
+        mergedMap.set(ls.id, ls);
+        continue;
+      }
+      const localMs = Date.parse(ls.updated_at || ls.created_at || '') || 0;
+      const cloudMs = Date.parse(existingCloud.updated_at || existingCloud.created_at || '') || 0;
+      if (localMs > cloudMs) {
+        mergedMap.set(ls.id, ls);
+      }
+    }
     return {
       rows: Array.from(mergedMap.values()),
       deletedIds: [],
