@@ -2,6 +2,10 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.03.05] — 2026-12-30
+### Fixed
+- **Android APK `ACCESS_MEDIA_LOCATION` 런타임 권한 요청 추가 (`MainActivity.java`)**: 파일 선택 시(`onShowFileChooser`) 미허용 상태면 `ACCESS_MEDIA_LOCATION` 권한을 요청해 `MediaStore.setRequireOriginal()`이 OS에 의해 GPS가 제거되지 않은 원본(`853KB`)을 읽도록 수정. (모바일 웹은 브라우저 OS 정책상 `ACCESS_MEDIA_LOCATION` 미지원으로 PC/APK 사용 권장.)
+
 ## [2.03.04] — 2026-12-30
 ### Added
 - **EXIF GPS 미감지 시 1줄 진단 정보 표시 (`SpotFormModal.tsx`, `CatchLogModal.tsx`)**: `[파일명 · 용량 · MIME · native 상태]`를 함께 표시해 OS 위치 제거/재압축본/원본 EXIF 부재를 즉시 판별.

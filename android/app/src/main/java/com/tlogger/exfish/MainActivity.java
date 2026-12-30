@@ -109,6 +109,18 @@ public class MainActivity extends BridgeActivity {
                     final ValueCallback<Uri[]> filePathCallback,
                     final FileChooserParams fileChooserParams
                 ) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        if (ContextCompat.checkSelfPermission(
+                                MainActivity.this,
+                                Manifest.permission.ACCESS_MEDIA_LOCATION
+                            ) != PackageManager.PERMISSION_GRANTED) {
+                            ActivityCompat.requestPermissions(
+                                MainActivity.this,
+                                new String[] { Manifest.permission.ACCESS_MEDIA_LOCATION },
+                                2001
+                            );
+                        }
+                    }
                     final ValueCallback<Uri[]> wrappedCallback = (uris) -> {
                         if (uris == null || uris.length == 0 || uris[0] == null) {
                             filePathCallback.onReceiveValue(uris);
