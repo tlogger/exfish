@@ -1,6 +1,7 @@
 import React from 'react';
 import type { CatchLog, FishingShop, FishingSpot } from '../types';
 import { loadAppConfig } from '../core/config/appConfigStore';
+import { resolveRegionByCoord } from '../core/config/countryManifest';
 import {
   fetchCloudLogsDelta,
   fetchCloudShopsDelta,
@@ -36,9 +37,7 @@ function filterSpotsForRegion(list: FishingSpot[]): FishingSpot[] {
   const isKr = (s: FishingSpot) => {
     if (s.country_code === 'JP') return false;
     if (s.country_code === 'KR') return true;
-    const inMainlandOrJeju = s.lat >= 33.0 && s.lat <= 38.7 && s.lng >= 124.4 && s.lng <= 129.45;
-    const inUlleungDokdo = s.lat >= 37.1 && s.lat <= 37.7 && s.lng >= 130.7 && s.lng <= 132.0;
-    return inMainlandOrJeju || inUlleungDokdo;
+    return resolveRegionByCoord(s.lat, s.lng) === 'KR';
   };
   return region === 'JP' ? list.filter((s) => !isKr(s)) : list.filter((s) => isKr(s));
 }

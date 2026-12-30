@@ -1166,8 +1166,31 @@ export function App() {
 
   const spotLogs = selectedSpot ? catchLogs.filter((log) => log.spot_id === selectedSpot.id) : [];
 
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncViewportHeight = () => {
+      const vvHeight = window.visualViewport?.height;
+      const height = vvHeight && vvHeight > 200 ? Math.round(vvHeight) : window.innerHeight;
+      document.documentElement.style.setProperty('--app-height', `${height}px`);
+    };
+    syncViewportHeight();
+    window.addEventListener('resize', syncViewportHeight);
+    window.addEventListener('orientationchange', syncViewportHeight);
+    window.visualViewport?.addEventListener('resize', syncViewportHeight);
+    window.visualViewport?.addEventListener('scroll', syncViewportHeight);
+    return () => {
+      window.removeEventListener('resize', syncViewportHeight);
+      window.removeEventListener('orientationchange', syncViewportHeight);
+      window.visualViewport?.removeEventListener('resize', syncViewportHeight);
+      window.visualViewport?.removeEventListener('scroll', syncViewportHeight);
+    };
+  }, []);
+
   return (
-    <div className="flex flex-col h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans pb-[env(safe-area-inset-bottom)]">
+    <div
+      className="flex flex-col h-[100dvh] w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans pb-[env(safe-area-inset-bottom)]"
+      style={{ height: 'var(--app-height, 100dvh)' }}
+    >
       {/* 웹 및 모바일 앱 공통 1초 스플래시 스크린 (시각적 검증 및 브랜딩) */}
       {showSplash && (
         <SplashScreen onFinish={() => setShowSplash(false)} durationMs={1000} />

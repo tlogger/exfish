@@ -37,11 +37,16 @@ function createMemoryStorage(): Storage {
 }
 
 describe('countryManifest & resolveRegionByCoord', () => {
-  it('classifies Korean mainland and islands (Busan, Jeju, Ulleungdo, Dokdo) as KR', () => {
+  it('classifies Korean mainland and islands (Busan, Jeju, Ulleungdo, Dokdo) and East Coast gaps as KR', () => {
     expect(resolveRegionByCoord(35.1028, 129.0403)).toBe('KR'); // Busan
     expect(resolveRegionByCoord(33.5141, 126.5297)).toBe('KR'); // Jeju
     expect(resolveRegionByCoord(37.4844, 130.9057)).toBe('KR'); // Ulleungdo
     expect(resolveRegionByCoord(37.2422, 131.8647)).toBe('KR'); // Dokdo
+    expect(resolveRegionByCoord(37.066, 129.424)).toBe('KR');   // Uljin Daejin Port (43.3km from Hupo)
+    expect(resolveRegionByCoord(37.058, 129.425)).toBe('KR');   // Jukbyeon Port (42.4km from Hupo)
+    expect(resolveRegionByCoord(37.898, 128.829)).toBe('KR');   // Jumunjin (East Coast gap)
+    expect(resolveRegionByCoord(36.415, 129.403)).toBe('KR');   // Yeongdeok
+    expect(resolveRegionByCoord(35.99, 129.555)).toBe('KR');    // Guryongpo
   });
 
   it('classifies Western Japan (Hakata/Kyushu, Hiroshima, Tsushima) and Tokyo/Otaru as JP, never KR', () => {

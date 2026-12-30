@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+:root {
+  --app-height: 100dvh;
+}
+
 /* 전체 기본 타이포그래피 베이스 (한글 가독성 최우선 Pretendard Variable 통일) */
 html {
   font-size: 16px; /* 기본 모바일 폰트 1pt 증대 (기존 15px -> 16px) */

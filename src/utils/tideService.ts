@@ -106,11 +106,21 @@ export const OVERSEAS_KHOA_CUTOFF_KM = 35;
 
 /**
  * 한국 연안(KHOA 관측소 반경 35km 이내) 외 해외 포인트 여부 판별
- * - 대마도 히타카츠항(부산 55km), 일본·동남아·글로벌 포인트는 true 반환
+ * - 대마도 히타카츠항(34.66°N, 129.47°E, 부산 63km), 일본·동남아·글로벌 포인트는 true 반환
+ * - 동해안 관측소 간격이 넓어(속초-동해항 93km, 동해항-후포 95km, 후포-포항 70km)
+ *   울진·대진항·죽변항·양양·영덕·구룡포·왕돌초가 35km 컷오프로 해외(JP) 오분류되지 않도록 동해안 해역을 KR로 보호
  * - 제주·울릉도·독도·거문도·흑산도 등 국내 도서는 자체 KHOA 관측소가 0~25km 이내에 있어 false 유지
  */
 export function isOverseasCoordinate(lat: number, lng: number): boolean {
-  return findNearestKhoaStation(lat, lng).distanceKm > OVERSEAS_KHOA_CUTOFF_KM;
+  if (findNearestKhoaStation(lat, lng).distanceKm <= OVERSEAS_KHOA_CUTOFF_KM) {
+    return false;
+  }
+  // 대마도 북단(~34.72°N)은 35.15°N 이남이므로 해외(JP) 유지
+  const inKoreaEastCoast = lat >= 35.15 && lat <= 38.65 && lng >= 128.4 && lng <= 129.85;
+  if (inKoreaEastCoast) {
+    return false;
+  }
+  return true;
 }
 
 /** 2자리 숫자 포맷 */
