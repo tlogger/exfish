@@ -27,31 +27,88 @@ declare global {
   }
 }
 
+const KAKAO_APP_KEY = import.meta.env.VITE_KAKAO_MAP_API_KEY || '61ebf0b7a0daf24cba357d92677c8d8a';
+const KAKAO_SDK_SCRIPT_ID = 'exfish-kakao-sdk-loader';
+
+let kakaoSdkLoadPromise: Promise<boolean> | null = null;
+
 /**
- * 카카오 지도 SDK services 라이브러리가 로드될 때까지 대기 (최대 3초)
+ * 카카오 지도 SDK services 라이브러리가 로드되어 있지 않으면 (VWorld 등 타 지도 엔진 선택 시)
+ * 스크립트를 온디맨드 동적 로드한 뒤 준비 완료를 대기합니다.
  */
-function waitForKakaoServices(timeoutMs = 3000): Promise<boolean> {
+function waitForKakaoServices(timeoutMs = 5000): Promise<boolean> {
   if (typeof window !== 'undefined' && window.kakao?.maps?.services?.Places) {
     return Promise.resolve(true);
   }
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.resolve(false);
+  }
+  if (kakaoSdkLoadPromise) {
+    return kakaoSdkLoadPromise;
+  }
 
-  return new Promise((resolve) => {
-    if (typeof window === 'undefined') {
-      resolve(false);
-      return;
-    }
+  kakaoSdkLoadPromise = new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearInterval(poll);
+      clearTimeout(timer);
+      if (!ok) kakaoSdkLoadPromise = null;
+      resolve(ok);
+    };
 
-    const startTime = Date.now();
-    const interval = setInterval(() => {
+    const tryInitIfLoaded = () => {
       if (window.kakao?.maps?.services?.Places) {
-        clearInterval(interval);
-        resolve(true);
-      } else if (Date.now() - startTime >= timeoutMs) {
-        clearInterval(interval);
-        resolve(false);
+        finish(true);
+        return true;
       }
+      if (window.kakao?.maps?.load && !window.kakao.maps.services) {
+        try {
+          window.kakao.maps.load(() => {
+            finish(Boolean(window.kakao?.maps?.services?.Places));
+          });
+          return true;
+        } catch {}
+      }
+      return false;
+    };
+
+    const poll = window.setInterval(() => {
+      tryInitIfLoaded();
     }, 100);
+
+    const timer = window.setTimeout(() => {
+      finish(Boolean(window.kakao?.maps?.services?.Places));
+    }, timeoutMs);
+
+    // 이미 다른 곳(useKakaoLoader 등)에서 스크립트를 주입한 경우 중복 삽입 방지
+    const existingScript = document.querySelector(
+      `script#${KAKAO_SDK_SCRIPT_ID}, script[src*="dapi.kakao.com/v2/maps/sdk.js"]`
+    ) as HTMLScriptElement | null;
+
+    if (!existingScript) {
+      const script = document.createElement('script');
+      script.id = KAKAO_SDK_SCRIPT_ID;
+      script.async = true;
+      script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(
+        KAKAO_APP_KEY
+      )}&libraries=services,clusterer&autoload=false`;
+      script.onload = () => {
+        if (window.kakao?.maps?.load) {
+          window.kakao.maps.load(() => {
+            finish(Boolean(window.kakao?.maps?.services?.Places));
+          });
+        } else {
+          tryInitIfLoaded();
+        }
+      };
+      script.onerror = () => finish(false);
+      document.head.appendChild(script);
+    }
   });
+
+  return kakaoSdkLoadPromise;
 }
 
 /**

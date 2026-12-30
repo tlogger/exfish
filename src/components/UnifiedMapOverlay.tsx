@@ -61,6 +61,8 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
   onSelectShop,
   pendingNewSpot,
   setPendingNewSpot,
+  searchedPoi,
+  onClearSearchedPoi,
   contextMenuSpot: _contextMenuSpot,
   setContextMenuSpot,
   onOpenContextMenu,
@@ -593,6 +595,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
       ? metersToPx(myLocation.lat, myLocation.lng, gpsAccuracy)
       : 0;
   const pendingSpotPt = pendingNewSpot ? project(pendingNewSpot.lat, pendingNewSpot.lng) : null;
+  const searchedPoiPt = searchedPoi ? project(searchedPoi.lat, searchedPoi.lng) : null;
   const microOrigPt = microAdjustSpot ? project(microAdjustSpot.lat, microAdjustSpot.lng) : null;
   const microAdjPt = microAdjustSpot && adjustedPos ? project(adjustedPos.lat, adjustedPos.lng) : null;
 
@@ -1511,6 +1514,44 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
               </div>
             );
           })}
+
+          {/* 9. 검색된 지명(POI) 위치 핀 (지도 정중앙 표시 + 클릭 시 해제) */}
+          {searchedPoi && searchedPoiPt && (
+            <div
+              style={{
+                position: 'absolute',
+                left: searchedPoiPt.x,
+                top: searchedPoiPt.y,
+                transform: 'translate(-50%, -100%)',
+                zIndex: 48,
+              }}
+              className="pointer-events-auto"
+            >
+              <div style={counterScaleStyle} className="flex flex-col items-center gap-0.5 select-none">
+                <div className="flex items-center gap-1 rounded-full bg-slate-950/95 border border-cyan-400/90 px-2.5 py-0.5 text-[11px] font-bold text-cyan-200 shadow-lg whitespace-nowrap">
+                  <span>📍 {searchedPoi.name}</span>
+                  {onClearSearchedPoi && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onClearSearchedPoi();
+                      }}
+                      className="ml-0.5 text-slate-400 hover:text-white cursor-pointer"
+                      aria-label="검색 핀 닫기"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+                <div className="relative flex items-center justify-center">
+                  <span className="absolute w-7 h-7 rounded-full bg-cyan-400/30 animate-ping" />
+                  <span className="relative w-4 h-4 rounded-full bg-cyan-400 border-2 border-white shadow-xl" />
+                </div>
+                <div className="w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-t-[6px] border-t-cyan-400 -mt-1" />
+              </div>
+            </div>
+          )}
 
           {/* 9. 미세조정 기존 고스트 마커 + 통합 포인터 드래그 타깃 핀 */}
           {microAdjustSpot && adjustedPos && (

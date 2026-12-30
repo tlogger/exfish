@@ -253,6 +253,7 @@ export function App() {
   const [isSearchingPoi, setIsSearchingPoi] = React.useState(false);
   const [showPoiDropdown, setShowPoiDropdown] = React.useState(false);
   const [recenterTarget, setRecenterTarget] = React.useState<{ lat: number; lng: number; zoom?: number } | null>(null);
+  const [searchedPoi, setSearchedPoi] = React.useState<{ lat: number; lng: number; name: string } | null>(null);
 
   // 모달 상태
   const [isSpotModalOpen, setIsSpotModalOpen] = React.useState(false);
@@ -1215,6 +1216,7 @@ export function App() {
                   setSearchQuery('');
                   setShowPoiDropdown(false);
                   setPoiResults([]);
+                  setSearchedPoi(null);
                 }}
                 className="absolute right-20 top-2 text-slate-400 hover:text-slate-200"
               >
@@ -1308,6 +1310,8 @@ export function App() {
                       <button
                         key={idx}
                         onClick={() => {
+                          const poiName = (poi.place_name || poi.display_name.split('(')[0] || '').trim();
+                          setSearchedPoi({ lat: poi.lat, lng: poi.lng, name: poiName });
                           setRecenterTarget({ lat: poi.lat, lng: poi.lng, zoom: 14 });
                           setShowPoiDropdown(false);
                         }}
@@ -1532,6 +1536,8 @@ export function App() {
             windUnit={windUnit}
             currentUnit={currentUnit}
             recenterTarget={recenterTarget}
+            searchedPoi={searchedPoi}
+            onClearSearchedPoi={() => setSearchedPoi(null)}
             isMobileDrawerOpen={Boolean((selectedSpot || selectedShop) && isMobileDrawerOpen && (typeof window !== 'undefined' && window.innerWidth < 768))}
             microAdjustSpot={microAdjustSpot}
             onCancelMicroAdjust={handleCancelMicroAdjust}

@@ -96,6 +96,8 @@ interface MapViewProps {
   windUnit: WindUnit;
   currentUnit: CurrentUnit;
   recenterTarget?: { lat: number; lng: number; zoom?: number } | null;
+  searchedPoi?: { lat: number; lng: number; name: string } | null;
+  onClearSearchedPoi?: () => void;
   isMobileDrawerOpen?: boolean;
   microAdjustSpot?: FishingSpot | null;
   onCancelMicroAdjust?: () => void;
@@ -138,6 +140,8 @@ export const MapView: React.FC<MapViewProps> = ({
   windUnit,
   currentUnit,
   recenterTarget,
+  searchedPoi = null,
+  onClearSearchedPoi,
   isMobileDrawerOpen = false,
   microAdjustSpot = null,
   onCancelMicroAdjust,
@@ -475,6 +479,31 @@ export const MapView: React.FC<MapViewProps> = ({
       lastY: clientY,
       totalDist: 0,
     };
+    // 디지털 줌 상태에서도 빈 지도 롱프레스(550ms)로 포인트 추가 팝업 호출 가능하도록 지원
+    if (
+      !isMeasuringDistance &&
+      !isDigitizingZones &&
+      !castingConfigSpot &&
+      !sweetSpotConfigSpot &&
+      !microAdjustSpot &&
+      activeTouchCountRef.current <= 1 &&
+      Date.now() - lastMultiTouchAtRef.current >= 600
+    ) {
+      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = setTimeout(() => {
+        longPressTimerRef.current = null;
+        if (dragTrackerRef.current.totalDist > 8) return;
+        const ll = getCorrectLatLngFromClient(clientX, clientY);
+        if (!ll) return;
+        if (prohibitedZones.length > 0 && findZoneHitsAtPoint(ll.lat, ll.lng, prohibitedZones).length > 0) {
+          setPendingNewSpot(null);
+          return;
+        }
+        if (contextMenuSpot) setContextMenuSpot(null);
+        setPendingNewSpot({ lat: ll.lat, lng: ll.lng });
+        triggerHaptic('medium');
+      }, 550);
+    }
   };
 
   const handlePointerMove = (clientX: number, clientY: number) => {
@@ -514,6 +543,10 @@ export const MapView: React.FC<MapViewProps> = ({
   };
 
   const handlePointerUp = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
     if (isDraggingAdjustMarkerRef.current) {
       isDraggingAdjustMarkerRef.current = false;
     }
@@ -727,6 +760,7 @@ export const MapView: React.FC<MapViewProps> = ({
   // 최근 선택 타겟 또는 포인트 이동 감지
   React.useEffect(() => {
     if (recenterTarget) {
+      setDigitalZoom(1.0);
       setCenter({ lat: recenterTarget.lat, lng: recenterTarget.lng });
       if (recenterTarget.zoom) {
         const kakaoLevel = Math.max(1, Math.min(14, 18 - recenterTarget.zoom));
@@ -828,6 +862,8 @@ export const MapView: React.FC<MapViewProps> = ({
           onSelectShop,
           pendingNewSpot,
           setPendingNewSpot,
+          searchedPoi,
+          onClearSearchedPoi,
           contextMenuSpot,
           setContextMenuSpot,
           onOpenContextMenu: handleOpenContextMenu,
@@ -972,6 +1008,12 @@ export const MapView: React.FC<MapViewProps> = ({
                 : 'default',
             }}
             onDragStart={(e) => e.preventDefault()}
+            onDoubleClick={(e) => {
+              if (digitalZoom <= 1.0) return;
+              if (isMeasuringDistance || isDigitizingZones || castingConfigSpot || sweetSpotConfigSpot || microAdjustSpot) return;
+              const ll = getCorrectLatLngFromClient(e.clientX, e.clientY);
+              if (ll) handleBaseMapDoubleClick(ll.lat, ll.lng);
+            }}
             onPointerDown={(e) => {
               if (e.button !== 0 && e.pointerType === 'mouse') return;
               if (digitalZoom > 1.0) {

@@ -153,6 +153,8 @@ export interface SharedMapCanvasProps {
 
   pendingNewSpot: { lat: number; lng: number } | null;
   setPendingNewSpot: (pos: { lat: number; lng: number } | null) => void;
+  searchedPoi?: { lat: number; lng: number; name: string } | null;
+  onClearSearchedPoi?: () => void;
   contextMenuSpot: FishingSpot | null;
   setContextMenuSpot: (spot: FishingSpot | null) => void;
   onOpenContextMenu: (spot: FishingSpot) => void;
