@@ -1,4 +1,13 @@
 import type { CatchLog, FishingSpot, SpotMemo } from '../../types';
+import {
+  localClearUserData,
+  localGetAllSpotMemos,
+  localGetUserLogsOnly,
+  localGetUserSpotsOnly,
+  localSetLogsRaw,
+  localSetSpotMemosRaw,
+  localSetSpotsRaw,
+} from '../../utils/localDataAdapter';
 
 export const LOCAL_PRIVATE_STORE_KEY = 'exfish_private_store_v1';
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024; // 10MB
@@ -66,6 +75,7 @@ export function resetLocalPrivateStoreForTest(): void {
       // ignore
     }
   }
+  localClearUserData();
 }
 
 function getRecordTimestampMs(rec: { updated_at?: string; created_at?: string }): number {
@@ -161,54 +171,112 @@ export function deleteLocalPrivateLog(logId: string): Promise<boolean> {
   });
 }
 
-export function exportExFishBackup(): string {
-  const store = readLocalPrivateStore();
-  const payload: ExFishBackupPayload = {
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    spots: store.spots,
-    logs: store.logs,
-    memos: store.memos,
-  };
-  return JSON.stringify(payload);
-}
-
-export function importExFishBackup(rawJson: string): Promise<BackupImportSummary> {
+/**
+ * `.exfish` 백업 JSON을 검증·파싱만 수행 (스토리지 변경 없음)
+ * - Cloud 모드에서 업로드 확인 팝업을 띄우기 전 사전 검증에 사용
+ */
+export function parseExFishBackup(rawJson: string): ExFishBackupPayload {
   if (typeof rawJson !== 'string') {
-    return Promise.reject(new Error('Invalid backup payload'));
+    throw new Error('Invalid backup payload');
   }
   const byteSize = typeof Blob !== 'undefined'
     ? new Blob([rawJson]).size
     : Buffer.byteLength(rawJson, 'utf8');
   if (byteSize > MAX_BACKUP_BYTES) {
-    return Promise.reject(new Error('Backup file exceeds 10MB limit'));
+    throw new Error('Backup file exceeds 10MB limit');
   }
 
   let parsed: Partial<ExFishBackupPayload>;
   try {
     parsed = JSON.parse(rawJson) as Partial<ExFishBackupPayload>;
   } catch {
-    return Promise.reject(new Error('Malformed .exfish JSON backup'));
+    throw new Error('Malformed .exfish JSON backup');
   }
 
   if (parsed.version !== 1 || !Array.isArray(parsed.spots) || !Array.isArray(parsed.logs)) {
-    return Promise.reject(new Error('Unsupported .exfish backup schema'));
+    throw new Error('Unsupported .exfish backup schema');
   }
 
-  const incomingSpots = parsed.spots as FishingSpot[];
-  const incomingLogs = parsed.logs as CatchLog[];
-  const incomingMemos = Array.isArray(parsed.memos) ? (parsed.memos as SpotMemo[]) : [];
+  return {
+    version: 1,
+    exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
+    spots: parsed.spots as FishingSpot[],
+    logs: parsed.logs as CatchLog[],
+    memos: Array.isArray(parsed.memos) ? (parsed.memos as SpotMemo[]) : [],
+  };
+}
+
+/**
+ * Local Private 저장소(`exfish_private_store_v1`)와 런타임 로컬 어댑터(`exfish_local_mode_*`)를
+ * 모두 병합해 `.exfish` 백업 JSON으로 내보냄 (기존 85바이트 빈 백업 결함 해결)
+ */
+export function exportExFishBackup(): string {
+  const store = readLocalPrivateStore();
+  const adapterSpots = localGetUserSpotsOnly();
+  const adapterLogs = localGetUserLogsOnly();
+  const adapterMemos = localGetAllSpotMemos();
+
+  const mergedSpots = mergeByUuidLww(store.spots, adapterSpots);
+  const mergedLogs = mergeByUuidLww(store.logs, adapterLogs);
+  const mergedMemos = mergeByUuidLww(store.memos, adapterMemos);
+
+  const payload: ExFishBackupPayload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    spots: mergedSpots,
+    logs: mergedLogs,
+    memos: mergedMemos,
+  };
+  return JSON.stringify(payload);
+}
+
+/**
+ * 로컬 백업 가져오기: `exfish_private_store_v1`와 `exfish_local_mode_*` 양쪽에 병합 저장해
+ * Local 모드 전환/새로고침 후에도 즉시 반영되도록 보장
+ */
+export function importExFishBackup(rawJson: string): Promise<BackupImportSummary> {
+  let payload: ExFishBackupPayload;
+  try {
+    payload = parseExFishBackup(rawJson);
+  } catch (err) {
+    return Promise.reject(err);
+  }
 
   return enqueueWrite(() => {
     const store = readLocalPrivateStore();
-    store.spots = mergeByUuidLww(store.spots, incomingSpots);
-    store.logs = mergeByUuidLww(store.logs, incomingLogs);
-    store.memos = mergeByUuidLww(store.memos, incomingMemos);
+    const mergedSpots = mergeByUuidLww(mergeByUuidLww(store.spots, localGetUserSpotsOnly()), payload.spots);
+    const mergedLogs = mergeByUuidLww(mergeByUuidLww(store.logs, localGetUserLogsOnly()), payload.logs);
+    const mergedMemos = mergeByUuidLww(mergeByUuidLww(store.memos, localGetAllSpotMemos()), payload.memos);
+
+    store.spots = mergedSpots;
+    store.logs = mergedLogs;
+    store.memos = mergedMemos;
     writeLocalPrivateStore(store);
+
+    localSetSpotsRaw(mergedSpots.filter((s) => !s.is_deleted));
+    localSetLogsRaw(mergedLogs.filter((l) => !l.is_deleted));
+    localSetSpotMemosRaw(mergedMemos);
+
     return {
-      spotsMerged: store.spots.length,
-      logsMerged: store.logs.length,
-      memosMerged: store.memos.length,
+      spotsMerged: mergedSpots.length,
+      logsMerged: mergedLogs.length,
+      memosMerged: mergedMemos.length,
     };
+  });
+}
+
+/**
+ * 로컬 전용 데이터 전체 초기화 (`exfish_private_store_v1` + `exfish_local_mode_*`)
+ */
+export function clearAllLocalPrivateData(): Promise<void> {
+  return enqueueWrite(() => {
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.removeItem(LOCAL_PRIVATE_STORE_KEY);
+      } catch {
+        // ignore
+      }
+    }
+    localClearUserData();
   });
 }

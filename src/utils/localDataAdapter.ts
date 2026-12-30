@@ -3,10 +3,10 @@
 import { CatchLog, FishingShop, FishingSpot, ShopMemo, SpotMemo } from '../types';
 import { INITIAL_CATCH_LOGS, INITIAL_SPOTS } from './storage';
 
-const KEY_LOCAL_SPOTS = 'exfish_local_mode_spots_v1';
-const KEY_LOCAL_LOGS = 'exfish_local_mode_logs_v1';
+export const KEY_LOCAL_SPOTS = 'exfish_local_mode_spots_v1';
+export const KEY_LOCAL_LOGS = 'exfish_local_mode_logs_v1';
 const KEY_LOCAL_SHOPS = 'exfish_local_mode_shops_v1';
-const KEY_LOCAL_SPOT_MEMOS = 'exfish_local_mode_spot_memos_v1';
+export const KEY_LOCAL_SPOT_MEMOS = 'exfish_local_mode_spot_memos_v1';
 const KEY_LOCAL_SHOP_MEMOS = 'exfish_local_mode_shop_memos_v1';
 
 function readList<T>(key: string, fallback: T[]): T[] {
@@ -100,6 +100,41 @@ export function localDeleteLog(logId: string): boolean {
 
 export function localGetShops(): FishingShop[] {
   return readList<FishingShop>(KEY_LOCAL_SHOPS, []).filter((s) => !s.is_deleted);
+}
+
+export function localGetAllSpotMemos(): SpotMemo[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(KEY_LOCAL_SPOT_MEMOS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function localSetSpotsRaw(spots: FishingSpot[]): void {
+  writeList(KEY_LOCAL_SPOTS, spots);
+}
+
+export function localSetLogsRaw(logs: CatchLog[]): void {
+  writeList(KEY_LOCAL_LOGS, logs);
+}
+
+export function localSetSpotMemosRaw(memos: SpotMemo[]): void {
+  writeList(KEY_LOCAL_SPOT_MEMOS, memos);
+}
+
+export function localClearUserData(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(KEY_LOCAL_SPOTS);
+    localStorage.removeItem(KEY_LOCAL_LOGS);
+    localStorage.removeItem(KEY_LOCAL_SPOT_MEMOS);
+  } catch {
+    // ignore
+  }
 }
 
 export function localGetSpotMemos(spotId: string): SpotMemo[] {

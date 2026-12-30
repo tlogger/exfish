@@ -1,14 +1,24 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
+  clearAllLocalPrivateData,
   exportExFishBackup,
   importExFishBackup,
   MAX_BACKUP_BYTES,
+  parseExFishBackup,
   readLocalPrivateStore,
   upsertLocalPrivateSpot,
   deleteLocalPrivateSpot,
   upsertLocalPrivateLog,
   resetLocalPrivateStoreForTest,
 } from './localPrivateStore';
+import {
+  localGetAllSpotMemos,
+  localGetUserLogsOnly,
+  localGetUserSpotsOnly,
+  localSaveSpotMemo,
+  localUpsertLog,
+  localUpsertSpot,
+} from '../../utils/localDataAdapter';
 import { loadAppConfig, saveAppConfig, resetAppConfigCache } from '../config/appConfigStore';
 import { isLocalDataMode } from '../../utils/apiBase';
 import { canWriteCloudRecord } from '../../utils/cloudDb';
@@ -157,5 +167,81 @@ describe('localPrivateStore, runtime storageMode & cloud privacy guards', () => 
     // Oversized (> 10MB) backup rejected
     const huge = 'x'.repeat(MAX_BACKUP_BYTES + 10);
     await expect(importExFishBackup(huge)).rejects.toThrow(/10MB/);
+  });
+
+  it('exports spots, logs, and memos written via localDataAdapter (fixes empty 85-byte backup bug)', () => {
+    localUpsertSpot(makeSpot({ id: 'jeju-1', name: '제주 애월 방파제', lat: 33.46, lng: 126.31 }));
+    localUpsertLog(makeLog({ id: 'jeju-log-1', spot_id: 'jeju-1', fish_species: '무늬오징어' }));
+    localSaveSpotMemo({
+      id: 'memo-1',
+      spot_id: 'jeju-1',
+      user_id: 'local-user',
+      user_name: 'Tester',
+      content: '해질녘 에깅 활성',
+      created_at: '2026-12-30T05:00:00.000Z',
+    });
+
+    const exported = JSON.parse(exportExFishBackup());
+    expect(exported.version).toBe(1);
+    expect(exported.spots.some((s: FishingSpot) => s.id === 'jeju-1' && s.name === '제주 애월 방파제')).toBe(true);
+    expect(exported.logs.some((l: CatchLog) => l.id === 'jeju-log-1')).toBe(true);
+    expect(exported.memos.some((m: { id: string }) => m.id === 'memo-1')).toBe(true);
+  });
+
+  it('importExFishBackup mirrors merged records into localDataAdapter and parseExFishBackup does not mutate storage', async () => {
+    const backup = JSON.stringify({
+      version: 1,
+      exportedAt: '2026-12-30T05:00:00.000Z',
+      spots: [makeSpot({ id: 'imp-1', name: '성산포 포인트', lat: 33.47, lng: 126.93 })],
+      logs: [makeLog({ id: 'imp-log-1', spot_id: 'imp-1' })],
+      memos: [
+        {
+          id: 'imp-memo-1',
+          spot_id: 'imp-1',
+          user_id: 'local-user',
+          user_name: 'Tester',
+          content: '메모 테스트',
+          created_at: '2026-12-30T05:00:00.000Z',
+        },
+      ],
+    });
+
+    // parseExFishBackup must NOT write to localStorage (used by Cloud import confirm)
+    const parsed = parseExFishBackup(backup);
+    expect(parsed.spots).toHaveLength(1);
+    expect(localGetUserSpotsOnly()).toHaveLength(0);
+    expect(readLocalPrivateStore().spots).toHaveLength(0);
+
+    // Invalid schema / malformed JSON rejected cleanly
+    expect(() => parseExFishBackup('{bad json')).toThrow(/Malformed/);
+    expect(() => parseExFishBackup(JSON.stringify({ version: 99, spots: [], logs: [] }))).toThrow(/Unsupported/);
+
+    // Local import writes to both localPrivateStore and localDataAdapter
+    const summary = await importExFishBackup(backup);
+    expect(summary).toEqual({ spotsMerged: 1, logsMerged: 1, memosMerged: 1 });
+    expect(localGetUserSpotsOnly().map((s) => s.id)).toEqual(['imp-1']);
+    expect(localGetUserLogsOnly().map((l) => l.id)).toEqual(['imp-log-1']);
+    expect(localGetAllSpotMemos().map((m) => m.id)).toEqual(['imp-memo-1']);
+  });
+
+  it('clearAllLocalPrivateData removes both private store and localDataAdapter keys', async () => {
+    await upsertLocalPrivateSpot(makeSpot({ id: 'priv-1' }));
+    localUpsertSpot(makeSpot({ id: 'adap-1' }));
+    localUpsertLog(makeLog({ id: 'adap-log-1' }));
+    localSaveSpotMemo({
+      id: 'adap-memo-1',
+      spot_id: 'adap-1',
+      user_id: 'local-user',
+      user_name: 'Tester',
+      content: 'Clear me',
+      created_at: '2026-12-30T05:00:00.000Z',
+    });
+
+    await clearAllLocalPrivateData();
+
+    expect(readLocalPrivateStore()).toEqual({ version: 1, spots: [], logs: [], memos: [] });
+    expect(localGetUserSpotsOnly()).toHaveLength(0);
+    expect(localGetUserLogsOnly()).toHaveLength(0);
+    expect(localGetAllSpotMemos()).toHaveLength(0);
   });
 });

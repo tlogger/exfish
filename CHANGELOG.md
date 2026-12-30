@@ -2,6 +2,14 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.01.00] — 2026-12-30
+### Added
+- **Clear Local Data 버튼 (`ConfigModal.tsx`, `localPrivateStore.ts`)**: `Local (Private)` 모드에서 `exfish_private_store_v1` + `exfish_local_mode_*` 전체를 확인 팝업 후 일괄 삭제.
+- **Cloud 모드 `.exfish` 백업 업로드 (`ConfigModal.tsx`)**: `Cloud (Share)` 모드에서도 Import 버튼을 활성화하고, 로컬 저장소에는 쓰지 않고 확인 팝업(Yes) 시에만 Supabase 클라우드로 업로드.
+- **`SpotFormModal` 로컬 모드 안내 배너**: `Local (Private)` 상태에서 포인트 등록 시 "이 기기에만 저장되며 클라우드에 업로드되지 않음" 안내 표시.
+### Fixed
+- **`.exfish` 백업 빈 파일(85B) 버그 해결 (`localPrivateStore.ts`, `localDataAdapter.ts`)**: 백업/복원이 `exfish_private_store_v1`만 참조해 실제 런타임 로컬 데이터(`exfish_local_mode_spots_v1`/`_logs_v1`/`_spot_memos_v1`)가 누락되던 불일치 해결 및 export/import/parse/clear TDD 추가.
+
 ## [2.00.01] — 2026-12-30
 ### Fixed
 - **동해안 대진항·죽변항 `소조 (小潮)` 일본식 오분류 수정 (`94c2d9b`)**: `OVERSEAS_KHOA_CUTOFF_KM=35` 컷오프로 인한 동해안 관측소 사각지대(`lat 35.15~38.65, lng 128.4~129.85`)를 `KR`로 보호하고 대마도(`34.72°N` 이남)는 `JP` 유지, `useCloudDataSync.ts` 지역 필터를 `resolveRegionByCoord()`로 통합, `countryManifest.test.ts` TDD 추가.

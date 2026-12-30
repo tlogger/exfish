@@ -646,6 +646,24 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
           <div className="flex items-center justify-between p-3 bg-slate-800/50 rounded-lg border border-slate-700">
             <div>
               <span className="font-medium text-slate-200">{L.pubLbl}</span>
+              {typeof window !== 'undefined' && (() => {
+                try {
+                  const raw = localStorage.getItem('exfish_app_config_v2');
+                  const parsed = raw ? JSON.parse(raw) : null;
+                  const isLocal = !parsed || parsed.storageMode !== 'cloud_sync';
+                  return isLocal ? (
+                    <p className="text-[11px] text-amber-300 mt-0.5">
+                      {uiLocale === 'ja'
+                        ? '現在 Local (Private) モードです。この端末にのみ保存されます。'
+                        : uiLocale === 'en'
+                        ? 'Local (Private) mode is active. Saved on this device only.'
+                        : '현재 Local (Private) 모드입니다. 이 기기에만 저장되며 클라우드에 업로드되지 않습니다.'}
+                    </p>
+                  ) : null;
+                } catch {
+                  return null;
+                }
+              })()}
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
               <input

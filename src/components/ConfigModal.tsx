@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Download, Upload, Sliders, Globe, HardDrive, User as UserIcon, LogOut, Heart, Check } from 'lucide-react';
+import { X, Download, Upload, Sliders, Globe, HardDrive, User as UserIcon, LogOut, Heart, Check, Trash2 } from 'lucide-react';
 import {
   COUNTRY_MANIFESTS,
   DEFAULT_FAVORITE_SPECIES_BY_REGION,
@@ -16,7 +16,19 @@ import {
   type WeightUnit,
 } from '../core/config/countryManifest';
 import { getActiveFavoriteSpecies } from '../core/config/appConfigStore';
-import { exportExFishBackup, importExFishBackup } from '../core/storage/localPrivateStore';
+import {
+  clearAllLocalPrivateData,
+  exportExFishBackup,
+  importExFishBackup,
+  parseExFishBackup,
+} from '../core/storage/localPrivateStore';
+import {
+  canWriteCloudRecord,
+  saveCloudCatchLog,
+  saveCloudMemo,
+  saveCloudSpot,
+} from '../utils/cloudDb';
+import { pickLocaleText } from '../utils/i18nDialog';
 import type { CurrentUnit, MapProvider, WindUnit } from '../types';
 import { t } from '../i18n';
 import {
@@ -175,11 +187,114 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
     }
   };
 
+  const handleClearLocalData = async () => {
+    const confirmed = window.confirm(
+      pickLocaleText(
+        '이 기기의 로컬 포인트·조과·메모 데이터를 모두 삭제하시겠습니까?\n삭제 전 Backup Local Data로 백업을 권장합니다.',
+        'この端末のローカルポイント・釣果・メモをすべて削除しますか？\n削除前にバックアップを推奨します。',
+        'Delete all local spots, catch logs, and memos on this device?\nBack up first if you want to keep them.'
+      )
+    );
+    if (!confirmed) return;
+    try {
+      await clearAllLocalPrivateData();
+      setStatusMsg(
+        pickLocaleText(
+          '로컬 데이터를 모두 삭제했습니다.',
+          'ローカルデータをすべて削除しました。',
+          'All local data has been cleared.'
+        )
+      );
+    } catch (err: any) {
+      setStatusMsg(err?.message || 'Clear failed');
+    }
+  };
+
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const text = await file.text();
+      if (config.storageMode === 'cloud_sync') {
+        const parsed = parseExFishBackup(text);
+        const activeSpots = parsed.spots.filter((s) => !s.is_deleted);
+        const activeLogs = parsed.logs.filter((l) => !l.is_deleted);
+        const activeMemos = parsed.memos.filter((m) => !(m as { is_deleted?: boolean }).is_deleted);
+        if (!currentUser || !canWriteCloudRecord(currentUser.id).ok) {
+          setStatusMsg(
+            pickLocaleText(
+              '클라우드 업로드를 위해 먼저 로그인하세요.',
+              'クラウドへアップロードするには先にログインしてください。',
+              'Please log in first to upload backup data to the cloud.'
+            )
+          );
+          return;
+        }
+        const confirmed = window.confirm(
+          pickLocaleText(
+            `클라우드 모드입니다.\n백업 파일의 포인트 ${activeSpots.length}개, 조과 ${activeLogs.length}개, 메모 ${activeMemos.length}개를 클라우드에 업로드할까요?\n(로컬 저장소에는 저장하지 않습니다.)`,
+            `クラウドモードです。\nバックアップのポイント${activeSpots.length}件・釣果${activeLogs.length}件・メモ${activeMemos.length}件をクラウドへアップロードしますか？\n(ローカルには保存しません。)`,
+            `You are in Cloud mode.\nUpload ${activeSpots.length} spot(s), ${activeLogs.length} log(s), and ${activeMemos.length} memo(s) from this backup to the cloud?\n(Nothing will be saved to local storage.)`
+          )
+        );
+        if (!confirmed) {
+          setStatusMsg(
+            pickLocaleText('클라우드 업로드를 취소했습니다.', 'アップロードをキャンセルしました。', 'Cloud upload canceled.')
+          );
+          return;
+        }
+        let spotsOk = 0;
+        let logsOk = 0;
+        let memosOk = 0;
+        let failed = 0;
+        for (const s of activeSpots) {
+          try {
+            const ok = await saveCloudSpot({
+              ...s,
+              user_id: currentUser.id,
+              author_name: s.author_name && s.author_name !== '나의 포인트' ? s.author_name : currentUser.id,
+            });
+            if (ok) spotsOk += 1;
+            else failed += 1;
+          } catch {
+            failed += 1;
+          }
+        }
+        for (const l of activeLogs) {
+          try {
+            const ok = await saveCloudCatchLog({
+              ...l,
+              user_id: currentUser.id,
+              user_name: l.user_name || currentUser.name || currentUser.id,
+            });
+            if (ok) logsOk += 1;
+            else failed += 1;
+          } catch {
+            failed += 1;
+          }
+        }
+        for (const m of activeMemos) {
+          try {
+            const ok = await saveCloudMemo({
+              ...m,
+              user_id: currentUser.id,
+              user_name: m.user_name || currentUser.name || currentUser.id,
+            });
+            if (ok) memosOk += 1;
+            else failed += 1;
+          } catch {
+            failed += 1;
+          }
+        }
+        setStatusMsg(
+          pickLocaleText(
+            `클라우드 업로드 완료: 포인트 ${spotsOk}개, 조과 ${logsOk}개, 메모 ${memosOk}개${failed > 0 ? ` (실패 ${failed}건)` : ''}`,
+            `クラウドアップロード完了: ポイント${spotsOk}件・釣果${logsOk}件・メモ${memosOk}件${failed > 0 ? ` (失敗${failed}件)` : ''}`,
+            `Cloud upload complete: ${spotsOk} spot(s), ${logsOk} log(s), ${memosOk} memo(s)${failed > 0 ? ` (${failed} failed)` : ''}`
+          )
+        );
+        return;
+      }
       const summary = await importExFishBackup(text);
       setStatusMsg(
         t('config.importDone', { spots: summary.spotsMerged, logs: summary.logsMerged }, locale)
@@ -658,26 +773,32 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
             </button>
             <button
               type="button"
-              disabled={config.storageMode !== 'local_only'}
               onClick={() => fileInputRef.current?.click()}
-              className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-semibold transition ${
-                config.storageMode === 'local_only'
-                  ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200'
-                  : 'border-slate-800 bg-slate-900/50 text-slate-500 opacity-50 cursor-not-allowed'
-              }`}
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 py-2 text-xs font-semibold text-slate-200 transition"
             >
               <Upload className="w-3.5 h-3.5" />
-              {t('config.importBackup', undefined, locale)}
+              {config.storageMode === 'cloud_sync'
+                ? pickLocaleText('백업 → Cloud 업로드', 'バックアップをCloudへ送信', 'Import to Cloud')
+                : t('config.importBackup', undefined, locale)}
             </button>
             <input
               ref={fileInputRef}
               type="file"
               accept=".exfish,application/json"
-              disabled={config.storageMode !== 'local_only'}
               className="hidden"
               onChange={handleImportFile}
             />
           </div>
+          {config.storageMode === 'local_only' && (
+            <button
+              type="button"
+              onClick={handleClearLocalData}
+              className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 py-1.5 text-xs font-semibold text-rose-300 transition"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {pickLocaleText('Clear Local Data (로컬 데이터 전체 삭제)', 'ローカルデータを全削除', 'Clear Local Data')}
+            </button>
+          )}
           {statusMsg && <p className="text-[11px] text-cyan-300">{statusMsg}</p>}
         </div>
 
