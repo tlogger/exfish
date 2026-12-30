@@ -80,8 +80,22 @@ export function useCloudDataSync({
           }
         }
       }
+      const startupMode = loadAppConfig().startupLocationMode ?? 'last_viewed';
+      if (!hasUrlParam && startupMode === 'last_viewed' && typeof window !== 'undefined') {
+        try {
+          const lastSpotId = localStorage.getItem('exfish_last_viewed_spot_id_v1');
+          if (lastSpotId) {
+            const foundLast = spotList.find((s) => s.id === lastSpotId);
+            if (foundLast) {
+              handleSelectSpotRef.current(foundLast, true);
+              return;
+            }
+          }
+        } catch {}
+      }
+
       const currentLoc = userLocationRef.current;
-      if (!hasUrlParam && currentLoc) {
+      if (!hasUrlParam && startupMode === 'nearest_gps' && currentLoc) {
         let minDist = Infinity;
         for (const s of spotList) {
           const d = getDistanceKm(currentLoc.lat, currentLoc.lng, s.lat, s.lng);
@@ -91,7 +105,7 @@ export function useCloudDataSync({
           }
         }
         shouldCenter = true;
-      } else if (!hasUrlParam && !isGpsResolvedRef.current) {
+      } else if (!hasUrlParam && startupMode === 'nearest_gps' && !isGpsResolvedRef.current) {
         // GPS가 아직 대기 중이면 최대 1.5초 유예 후에도 미응답일 때만 기본 포인트 선택 (부팅 시 2회 중복 선택 방지)
         setTimeout(() => {
           if (!selectedSpotRef.current && spotList.length > 0) {

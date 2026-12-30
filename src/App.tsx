@@ -515,8 +515,17 @@ export function App() {
       });
   }, []);
 
-  // 2) 위치와 포인트가 모두 준비되었을 때 가장 가까운 포인트 1회 자동 선택 (현재 활성 국가 포인트 내에서만 선택)
+  // 마지막에 보았던 포인트 ID 영구 저장 (시작 위치 "이전 위치" 기본값 복원용)
   React.useEffect(() => {
+    if (!selectedSpot?.id || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem('exfish_last_viewed_spot_id_v1', selectedSpot.id);
+    } catch {}
+  }, [selectedSpot?.id]);
+
+  // 2) 시작 위치가 "가까운 포인트"(nearest_gps)이고 위치·포인트가 모두 준비되었을 때 가장 가까운 포인트 1회 자동 선택 (클릭 효과 동일)
+  React.useEffect(() => {
+    if (appConfig.startupLocationMode !== 'nearest_gps') return;
     if (!userLocation || activeRegionSpots.length === 0 || hasAutoNearestSpotRef.current) return;
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const hasUrlSpot = Boolean(params && params.get('spot'));
@@ -535,9 +544,9 @@ export function App() {
         nearestSpot = s;
       }
     }
-    handleSelectSpot(nearestSpot, true);
+    handleSelectSpot(nearestSpot, true, true);
     setRecenterTarget({ lat: nearestSpot.lat, lng: nearestSpot.lng, zoom: 15 });
-  }, [activeRegionSpots, userLocation, handleSelectSpot]);
+  }, [activeRegionSpots, userLocation, handleSelectSpot, appConfig.startupLocationMode]);
 
   // 리스트 보기 모달을 열었을 때만 가까운 상위 15개 포인트의 요약 데이터 지연 수집 (부팅 시 80개 일괄 폭격 차단)
   const summaryFetchedAtRef = React.useRef<Record<string, number>>({});

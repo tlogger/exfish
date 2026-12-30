@@ -5,6 +5,7 @@ export type RegionCode = 'KR' | 'JP';
 export type UiLocale = 'ko' | 'ja' | 'en';
 export type UiMode = 'basic' | 'expert';
 export type StorageMode = 'local_only' | 'cloud_sync';
+export type StartupLocationMode = 'last_viewed' | 'nearest_gps';
 export type RigId = 'jighead_worm' | 'metal_jig' | 'hardbait' | 'iso_float' | 'bombarda' | 'egi' | 'surf';
 export type SurfProfileId = 'kr_default' | 'jp_nage';
 export type TideProviderKey = 'khoa' | 'jma';
@@ -45,6 +46,8 @@ export interface AppConfigV2 {
   uiLocale: UiLocale;
   uiMode: UiMode;
   storageMode: StorageMode;
+  /** 앱/웹 시작 시 이동 위치: 'last_viewed'=이전 위치(기본), 'nearest_gps'=GPS 가까운 포인트 */
+  startupLocationMode?: StartupLocationMode;
   unitOverrides?: Partial<UnitPreset>;
   mapProvider: MapProvider;
   mapSecondaryLang: MapSecondaryLang;

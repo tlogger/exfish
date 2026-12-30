@@ -2,6 +2,12 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.03.00] — 2026-12-30
+### Added
+- **설정 `시작 위치` 옵션 추가 (`ConfigModal.tsx`, `countryManifest.ts`, `appConfigStore.ts`, `useCloudDataSync.ts`, `App.tsx`)**:
+  - **`이전 위치` (기본값)**: 웹/앱 실행 시 가장 마지막에 보았던 포인트(`exfish_last_viewed_spot_id_v1`)로 이동.
+  - **`가까운 포인트`**: GPS 수신 시 현재 위치에서 가장 가까운 포인트를 클릭한 것과 동일하게 자동 선택·이동·상세 열기.
+
 ## [2.02.01] — 2026-12-30
 ### Fixed
 - **Cloud Import 로그인 세션 안내 분리 (`ConfigModal.tsx`)**: 로그인된 상태에서 HMAC 세션 토큰(`exfish_user_session_token`)이 누락/만료된 경우 "먼저 로그인하세요" 대신 **"세션 토큰 만료 — Logout 후 재로그인"** 안내를 명확히 출력.

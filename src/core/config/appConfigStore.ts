@@ -70,6 +70,7 @@ export function createDefaultAppConfig(homeRegion: RegionCode = 'KR'): AppConfig
     uiLocale: isJp ? 'ja' : 'ko',
     uiMode: 'basic',
     storageMode: 'local_only',
+    startupLocationMode: 'last_viewed',
     mapProvider: enforceMapProviderForRegion(isJp ? 'osm' : 'kakao', homeRegion),
     mapSecondaryLang: isJp ? 'ja' : 'ko',
     homeRegion,
@@ -96,6 +97,7 @@ export function loadAppConfig(storageArg?: Storage | null): AppConfigV2 {
         uiLocale: parsed.uiLocale === 'ja' || parsed.uiLocale === 'en' ? parsed.uiLocale : 'ko',
         uiMode: parsed.uiMode === 'expert' ? 'expert' : 'basic',
         storageMode: parsed.storageMode === 'cloud_sync' ? 'cloud_sync' : 'local_only',
+        startupLocationMode: parsed.startupLocationMode === 'nearest_gps' ? 'nearest_gps' : 'last_viewed',
         unitOverrides: parsed.unitOverrides,
         mapProvider: enforceMapProviderForRegion(parsed.mapProvider ?? (homeRegion === 'JP' ? 'osm' : 'kakao'), homeRegion),
         mapSecondaryLang: parseSecondaryLang(parsed.mapSecondaryLang ?? (homeRegion === 'JP' ? 'ja' : 'ko')),
@@ -118,6 +120,7 @@ export function loadAppConfig(storageArg?: Storage | null): AppConfigV2 {
         uiLocale: 'ko',
         uiMode: 'basic',
         storageMode: hasSessionToken ? 'cloud_sync' : 'local_only',
+        startupLocationMode: 'last_viewed',
         mapProvider: parseMapProvider(storage.getItem('exfish_map_provider')),
         mapSecondaryLang: parseSecondaryLang(storage.getItem('exfish_map_secondary_lang')),
       };

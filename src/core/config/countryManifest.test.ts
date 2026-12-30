@@ -97,6 +97,16 @@ describe('appConfigStore migration & persistence', () => {
     expect(cfg.onboarded).toBe(false);
     expect(cfg.storageMode).toBe('local_only');
     expect(cfg.uiMode).toBe('basic');
+    expect(cfg.startupLocationMode).toBe('last_viewed');
+  });
+
+  it('persists startupLocationMode (last_viewed default vs nearest_gps)', () => {
+    const initial = loadAppConfig(memStorage);
+    expect(initial.startupLocationMode).toBe('last_viewed');
+
+    saveAppConfig({ ...initial, startupLocationMode: 'nearest_gps' }, memStorage);
+    resetAppConfigCache();
+    expect(loadAppConfig(memStorage).startupLocationMode).toBe('nearest_gps');
   });
 
   it('migrates legacy KR keys without session token into KR local_only and preserves existing keys', () => {

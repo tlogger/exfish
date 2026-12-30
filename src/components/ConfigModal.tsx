@@ -9,6 +9,7 @@ import {
   type DepthUnit,
   type DirectionConvention,
   type RegionCode,
+  type StartupLocationMode,
   type StorageMode,
   type TempUnit,
   type UiLocale,
@@ -531,6 +532,47 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
               </button>
             ))}
           </div>
+        </div>
+
+        {/* 시작 위치 (이전 위치 / 가까운 포인트) */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-300">
+            {pickLocaleText('시작 위치', '起動時の位置', 'Startup Location')}
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {(['last_viewed', 'nearest_gps'] as StartupLocationMode[]).map((sm) => {
+              const active = (config.startupLocationMode ?? 'last_viewed') === sm;
+              return (
+                <button
+                  key={sm}
+                  type="button"
+                  onClick={() => update({ startupLocationMode: sm })}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    active
+                      ? 'border-cyan-400 bg-cyan-500/15 text-white'
+                      : 'border-slate-700 bg-slate-800/60 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {sm === 'last_viewed'
+                    ? pickLocaleText('이전 위치', '前回の位置', 'Last Viewed')
+                    : pickLocaleText('가까운 포인트', '最寄りポイント', 'Nearest Spot')}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-slate-400">
+            {(config.startupLocationMode ?? 'last_viewed') === 'last_viewed'
+              ? pickLocaleText(
+                  '앱을 열면 가장 마지막에 보았던 포인트로 이동합니다. (기본)',
+                  '起動時に最後に表示したポイントへ移動します。（デフォルト）',
+                  'Opens to the last spot you viewed. (Default)'
+                )
+              : pickLocaleText(
+                  'GPS가 잡히면 현재 위치에서 가장 가까운 포인트를 자동으로 선택합니다.',
+                  'GPS取得時に現在地から最も近いポイントを自動選択します。',
+                  'Automatically selects the nearest spot once GPS is acquired.'
+                )}
+          </p>
         </div>
 
         {/* Map Provider (한국 선택 시에만 노출, 해외는 OSM 고정) */}
