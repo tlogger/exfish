@@ -123,8 +123,8 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
           gpsPrompt: '📍 写真のGPS位置でポイント座標を更新しますか？',
           latLbl: '緯度(Lat)',
           lngLbl: '経度(Lng)',
-          keepCoord: 'いいえ (現在座標を維持)',
-          applyCoord: 'はい、この座標に変更',
+          keepCoord: '現在を維持',
+          applyCoord: '座標を適用',
           spotName: 'ポイント名 *',
           spotNamePh: '例: 若洲海浜公園 防波堤',
           spotType: '地形区分 *',
@@ -171,8 +171,8 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
             gpsPrompt: '📍 Update spot coordinates with photo GPS?',
             latLbl: 'Lat',
             lngLbl: 'Lng',
-            keepCoord: 'No (Keep current)',
-            applyCoord: 'Yes, update coordinates',
+            keepCoord: 'Keep Current',
+            applyCoord: 'Apply Coords',
             spotName: 'Spot Name *',
             spotNamePh: 'e.g. Wakasu Park Breakwater',
             spotType: 'Terrain Type *',
@@ -218,8 +218,8 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
             gpsPrompt: '📍 사진의 GPS 위치로 포인트 좌표를 업데이트할까요?',
             latLbl: '위도(Lat)',
             lngLbl: '경도(Lng)',
-            keepCoord: '아니오 (현재 좌표 유지)',
-            applyCoord: '예, 이 좌표로 변경',
+            keepCoord: '현재 유지',
+            applyCoord: '좌표 적용',
             spotName: '포인트 이름 *',
             spotNamePh: '예: 영흥도 진두선착장 우측 갯바위',
             spotType: '지형 구분 *',
@@ -441,21 +441,22 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
                 <div className="font-bold flex items-center gap-1.5 text-xs text-amber-300">
                   <span>{L.gpsPrompt}</span>
                 </div>
-                <div className="text-xs font-mono bg-black/40 p-2 rounded text-slate-200">
-                  {L.latLbl}: {pendingGps.lat.toFixed(6)} / {L.lngLbl}: {pendingGps.lng.toFixed(6)}
+                <div className="flex flex-col gap-0.5 text-xs font-mono bg-black/40 p-2 rounded text-slate-200">
+                  <div>{L.latLbl}: {pendingGps.lat.toFixed(6)}</div>
+                  <div>{L.lngLbl}: {pendingGps.lng.toFixed(6)}</div>
                 </div>
                 <div className="flex gap-2 justify-end">
                   <button
                     type="button"
                     onClick={() => handleApplyPendingGps(false)}
-                    className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium"
+                    className="whitespace-nowrap px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium"
                   >
                     {L.keepCoord}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleApplyPendingGps(true)}
-                    className="px-3 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold"
+                    className="whitespace-nowrap px-3 py-1.5 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold"
                   >
                     {L.applyCoord}
                   </button>

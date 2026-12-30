@@ -346,13 +346,14 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-[180] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
       <div className="w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
         {/* 상단 고정 헤더: 설정 타이틀 + 저장 · Logout · 닫기 */}
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-5 py-3.5 shrink-0">
-          <div className="flex items-center gap-2 text-white font-bold text-base">
-            <Sliders className="w-4 h-4 text-cyan-400" />
-            <span>{t('config.title', undefined, locale)}</span>
-            <span className="text-[10px] font-mono text-slate-400 font-normal">v{APP_VERSION}</span>
+        <div className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-3.5 sm:px-5 py-3 shrink-0">
+          <div className="flex items-center gap-1.5 text-white font-bold text-base min-w-0">
+            <Sliders className="w-4 h-4 text-cyan-400 shrink-0" />
+            <span className="whitespace-nowrap">{t('config.title', undefined, locale)}</span>
+            <span className="text-[10px] font-mono text-slate-400 font-normal whitespace-nowrap hidden sm:inline">v{APP_VERSION}</span>
+            <span className="text-[10px] font-mono text-slate-400 font-normal whitespace-nowrap sm:hidden">v{APP_VERSION.split('-')[0]}</span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -361,7 +362,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                 }
                 onClose();
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/50 bg-cyan-500/20 hover:bg-cyan-500/30 px-2.5 py-1 text-xs font-semibold text-cyan-200 transition"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-cyan-500/50 bg-cyan-500/20 hover:bg-cyan-500/30 px-2.5 py-1 text-xs font-semibold text-cyan-200 transition"
             >
               <Check className="w-3.5 h-3.5" />
               {t('common.save', undefined, locale)}
@@ -370,7 +371,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
               <button
                 type="button"
                 onClick={handleLogoutClick}
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-950/40 hover:bg-rose-900/50 px-2.5 py-1 text-xs font-semibold text-rose-300 transition"
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-rose-500/40 bg-rose-950/40 hover:bg-rose-900/50 px-2.5 py-1 text-xs font-semibold text-rose-300 transition"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Logout
@@ -894,7 +895,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                 <Bug className="w-3.5 h-3.5" />
                 {pickLocaleText('원격 디버그 도구 (Admin · Tailscale)', 'リモートデバッグ (Admin)', 'Remote Debug Tools (Admin)')}
               </span>
-              <span className="text-[10px] font-mono text-amber-200/80">
+              <span className="text-[10px] font-mono text-amber-200/80 whitespace-nowrap shrink-0">
                 {pickLocaleText(`로그 ${debugLogCount}건`, `ログ ${debugLogCount}件`, `${debugLogCount} logs`)}
               </span>
             </div>

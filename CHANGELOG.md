@@ -2,6 +2,12 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.04.01] — 2026-12-30
+### Fixed
+- **모바일 모달 헤더·좌표 확인 박스 줄바꿈 다듬기 (`ConfigModal.tsx`, `SpotFormModal.tsx`)**:
+  - `ConfigModal` 상단 고정 헤더의 `설정`·`저장`·`Logout` 및 `로그 N건` 배지에 `whitespace-nowrap` 적용, 모바일에서는 버전 날짜 접미사를 축약(`v2.04.01`) 표시.
+  - `SpotFormModal` GPS 확인 박스의 위도/경도를 2줄로 분리하고 버튼에 `whitespace-nowrap` 적용.
+
 ## [2.04.00] — 2026-12-30
 ### Added
 - **관리자 전용 원격 디버그 도구 (`remoteDebugLog.ts`, `ConfigModal.tsx`, `ErrorBoundary.tsx`, `main.tsx`)**:
