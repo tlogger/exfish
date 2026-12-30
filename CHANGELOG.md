@@ -2,6 +2,11 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.00.01] — 2026-12-30
+### Fixed
+- **동해안 대진항·죽변항 `소조 (小潮)` 일본식 오분류 수정 (`94c2d9b`)**: `OVERSEAS_KHOA_CUTOFF_KM=35` 컷오프로 인한 동해안 관측소 사각지대(`lat 35.15~38.65, lng 128.4~129.85`)를 `KR`로 보호하고 대마도(`34.72°N` 이남)는 `JP` 유지, `useCloudDataSync.ts` 지역 필터를 `resolveRegionByCoord()`로 통합, `countryManifest.test.ts` TDD 추가.
+- **모바일 웹 실제 디스플레이 영역(`visualViewport`) 반영 (`94c2d9b`)**: `h-screen`(`100vh`) → `h-[100dvh]` + `--app-height` 실시간 동기화로 하단 시스템 버튼/브라우저 툴바에 축척 바·바람 설정·안내 칩이 가려지는 현상 해결.
+
 ## [2.00.00] — 2026-12-30
 ### Added
 - **버전 자동 동기화 체계 구축 (`scripts/sync-version.mjs`)**: `package.json`을 단일 진실 공급원(SSOT)으로 삼아 `src/version.ts`, `android/app/build.gradle`(`versionCode`/`versionName`), `android/app/version.properties`를 자동 동기화(`prebuild`, `version`, `cap:sync`, `build:release` 훅 및 `--check`/`--set`/`--bump=major|minor|patch` 지원).
