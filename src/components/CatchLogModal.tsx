@@ -362,8 +362,10 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
       if (notices.length > 0) {
         setExifNotice(`📸 EXIF 인식 완료 (${notices.join(' | ')})`);
       } else {
+        const sizeLabel = file.size >= 1024 * 1024 ? `${(file.size / 1048576).toFixed(1)}MB` : `${Math.round(file.size / 1024)}KB`;
+        const diag = `[${file.name || 'file'} · ${sizeLabel} · ${file.type || 'no-mime'} · dt:${res.dateStr ? 'O' : 'X'}]`;
         setExifNotice(
-          'ℹ️ 선택된 사진에 EXIF 태그가 없어 기본 좌표·일시를 유지합니다. (갤러리 위치보호·클라우드 축소본인 경우 [📁 원본 파일로 선택]을 이용해 주세요.)'
+          'ℹ️ 선택된 사진에 EXIF 태그가 없어 기본 좌표·일시를 유지합니다. (갤러리 위치보호·클라우드 축소본인 경우 [📁 원본 파일로 선택]을 이용해 주세요.) ' + diag
         );
       }
 

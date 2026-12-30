@@ -298,8 +298,10 @@ export const SpotFormModal: React.FC<SpotFormModalProps> = ({
         setPendingGps({ lat: res.lat!, lng: res.lng! });
         setExifSuccessMsg(`📍 사진에서 GPS 좌표(위도 ${res.lat!.toFixed(5)}, 경도 ${res.lng!.toFixed(5)})가 감지되었습니다!`);
       } else {
+        const sizeLabel = file.size >= 1024 * 1024 ? `${(file.size / 1048576).toFixed(1)}MB` : `${Math.round(file.size / 1024)}KB`;
+        const diag = `[${file.name || 'file'} · ${sizeLabel} · ${file.type || 'no-mime'} · dt:${res.dateTime ? 'O' : 'X'}]`;
         setExifSuccessMsg(
-          'ℹ️ 선택된 사진에 GPS 태그가 없습니다. (안드로이드 갤러리 위치보호·구글포토 클라우드 축소본·카톡 전송본인 경우 우측 [📁 원본 파일로 선택]에서 내 파일(DCIM/Camera)의 원본을 선택해 주세요.)'
+          'ℹ️ 선택된 사진에 GPS 태그가 없습니다. (안드로이드 갤러리 위치보호·구글포토 클라우드 축소본·카톡 전송본인 경우 우측 [📁 원본 파일로 선택]에서 내 파일(DCIM/Camera)의 원본을 선택해 주세요.) ' + diag
         );
       }
 
