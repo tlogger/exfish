@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Flag, ShieldAlert, Store, Trash2, X } from 'lucide-react';
 import { MaterialSpotMarker } from './MaterialSpotMarker';
+import { resolveSpotMarkerVariant } from '../utils/spotMarkerStyle';
 import { ZoneDigitizer } from './ZoneDigitizer';
 import type { MapProvider } from '../types';
 import type { ProhibitedZoneFeature } from '../types/prohibitedZone';
@@ -1451,6 +1452,7 @@ export const UnifiedMapOverlay: React.FC<UnifiedMapOverlayProps> = ({
                       methods={spot.fishing_methods}
                       isSelected={isSelected}
                       isFavorited={isFavorited}
+                      variant={resolveSpotMarkerVariant(spot, currentUser?.id, isStrictPaedrosAdmin(currentUser))}
                     />
                     <div className="absolute top-full mt-1.5 flex flex-col items-center">
                       <span className="px-2 py-0.5 rounded-lg bg-slate-950/95 border border-slate-700/80 text-[11px] sm:text-xs text-white font-bold whitespace-nowrap shadow-xl">

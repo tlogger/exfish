@@ -143,6 +143,7 @@ export function fromDbSpotRecord(record: any): FishingSpot {
     use_sweet_spot: useSweetSpot,
     sweet_spots: sweetSpots,
     related_url: relatedUrl,
+    storage_origin: record.storage_origin ?? 'cloud',
   };
 }
 

@@ -2,6 +2,12 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.02.00] — 2026-12-30
+### Added
+- **마커 아이콘 3도형+배지 이중 구분 (`MaterialSpotMarker.tsx`, `spotMarkerStyle.ts`, `UnifiedMapOverlay.tsx`)**: SVG 정밀 렌더링으로 타인 Cloud Public(원형 ○), 내 Cloud(육각형 ⬡, Private 시 🔒), 내 Local(사각형 □, Private 시 점선+🔒), 관리자 타인 Cloud Private(보라 테두리 사각형+🔒)를 직관적으로 구분하고 `spotMarkerStyle.test.ts` TDD 7건 추가.
+- **관리자(`paedros@gmail.com`) 타인 비공개 포인트 전체 열람 및 토글 (`api/my-private-data.ts`, `MapView.tsx`)**: HMAC 세션 이메일 검증 시 모든 사용자의 공개/비공개 포인트 전체 반환, 지도 우상단 툴바에 관리자 전용 `타인 비공개 보기` 토글(기본 ON) 추가.
+- **Cloud Import 공개/비공개 내역 확인 및 마커 범례 (`ConfigModal.tsx`)**: Cloud 모드 `.exfish` 업로드 시 `공개 X · 비공개 Y` 건수를 팝업에 명시하고 각 포인트의 `is_public` 값을 그대로 유지해 업로드, 설정 화면에 마커 구분 1줄 범례 추가.
+
 ## [2.01.00] — 2026-12-30
 ### Added
 - **Clear Local Data 버튼 (`ConfigModal.tsx`, `localPrivateStore.ts`)**: `Local (Private)` 모드에서 `exfish_private_store_v1` + `exfish_local_mode_*` 전체를 확인 팝업 후 일괄 삭제.

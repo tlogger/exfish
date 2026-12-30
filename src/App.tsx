@@ -772,7 +772,7 @@ export function App() {
         setPoiResults([]);
       }
       if (editingSpot) {
-        const updatedSpot: FishingSpot = { ...editingSpot, ...spotData };
+        const updatedSpot: FishingSpot = { ...editingSpot, ...spotData, storage_origin: appConfig.storageMode === 'local_only' ? 'local' : 'cloud' };
         const saved = await saveCloudSpot(updatedSpot);
         if (!saved) {
           throw new Error('로그인 세션이 없거나 만료되어 저장되지 않았습니다. 다시 로그인하거나 Local 모드를 선택하세요.');
@@ -805,6 +805,7 @@ export function App() {
           id: `spot-${Date.now()}`,
           user_id: currentUser ? currentUser.id : 'user-me',
           author_name: currentUser ? currentUser.id : '나의 포인트',
+          storage_origin: appConfig.storageMode === 'local_only' ? 'local' : 'cloud',
           created_at: new Date().toISOString(),
         };
         const saved = await saveCloudSpot(newSpot);

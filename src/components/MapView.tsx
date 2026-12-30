@@ -1,6 +1,7 @@
 import React from 'react';
 import { pickLocaleText } from '../utils/i18nDialog';
-import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Ruler, Wind } from 'lucide-react';
+import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Ruler, Wind, Eye, EyeOff } from 'lucide-react';
+import { isSpotOwnedByUser } from '../utils/spotMarkerStyle';
 import { UnifiedMapOverlay } from './UnifiedMapOverlay';
 import { MapTacklePopover } from './MapTacklePopover';
 import { WindFlowCanvasOverlay } from './WindFlowCanvasOverlay';
@@ -174,6 +175,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const isAdmin = isUserAdmin(currentUser);
   const isStrictAdmin = isStrictPaedrosAdmin(currentUser);
   const [showHaeroadEnc, setShowHaeroadEnc] = React.useState(false);
+  const [showOthersPrivateSpots, setShowOthersPrivateSpots] = React.useState(true);
   const [showWindFlow, setShowWindFlow] = React.useState(false);
   const [windForecastOffset, setWindForecastOffset] = React.useState(0);
 
@@ -881,7 +883,9 @@ export const MapView: React.FC<MapViewProps> = ({
           },
           bridgeRef,
           mapContainerRef,
-          displayedSpots,
+          displayedSpots: isStrictAdmin && !showOthersPrivateSpots
+            ? displayedSpots.filter((s) => s.is_public !== false || s.storage_origin === 'local' || isSpotOwnedByUser(s, currentUser?.id))
+            : displayedSpots,
           selectedSpot,
           favoriteSpotIds,
           shops,
@@ -1430,6 +1434,23 @@ export const MapView: React.FC<MapViewProps> = ({
                 title={uiLocale === 'ja' ? 'ENC海図オーバーレイ' : uiLocale === 'en' ? 'ENC Chart Overlay' : '해로드 ENC 지형 오버레이 (paedros@gmail.com 실험용)'}
               >
                 <Layers size={16} />
+              </button>
+            )}
+
+            {/* paedros@gmail.com 관리자 전용: 타인 비공개 포인트 표시 토글 (기본 ON) */}
+            {isStrictAdmin && (
+              <button
+                onClick={() => setShowOthersPrivateSpots((v) => !v)}
+                className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
+                  showOthersPrivateSpots
+                    ? 'bg-purple-600 text-white shadow-md shadow-purple-500/30'
+                    : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+                title={uiLocale === 'ja' ? '他ユーザーの非公開ポイント表示' : uiLocale === 'en' ? 'Show Others Private Spots (Admin)' : '타인 비공개 포인트 보기 (관리자)'}
+                aria-label={uiLocale === 'ja' ? '他ユーザーの非公開ポイント表示' : uiLocale === 'en' ? 'Show Others Private Spots' : '타인 비공개 포인트 보기'}
+                aria-pressed={showOthersPrivateSpots}
+              >
+                {showOthersPrivateSpots ? <Eye size={15} /> : <EyeOff size={15} />}
               </button>
             )}
           </div>

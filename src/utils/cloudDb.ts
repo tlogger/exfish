@@ -278,7 +278,7 @@ export async function uploadPhotoToStorage(
 export async function fetchCloudSpotsDelta(sinceIso?: string | null): Promise<DeltaSyncResult<FishingSpot>> {
   if (isHardLocalDevMode()) {
     return {
-      rows: localGetSpots(),
+      rows: localGetSpots().map((s) => ({ ...s, storage_origin: 'local' as const })),
       deletedIds: [],
       maxUpdatedAt: new Date().toISOString(),
       isFullSync: true,
@@ -291,7 +291,7 @@ export async function fetchCloudSpotsDelta(sinceIso?: string | null): Promise<De
     const publicSpots = edgeRows
       ? edgeRows.filter((r: any) => r.is_deleted !== true && r.is_public !== false).map(fromDbSpotRecord)
       : [];
-    const localSpots = publicSpots.length > 0 ? localGetUserSpotsOnly() : localGetSpots();
+    const localSpots = (publicSpots.length > 0 ? localGetUserSpotsOnly() : localGetSpots()).map((s) => ({ ...s, storage_origin: 'local' as const }));
     const mergedMap = new Map<string, FishingSpot>();
     for (const s of publicSpots) mergedMap.set(s.id, s);
     for (const ls of localSpots) mergedMap.set(ls.id, ls);

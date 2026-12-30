@@ -1,6 +1,6 @@
 // Vercel Serverless 비공개 데이터 전용 인증 프록시 (/api/my-private-data)
 // HMAC-SHA256 세션 검증 후 본인 소유 비공개 fishing_spots, catch_logs, 비공개 포인트 소속 spot_memos만 반환합니다.
-import { SUPABASE_URL, setCorsHeaders, verifySessionFromRequest } from './_lib/auth.js';
+import { ADMIN_EMAIL, SUPABASE_URL, setCorsHeaders, verifySessionFromRequest } from './_lib/auth.js';
 
 const WRITABLE_TABLES = new Set(['fishing_spots', 'catch_logs', 'spot_memos']);
 
@@ -32,11 +32,15 @@ export default async function handler(req: any, res: any) {
   }
 
   const userId = auth.claims.userId;
+  const isStrictAdmin = (auth.claims.email || '').toLowerCase().trim() === ADMIN_EMAIL;
 
   if (req.method === 'GET') {
     try {
-      // 본인 소유 포인트·조과는 공개/비공개 여부와 무관하게 최신 DB 값을 반환해 Edge CDN 캐시 지연(s-maxage/SWR) 중 등록 직후 리로드 소실 방지
-      const spotsUrl = `${SUPABASE_URL}/rest/v1/fishing_spots?select=*&user_id=eq.${encodeURIComponent(userId)}&is_deleted=neq.true&order=created_at.desc&limit=500`;
+      // 관리자(paedros@gmail.com)는 모든 사용자의 공개/비공개 포인트를 열람 가능
+      // 일반 사용자는 본인 소유 포인트·조과(공개/비공개 무관)만 반환해 CDN 캐시 지연 중 소실 방지
+      const spotsUrl = isStrictAdmin
+        ? `${SUPABASE_URL}/rest/v1/fishing_spots?select=*&is_deleted=neq.true&order=created_at.desc&limit=1000`
+        : `${SUPABASE_URL}/rest/v1/fishing_spots?select=*&user_id=eq.${encodeURIComponent(userId)}&is_deleted=neq.true&order=created_at.desc&limit=500`;
       const logsUrl = `${SUPABASE_URL}/rest/v1/catch_logs?select=*&user_id=eq.${encodeURIComponent(userId)}&is_deleted=neq.true&order=created_at.desc&limit=500`;
 
       const [spotsRes, logsRes] = await Promise.all([

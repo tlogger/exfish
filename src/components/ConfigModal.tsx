@@ -218,6 +218,8 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
       if (config.storageMode === 'cloud_sync') {
         const parsed = parseExFishBackup(text);
         const activeSpots = parsed.spots.filter((s) => !s.is_deleted);
+        const publicSpotCount = activeSpots.filter((s) => s.is_public === true).length;
+        const privateSpotCount = activeSpots.length - publicSpotCount;
         const activeLogs = parsed.logs.filter((l) => !l.is_deleted);
         const activeMemos = parsed.memos.filter((m) => !(m as { is_deleted?: boolean }).is_deleted);
         if (!currentUser || !canWriteCloudRecord(currentUser.id).ok) {
@@ -232,9 +234,9 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
         }
         const confirmed = window.confirm(
           pickLocaleText(
-            `클라우드 모드입니다.\n백업 파일의 포인트 ${activeSpots.length}개, 조과 ${activeLogs.length}개, 메모 ${activeMemos.length}개를 클라우드에 업로드할까요?\n(로컬 저장소에는 저장하지 않습니다.)`,
-            `クラウドモードです。\nバックアップのポイント${activeSpots.length}件・釣果${activeLogs.length}件・メモ${activeMemos.length}件をクラウドへアップロードしますか？\n(ローカルには保存しません。)`,
-            `You are in Cloud mode.\nUpload ${activeSpots.length} spot(s), ${activeLogs.length} log(s), and ${activeMemos.length} memo(s) from this backup to the cloud?\n(Nothing will be saved to local storage.)`
+            `클라우드 모드입니다.\n백업 파일의 포인트 ${activeSpots.length}개 (공개 ${publicSpotCount} · 비공개 ${privateSpotCount}), 조과 ${activeLogs.length}개, 메모 ${activeMemos.length}개를 클라우드에 업로드할까요?\n(공개/비공개 설정은 그대로 유지되며 로컬 저장소에는 저장하지 않습니다.)`,
+            `クラウドモードです。\nバックアップのポイント${activeSpots.length}件（公開${publicSpotCount}・非公開${privateSpotCount}）・釣果${activeLogs.length}件・メモ${activeMemos.length}件をクラウドへアップロードしますか？\n(公開設定は維持され、ローカルには保存しません。)`,
+            `You are in Cloud mode.\nUpload ${activeSpots.length} spot(s) (${publicSpotCount} public · ${privateSpotCount} private), ${activeLogs.length} log(s), and ${activeMemos.length} memo(s) to the cloud?\n(Visibility is preserved and nothing is saved to local storage.)`
           )
         );
         if (!confirmed) {
@@ -251,6 +253,8 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
           try {
             const ok = await saveCloudSpot({
               ...s,
+              is_public: s.is_public === true,
+              storage_origin: 'cloud',
               user_id: currentUser.id,
               author_name: s.author_name && s.author_name !== '나의 포인트' ? s.author_name : currentUser.id,
             });
@@ -800,6 +804,13 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
             </button>
           )}
           {statusMsg && <p className="text-[11px] text-cyan-300">{statusMsg}</p>}
+          <p className="text-[10px] text-slate-400 pt-0.5 leading-relaxed">
+            {pickLocaleText(
+              '마커 구분: 타인 공개 ○ · 내 Cloud ⬡ · 내 Local □ (비공개 🔒 / 점선)',
+              'マーカー区別: 公開 ○ ・ 自分のCloud ⬡ ・ Local □ (非公開 🔒 / 点線)',
+              'Markers: Others Public ○ · My Cloud ⬡ · My Local □ (Private 🔒 / dashed)'
+            )}
+          </p>
         </div>
 
         {/* NFR Data Credits */}

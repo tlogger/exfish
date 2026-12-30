@@ -64,6 +64,8 @@ export interface FishingSpot {
   ecoregion_id?: string; // 생태 권역 ID (JP_NORTH 등)
   depth_calibration?: DepthCalibrationRecord; // 현장 RK4 역산 수심 보정 기록
   official_source_url?: string; // 공공 랜드마크 공식 출처 URL
+  /** 런타임 전용 출처 구분 ('local' = 로컬 전용 저장소, 'cloud' = Supabase 클라우드; DB 미저장) */
+  storage_origin?: 'local' | 'cloud';
   is_deleted?: boolean;
   updated_at?: string;
   created_at: string;
