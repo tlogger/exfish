@@ -1583,6 +1583,7 @@ export function App() {
             tide={tide}
             windUnit={windUnit}
             currentUnit={currentUnit}
+            startupLocationMode={appConfig.startupLocationMode ?? 'last_viewed'}
             recenterTarget={recenterTarget}
             searchedPoi={searchedPoi}
             onClearSearchedPoi={() => setSearchedPoi(null)}

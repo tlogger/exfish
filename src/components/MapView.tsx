@@ -97,6 +97,7 @@ interface MapViewProps {
   tide: TideDayInfo | null;
   windUnit: WindUnit;
   currentUnit: CurrentUnit;
+  startupLocationMode?: 'last_viewed' | 'nearest_gps';
   recenterTarget?: { lat: number; lng: number; zoom?: number } | null;
   searchedPoi?: { lat: number; lng: number; name: string } | null;
   onClearSearchedPoi?: () => void;
@@ -141,6 +142,7 @@ export const MapView: React.FC<MapViewProps> = ({
   tide,
   windUnit,
   currentUnit,
+  startupLocationMode = 'last_viewed',
   recenterTarget,
   searchedPoi = null,
   onClearSearchedPoi,
@@ -767,6 +769,8 @@ export const MapView: React.FC<MapViewProps> = ({
     hasAutoLocatedRef.current = true;
     setMyLocation(userCoords);
     setGpsAccuracy(12);
+    // "이전 위치"(last_viewed) 모드에서는 상세보기와 지도 카메라가 어긋나지 않도록 GPS 도착 시 자동 이동하지 않음
+    if (startupLocationMode !== 'nearest_gps') return;
     if (spots && spots.length > 0) {
       let nearest = spots[0];
       let minDist = Infinity;
@@ -785,7 +789,7 @@ export const MapView: React.FC<MapViewProps> = ({
       setCenter(userCoords);
       setLevel(4);
     }
-  }, [userCoords, spots]);
+  }, [userCoords, spots, startupLocationMode]);
 
   // 최근 선택 타겟 또는 포인트 이동 감지
   React.useEffect(() => {

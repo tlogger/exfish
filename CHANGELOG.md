@@ -2,6 +2,10 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.03.01] — 2026-12-30
+### Fixed
+- **시작 위치(`이전 위치`) 모드에서 상세보기와 지도 카메라가 어긋나던 버그 수정 (`MapView.tsx`, `App.tsx`)**: `MapView`의 자체 GPS 자동 이동 `useEffect`가 `startupLocationMode`를 무시하고 최근접 GPS 포인트로 지도 중심을 이동시키던 문제 수정 — `nearest_gps` 모드일 때만 지도 이동하도록 동기화.
+
 ## [2.03.00] — 2026-12-30
 ### Added
 - **설정 `시작 위치` 옵션 추가 (`ConfigModal.tsx`, `countryManifest.ts`, `appConfigStore.ts`, `useCloudDataSync.ts`, `App.tsx`)**:
