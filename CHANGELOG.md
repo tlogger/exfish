@@ -2,6 +2,12 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.03.03] — 2026-12-30
+### Fixed
+- **모바일 웹·Android 앱 `[📁 원본 파일로 선택 (GPS 보존)]` GPS 미추출 수정 (`SpotFormModal.tsx`, `CatchLogModal.tsx`)**:
+  - `accept="application/octet-stream,image/*,.jpg,..."`에 포함된 `image/*` 때문에 Android가 GPS를 제거하는 Photo Picker를 띄우던 문제를 **`accept="*/*"`** 로 변경해 `ACTION_OPEN_DOCUMENT` 파일 관리자가 열리도록 수정.
+  - 비이미지 파일 오선택 방지 가드(`isImageFile`) 추가.
+
 ## [2.03.02] — 2026-12-30
 ### Fixed
 - **PC `1920×1080` 화면 떨림 및 우·하단 흰 띠 수정 (`src/App.tsx`, `src/index.css`)**:

@@ -300,6 +300,21 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
     // 동일 파일 재선택 허용을 위해 input 값 초기화
     e.target.value = '';
 
+    const isImageFile =
+      (file.type && file.type.startsWith('image/')) ||
+      /\.(jpe?g|png|heic|heif|webp|dng|bmp|tiff?)$/i.test(file.name);
+    if (!isImageFile) {
+      const curLoc = getCachedAppConfig().uiLocale ?? 'ko';
+      setExifNotice(
+        curLoc === 'ja'
+          ? '画像ファイル（JPG/PNG/HEIC/WebP）を選択してください。'
+          : curLoc === 'en'
+          ? 'Please select an image file (JPG/PNG/HEIC/WebP).'
+          : '이미지 파일(JPG/PNG/HEIC/WebP)을 선택해 주세요.'
+      );
+      return;
+    }
+
     setIsAnalyzing(true);
     setExifNotice('');
 
@@ -1101,7 +1116,7 @@ export const CatchLogModal: React.FC<CatchLogModalProps> = ({
                 <span>{CL.pickOrig}</span>
                 <input
                   type="file"
-                  accept="application/octet-stream,image/*,.jpg,.jpeg,.png,.heic,.webp"
+                  accept="*/*"
                   onChange={handlePhotoUpload}
                   className="hidden"
                 />
