@@ -1,5 +1,6 @@
 import React from 'react';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
+import { recordRemoteDebugLog } from '../utils/remoteDebugLog';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -23,6 +24,12 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     console.error(`[ErrorBoundary${this.props.scope ? `:${this.props.scope}` : ''}]`, error, info.componentStack);
+    recordRemoteDebugLog(
+      'error',
+      `ErrorBoundary:${this.props.scope || 'root'}`,
+      error?.message || 'Unexpected rendering error',
+      info.componentStack || error?.stack
+    );
   }
 
   private handleReload = () => {

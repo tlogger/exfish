@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Download, Upload, Sliders, Globe, HardDrive, User as UserIcon, LogOut, Heart, Check, Trash2 } from 'lucide-react';
+import { X, Download, Upload, Sliders, Globe, HardDrive, User as UserIcon, LogOut, Heart, Check, Trash2, Bug, Copy } from 'lucide-react';
 import {
   COUNTRY_MANIFESTS,
   DEFAULT_FAVORITE_SPECIES_BY_REGION,
@@ -30,6 +30,18 @@ import {
   saveCloudSpot,
 } from '../utils/cloudDb';
 import { pickLocaleText } from '../utils/i18nDialog';
+import { isStrictPaedrosAdmin } from '../services/oauthService';
+import {
+  clearRemoteDebugLogs,
+  formatDebugLogsForCopy,
+  getDebugWebhookUrl,
+  getErudaEnabled,
+  postDebugWebhook,
+  readRemoteDebugLogs,
+  recordRemoteDebugLog,
+  setDebugWebhookUrl,
+  setErudaEnabled,
+} from '../utils/remoteDebugLog';
 import type { CurrentUnit, MapProvider, WindUnit } from '../types';
 import { t } from '../i18n';
 import {
@@ -70,6 +82,11 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
     currentUser?.customNickname || currentUser?.name || ''
   );
   const [authError, setAuthError] = React.useState<string | null>(null);
+  const [erudaOn, setErudaOn] = React.useState<boolean>(() => getErudaEnabled());
+  const [debugWebhook, setDebugWebhook] = React.useState<string>(() => getDebugWebhookUrl());
+  const [debugLogCount, setDebugLogCount] = React.useState<number>(() => readRemoteDebugLogs().length);
+  const [debugMsg, setDebugMsg] = React.useState<string | null>(null);
+  const isStrictAdmin = isStrictPaedrosAdmin(currentUser);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
@@ -77,6 +94,10 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
       setNicknameDraft(currentUser?.customNickname || currentUser?.name || '');
       setAuthError(null);
       setStatusMsg(null);
+      setErudaOn(getErudaEnabled());
+      setDebugWebhook(getDebugWebhookUrl());
+      setDebugLogCount(readRemoteDebugLogs().length);
+      setDebugMsg(null);
     }
   }, [isOpen, currentUser]);
 
@@ -864,6 +885,108 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
             )}
           </p>
         </div>
+
+        {/* 관리자(paedros@gmail.com) 전용 원격 디버그 도구 (Eruda + Tailscale/Webhook 로그 전송) */}
+        {isStrictAdmin && (
+          <div className="space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-950/20 p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                <Bug className="w-3.5 h-3.5" />
+                {pickLocaleText('원격 디버그 도구 (Admin · Tailscale)', 'リモートデバッグ (Admin)', 'Remote Debug Tools (Admin)')}
+              </span>
+              <span className="text-[10px] font-mono text-amber-200/80">
+                {pickLocaleText(`로그 ${debugLogCount}건`, `ログ ${debugLogCount}件`, `${debugLogCount} logs`)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-slate-700/80 bg-slate-900/70 px-3 py-2">
+              <div>
+                <div className="text-xs font-semibold text-slate-200">Eruda 인앱 DevTools</div>
+                <div className="text-[10px] text-slate-400">
+                  {pickLocaleText('모바일 웹/APK 화면 안에서 Console · Network · Storage 확인', '端末内でConsole/Networkを確認', 'In-app Console / Network / Storage')}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !erudaOn;
+                  setErudaOn(next);
+                  setErudaEnabled(next);
+                  setDebugMsg(next ? 'Eruda 콘솔 활성화됨 (우하단 버튼 확인)' : 'Eruda 콘솔 비활성화됨');
+                }}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  erudaOn
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                }`}
+              >
+                {erudaOn ? 'ON' : 'OFF'}
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-semibold text-slate-300">
+                {pickLocaleText('에러 자동 전송 Webhook URL (Tailscale/Discord/서버 선택)', 'エラー自動送信 Webhook URL', 'Error Webhook URL (optional)')}
+              </label>
+              <div className="flex gap-1.5">
+                <input
+                  type="url"
+                  value={debugWebhook}
+                  onChange={(e) => setDebugWebhook(e.target.value)}
+                  onBlur={() => setDebugWebhookUrl(debugWebhook)}
+                  placeholder="http://100.118.113.31:9099/log"
+                  className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] font-mono text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setDebugWebhookUrl(debugWebhook);
+                    const testEntry = recordRemoteDebugLog('info', 'admin.test', 'Tailscale remote debug ping');
+                    setDebugLogCount(readRemoteDebugLogs().length);
+                    if (!debugWebhook.trim()) {
+                      setDebugMsg('URL이 비어 있어 로컬 로그에만 기록했습니다.');
+                      return;
+                    }
+                    const ok = await postDebugWebhook([testEntry], debugWebhook.trim());
+                    setDebugMsg(ok ? 'Webhook 테스트 전송 성공' : 'Webhook 전송 실패 (Tailscale 연결·CORS 확인)');
+                  }}
+                  className="shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25"
+                >
+                  {pickLocaleText('테스트', 'テスト', 'Test')}
+                </button>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const text = formatDebugLogsForCopy();
+                  try {
+                    await navigator.clipboard.writeText(text);
+                    setDebugMsg('에러 로그를 클립보드에 복사했습니다.');
+                  } catch {
+                    setDebugMsg('복사 실패 — Eruda 콘솔에서 확인하세요.');
+                  }
+                }}
+                className="flex-1 flex items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-800 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
+              >
+                <Copy className="w-3 h-3" />
+                {pickLocaleText('최근 로그 복사', 'ログをコピー', 'Copy Logs')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearRemoteDebugLogs();
+                  setDebugLogCount(0);
+                  setDebugMsg('로컬 디버그 로그를 비웠습니다.');
+                }}
+                className="flex items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-slate-300 hover:bg-slate-700"
+              >
+                <Trash2 className="w-3 h-3" />
+                {pickLocaleText('비우기', '消去', 'Clear')}
+              </button>
+            </div>
+            {debugMsg && <p className="text-[11px] text-amber-200">{debugMsg}</p>}
+          </div>
+        )}
 
         {/* NFR Data Credits */}
         <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-3 space-y-1">

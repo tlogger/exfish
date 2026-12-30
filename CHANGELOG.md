@@ -2,6 +2,13 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.04.00] — 2026-12-30
+### Added
+- **관리자 전용 원격 디버그 도구 (`remoteDebugLog.ts`, `ConfigModal.tsx`, `ErrorBoundary.tsx`, `main.tsx`)**:
+  - **Eruda 인앱 DevTools 토글**: `paedros@gmail.com` 관리자 로그인 시에만 동적 로드해 모바일 웹·APK·외부 Wi-Fi/Tailscale 환경에서 ADB 없이 Console/Network/Storage 즉시 확인.
+  - **에러 자동 수집 & 원격 전송 (Vercel 12함수 제한 무영향)**: `window.error`·`unhandledrejection`·`ErrorBoundary` 자동 캡처(최대 50건 링버퍼), 클립보드 복사 및 선택적 Tailscale/Webhook 자동 POST 전송(`http://100.118.113.31:9099/log` 등) 지원.
+  - `remoteDebugLog.test.ts` TDD 2건 추가.
+
 ## [2.03.05] — 2026-12-30
 ### Fixed
 - **Android APK `ACCESS_MEDIA_LOCATION` 런타임 권한 요청 추가 (`MainActivity.java`)**: 파일 선택 시(`onShowFileChooser`) 미허용 상태면 `ACCESS_MEDIA_LOCATION` 권한을 요청해 `MediaStore.setRequireOriginal()`이 OS에 의해 GPS가 제거되지 않은 원본(`853KB`)을 읽도록 수정. (모바일 웹은 브라우저 OS 정책상 `ACCESS_MEDIA_LOCATION` 미지원으로 PC/APK 사용 권장.)
