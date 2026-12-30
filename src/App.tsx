@@ -1178,28 +1178,41 @@ export function App() {
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    const syncViewportHeight = () => {
+    const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    if (!isCoarsePointer) {
+      document.documentElement.style.removeProperty('--app-height');
+      return;
+    }
+    let lastHeight = 0;
+    let rafId = 0;
+    const applyHeight = () => {
+      rafId = 0;
       const vvHeight = window.visualViewport?.height;
-      const height = vvHeight && vvHeight > 200 ? Math.round(vvHeight) : window.innerHeight;
-      document.documentElement.style.setProperty('--app-height', `${height}px`);
+      const nextHeight = vvHeight && vvHeight > 200 ? Math.floor(vvHeight) : window.innerHeight;
+      // 1px 서브픽셀 진동(피드백 루프) 방지
+      if (Math.abs(nextHeight - lastHeight) < 2) return;
+      lastHeight = nextHeight;
+      document.documentElement.style.setProperty('--app-height', `${nextHeight}px`);
     };
-    syncViewportHeight();
-    window.addEventListener('resize', syncViewportHeight);
-    window.addEventListener('orientationchange', syncViewportHeight);
-    window.visualViewport?.addEventListener('resize', syncViewportHeight);
-    window.visualViewport?.addEventListener('scroll', syncViewportHeight);
+    const scheduleSync = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(applyHeight);
+    };
+    applyHeight();
+    window.addEventListener('resize', scheduleSync);
+    window.addEventListener('orientationchange', scheduleSync);
+    window.visualViewport?.addEventListener('resize', scheduleSync);
     return () => {
-      window.removeEventListener('resize', syncViewportHeight);
-      window.removeEventListener('orientationchange', syncViewportHeight);
-      window.visualViewport?.removeEventListener('resize', syncViewportHeight);
-      window.visualViewport?.removeEventListener('scroll', syncViewportHeight);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', scheduleSync);
+      window.removeEventListener('orientationchange', scheduleSync);
+      window.visualViewport?.removeEventListener('resize', scheduleSync);
     };
   }, []);
 
   return (
     <div
-      className="flex flex-col h-[100dvh] w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans pb-[env(safe-area-inset-bottom)]"
-      style={{ height: 'var(--app-height, 100dvh)' }}
+      className="flex flex-col h-full w-full bg-slate-950 text-slate-100 overflow-hidden font-sans pb-[env(safe-area-inset-bottom)]"
+      style={{ height: 'var(--app-height, 100%)' }}
     >
       {/* 웹 및 모바일 앱 공통 1초 스플래시 스크린 (시각적 검증 및 브랜딩) */}
       {showSplash && (

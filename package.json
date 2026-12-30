@@ -1,7 +1,7 @@
 {
   "name": "exfish",
   "private": true,
-  "version": "2.03.01",
+  "version": "2.03.02",
   "type": "module",
   "scripts": {
     "dev": "vite",

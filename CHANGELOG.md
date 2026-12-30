@@ -2,6 +2,12 @@
 
 All notable changes to **ExFish** (formerly *EsperFish*) are documented in this file.
 
+## [2.03.02] — 2026-12-30
+### Fixed
+- **PC `1920×1080` 화면 떨림 및 우·하단 흰 띠 수정 (`src/App.tsx`, `src/index.css`)**:
+  - `html, body, #root`에 `width: 100%; height: 100%; overflow: hidden; background-color: #020617` 적용해 우/하단 흰 띠·스크롤바 원천 차단.
+  - 루트 컨테이너 `w-screen`(`100vw`) → `w-full`(`100%`) 변경 및 `visualViewport` 기반 `--app-height` 동기화를 모바일 터치 환경 + `requestAnimationFrame` + `≥2px` 변화 시에만 갱신하도록 제한해 `resize`/`scroll` 피드백 루프 떨림 제거.
+
 ## [2.03.01] — 2026-12-30
 ### Fixed
 - **시작 위치(`이전 위치`) 모드에서 상세보기와 지도 카메라가 어긋나던 버그 수정 (`MapView.tsx`, `App.tsx`)**: `MapView`의 자체 GPS 자동 이동 `useEffect`가 `startupLocationMode`를 무시하고 최근접 GPS 포인트로 지도 중심을 이동시키던 문제 수정 — `nearest_gps` 모드일 때만 지도 이동하도록 동기화.

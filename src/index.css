@@ -5,6 +5,17 @@
   --app-height: 100dvh;
 }
 
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #020617; /* slate-950: 서브픽셀 갭·흰 띠 원천 차단 */
+}
+
 /* 전체 기본 타이포그래피 베이스 (한글 가독성 최우선 Pretendard Variable 통일) */
 html {
   font-size: 16px; /* 기본 모바일 폰트 1pt 증대 (기존 15px -> 16px) */
