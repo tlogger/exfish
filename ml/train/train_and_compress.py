@@ -1,10 +1,10 @@
 """Stage A (4-model Spatial-Temporal Block CV) + Stage B (prune/distill to 1-2 dominant models) + Export.
 
-Outputs:
-  - public/models/exfish-ml-v1.json.gz (< 200 KB)
-  - public/models/exfish-ml-v1.meta.json (with SHA-256)
-  - ml/reports/benchmark.md
-  - ml/tests/fixtures/ml_parity_1000.json (1,000 exact parity vectors for Phase 3 TS TDD)
+Upgraded v1.1.0:
+  - Trained on 400,000 stratified samples across 16 KR coastal sub-zones (4 years)
+  - Per-Region & Per-Exceptional-Event Slice Error Table (normal + 6 rare tail regimes)
+  - Exports public/models/exfish-ml-v1.json.gz (< 200 KB), .meta.json,
+    ml/reports/benchmark.md, ml_parity_1000.json, and ml_parity_2000.json
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from ml.sim.features import CANONICAL_FEATURE_NAMES, ID_TO_REGION
-from ml.sim.generate_pretrain_dataset import DEFAULT_DATASET_PATH
+from ml.sim.generate_pretrain_dataset import DEFAULT_DATASET_PATH, EVENT_NAMES
 from ml.train.bundle_infer import (
     extract_lgbm_trees,
     predict_raw_from_bundle,
@@ -53,10 +53,10 @@ BUNDLE_GZ_PATH = ROOT / "public" / "models" / "exfish-ml-v1.json.gz"
 BUNDLE_META_PATH = ROOT / "public" / "models" / "exfish-ml-v1.meta.json"
 REPORT_PATH = ROOT / "ml" / "reports" / "benchmark.md"
 PARITY_FIXTURE_PATH = ROOT / "ml" / "tests" / "fixtures" / "ml_parity_1000.json"
+PARITY_2000_PATH = ROOT / "ml" / "tests" / "fixtures" / "ml_parity_2000.json"
 
 
 def _lgbm_monotone_constraints_delta() -> list[int]:
-    # Only enforce monotone shock constraint (-1) on cold_water_shock_score for residual delta_bite
     mc = [0] * len(CANONICAL_FEATURE_NAMES)
     mc[CANONICAL_FEATURE_NAMES.index("cold_water_shock_score")] = -1
     return mc
@@ -74,11 +74,11 @@ def _train_lgbm_pair(
     y_delta_tr: np.ndarray,
     y_hit_tr: np.ndarray,
     *,
-    num_leaves: int = 23,
-    n_rounds_delta: int = 60,
-    n_rounds_hit: int = 55,
+    num_leaves: int = 31,
+    n_rounds_delta: int = 90,
+    n_rounds_hit: int = 80,
     lr: float = 0.08,
-    min_child_samples: int = 60,
+    min_child_samples: int = 80,
     seed: int = 42,
     use_soft_hit_target: bool = False,
 ) -> tuple[lgb.Booster, lgb.Booster]:
@@ -103,9 +103,8 @@ def _train_lgbm_pair(
         num_boost_round=n_rounds_delta,
     )
 
+    d_hit = lgb.Dataset(X_tr, label=y_hit_tr)
     if use_soft_hit_target:
-        # Knowledge distillation onto teacher hit-logit directly with regression
-        d_hit = lgb.Dataset(X_tr, label=y_hit_tr)
         params_hit = {
             "objective": "regression",
             "metric": "rmse",
@@ -122,7 +121,6 @@ def _train_lgbm_pair(
             "num_threads": 4,
         }
     else:
-        d_hit = lgb.Dataset(X_tr, label=y_hit_tr)
         params_hit = {
             "objective": "binary",
             "metric": "binary_logloss",
@@ -162,7 +160,7 @@ def _assemble_bundle(
 ) -> dict[str, Any]:
     return {
         "schemaVersion": 1,
-        "version": "exfish-ml-v1.0.0",
+        "version": "exfish-ml-v1.1.0",
         "trainedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "selectedStrategy": strategy_name,
         "featureNames": list(CANONICAL_FEATURE_NAMES),
@@ -178,16 +176,77 @@ def _assemble_bundle(
 
 def _eval_metrics(y_delta: np.ndarray, d_pred: np.ndarray, y_hit: np.ndarray, logits: np.ndarray) -> dict[str, float]:
     probs = sigmoid_np(logits)
+    err = y_delta - d_pred
     return {
-        "rmse": round(float(np.sqrt(np.mean((y_delta - d_pred) ** 2))), 4),
+        "rmse": round(float(np.sqrt(np.mean(err ** 2))), 4),
+        "mae": round(float(np.mean(np.abs(err))), 4),
+        "p95": round(float(np.percentile(np.abs(err), 95)), 4),
         "brier": round(compute_brier(y_hit, probs), 5),
         "auc": round(compute_auc(y_hit, probs), 5),
         "ece": round(compute_ece(y_hit, probs), 5),
     }
 
 
+def _export_parity_fixture(
+    *,
+    path: Path,
+    bundle: dict[str, Any],
+    meta: dict[str, Any],
+    X: np.ndarray,
+    idxs: np.ndarray,
+    region_names: np.ndarray,
+    event_tag: np.ndarray,
+    y_delta: np.ndarray,
+    y_delta_clean: np.ndarray,
+    include_event_fields: bool = False,
+) -> None:
+    X_par = X[idxs]
+    regs_par = [str(region_names[i]) for i in idxs]
+    samples = []
+    for k, orig_i in enumerate(idxs):
+        feats = [None if not np.isfinite(float(v)) else round(float(v), 6) for v in X_par[k]]
+        row: dict[str, Any] = {
+            "id": k,
+            "region": regs_par[k],
+            "features": feats,
+            "expected": {},
+        }
+        if include_event_fields:
+            row["eventTag"] = str(EVENT_NAMES[int(event_tag[orig_i])])
+            row["trueDelta"] = round(float(y_delta[orig_i]), 5)
+            row["cleanDelta"] = round(float(y_delta_clean[orig_i]), 5)
+        samples.append(row)
+
+    # Evaluate Python bundle inference on the exact rounded JSON features for bit-tight parity
+    X_exact = np.array(
+        [[np.nan if v is None else float(v) for v in s["features"]] for s in samples],
+        dtype=np.float64,
+    )
+    py_out = predict_raw_from_bundle(bundle, X_exact, regions=regs_par)
+    for k, s in enumerate(samples):
+        s["expected"] = {
+            "deltaBiteRaw": float(py_out["deltaBiteRaw"][k]),
+            "hitLogitRaw": float(py_out["hitLogitRaw"][k]),
+            "hitProb": float(py_out["hitProb"][k]),
+        }
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(
+            {
+                "bundleVersion": bundle["version"],
+                "bundleSha256": meta["sha256"],
+                "count": len(samples),
+                "samples": samples,
+            },
+            separators=(",", ":"),
+        ),
+        encoding="utf-8",
+    )
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="ExFish ML Stage A CV benchmark & Stage B compression/export")
+    parser = argparse.ArgumentParser(description="ExFish ML Stage A CV benchmark & Stage B compression/export (v1.1.0)")
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET_PATH)
     parser.add_argument("--seed", type=int, default=20261231)
     args = parser.parse_args()
@@ -196,17 +255,21 @@ def main() -> None:
     with np.load(args.dataset, allow_pickle=False) as ds:
         X = ds["X"].astype(np.float32)
         y_delta = ds["y_delta"].astype(np.float32)
+        y_delta_clean = ds["y_delta_clean"].astype(np.float32) if "y_delta_clean" in ds else y_delta
         y_hit = ds["y_hit"].astype(np.int32)
         y_region = ds["y_region"].astype(np.int32)
+        subzone_id = ds["subzone_id"].astype(np.int32)
+        subzone_ids = tuple(str(s) for s in ds["subzone_ids"])
+        event_tag = ds["event_tag"].astype(np.int32)
         block_id = ds["block_id"].astype(np.int32)
         y_det_score = ds["y_det_score"].astype(np.float32)
 
     n = X.shape[0]
+    n_subzones = len(subzone_ids)
     region_names = np.array([ID_TO_REGION[int(r)] for r in y_region])
     folds = sorted(int(b) for b in np.unique(block_id))
-    print(f"Loaded {n:,} samples x {X.shape[1]} features across {len(folds)} spatial-temporal blocks.")
+    print(f"Loaded {n:,} samples x {X.shape[1]} features across {n_subzones} sub-zones & {len(folds)} blocks.")
 
-    # Baseline deterministic-only logistic predictor for reference
     det_logit_base = (y_det_score.astype(np.float64) - 54.0) / 14.5
     det_metrics = _eval_metrics(y_delta, np.zeros_like(y_delta), y_hit, det_logit_base)
 
@@ -219,17 +282,17 @@ def main() -> None:
         va = block_id == f
         print(f"  Fold {f}: train={int(np.sum(tr)):,} val={int(np.sum(va)):,}")
 
-        # 1. LightGBM
+        # 1. LightGBM (upgraded compact capacity)
         b_d, b_h = _train_lgbm_pair(
             X[tr], y_delta[tr], y_hit[tr],
-            num_leaves=23, n_rounds_delta=60, n_rounds_hit=55, lr=0.08, seed=args.seed + f
+            num_leaves=31, n_rounds_delta=90, n_rounds_hit=80, lr=0.08, min_child_samples=80, seed=args.seed + f
         )
         oof_delta["lgbm"][va] = b_d.predict(X[va])
         oof_logit["lgbm"][va] = b_h.predict(X[va], raw_score=True)
 
         # 2. XGBoost
         m_xgb_d = xgb.XGBRegressor(
-            n_estimators=70, max_depth=5, learning_rate=0.08,
+            n_estimators=95, max_depth=5, learning_rate=0.08,
             subsample=0.85, colsample_bytree=0.85, tree_method="hist",
             reg_lambda=2.0, n_jobs=4, random_state=args.seed + f,
         )
@@ -237,7 +300,7 @@ def main() -> None:
         oof_delta["xgb"][va] = m_xgb_d.predict(X[va])
 
         m_xgb_h = xgb.XGBClassifier(
-            n_estimators=65, max_depth=5, learning_rate=0.08,
+            n_estimators=85, max_depth=5, learning_rate=0.08,
             subsample=0.85, colsample_bytree=0.85, tree_method="hist",
             reg_lambda=2.0, n_jobs=4, eval_metric="logloss", random_state=args.seed + f,
         )
@@ -245,7 +308,7 @@ def main() -> None:
         oof_logit["xgb"][va] = m_xgb_h.predict(X[va], output_margin=True)
 
         # 3. Compact Residual MLP (45 -> 32 -> 16 -> 2)
-        mlp = CompactResMlp(h1=32, h2=16, lr=3e-3, epochs=8, batch_size=1024, seed=args.seed + f)
+        mlp = CompactResMlp(h1=32, h2=16, lr=3e-3, epochs=6, batch_size=2048, seed=args.seed + f)
         mlp.fit(X[tr], y_delta[tr], y_hit[tr])
         oof_delta["resmlp"][va], oof_logit["resmlp"][va] = mlp.predict(X[va])
 
@@ -254,13 +317,12 @@ def main() -> None:
         gam.fit(X[tr], y_delta[tr], y_hit[tr])
         oof_delta["gam"][va], oof_logit["gam"][va] = gam.predict(X[va])
 
-    # Fit 4-model Stacking Oracle on OOF predictions
+    # 4-model Stacking Oracle
     names4 = ("lgbm", "xgb", "resmlp", "gam")
     M_d = np.column_stack([oof_delta[k] for k in names4])
     M_l = np.column_stack([oof_logit[k] for k in names4])
-
     stack_d = Ridge(alpha=1.0).fit(M_d, y_delta)
-    stack_l = LogisticRegression(C=2.0, solver="lbfgs").fit(M_l, y_hit)
+    stack_l = LogisticRegression(solver="lbfgs").fit(M_l, y_hit)
     oracle_delta = stack_d.predict(M_d)
     oracle_logit = stack_l.decision_function(M_l)
 
@@ -273,32 +335,20 @@ def main() -> None:
         "Stacking Oracle": _eval_metrics(y_delta, oracle_delta, y_hit, oracle_logit),
     }
 
-    # Ablation: drop each model and measure ΔBrier vs full 4-model stack
-    ablation_rows: list[dict[str, Any]] = []
     oracle_brier = cv_metrics["Stacking Oracle"]["brier"]
+    ablation_rows: list[dict[str, Any]] = []
     for drop_k in names4:
         keep = [k for k in names4 if k != drop_k]
-        sub_l = LogisticRegression(C=2.0, solver="lbfgs").fit(
-            np.column_stack([oof_logit[k] for k in keep]), y_hit
-        )
+        sub_l = LogisticRegression(solver="lbfgs").fit(np.column_stack([oof_logit[k] for k in keep]), y_hit)
         sub_brier = compute_brier(y_hit, sigmoid_np(sub_l.decision_function(np.column_stack([oof_logit[k] for k in keep]))))
-        ablation_rows.append(
-            {
-                "dropped": drop_k,
-                "brier": round(sub_brier, 5),
-                "deltaBrierVsOracle": round(sub_brier - oracle_brier, 5),
-            }
-        )
+        ablation_rows.append({"dropped": drop_k, "brier": round(sub_brier, 5), "deltaBrierVsOracle": round(sub_brier - oracle_brier, 5)})
 
     print("Stage A CV Metrics:")
     for k, m in cv_metrics.items():
-        print(f"  {k:16s} | RMSE={m['rmse']:.4f} | Brier={m['brier']:.5f} | AUC={m['auc']:.5f} | ECE={m['ece']:.5f}")
+        print(f"  {k:16s} | RMSE={m['rmse']:.4f} | MAE={m['mae']:.4f} | P95={m['p95']:.4f} | Brier={m['brier']:.5f} | AUC={m['auc']:.5f} | ECE={m['ece']:.5f}")
 
-    # Stage B: Build & compare compressed 1-2 model candidates
-    # Train compact candidates on full dataset for export & size measurement,
-    # evaluate Brier on OOF predictions for honest comparison.
+    # Stage B: Compression candidates
     oof_cand_lgbm_only = oof_logit["lgbm"]
-    # Estimate distilled OOF via OOF soft targets (3/4 splits)
     oof_dist_delta = np.zeros(n, dtype=np.float64)
     oof_dist_logit = np.zeros(n, dtype=np.float64)
     for f in folds:
@@ -306,36 +356,32 @@ def main() -> None:
         va = block_id == f
         bd_s, bh_s = _train_lgbm_pair(
             X[tr], oracle_delta[tr], oracle_logit[tr],
-            num_leaves=23, n_rounds_delta=60, n_rounds_hit=55, lr=0.08,
-            seed=args.seed + 100 + f, use_soft_hit_target=True,
+            num_leaves=31, n_rounds_delta=90, n_rounds_hit=80, lr=0.08,
+            min_child_samples=80, seed=args.seed + 100 + f, use_soft_hit_target=True,
         )
         oof_dist_delta[va] = bd_s.predict(X[va])
         oof_dist_logit[va] = bh_s.predict(X[va])
 
-    # Optimal simplex blend for LightGBM + CompactResMlp on OOF
     best_w = 0.75
     best_blend_brier = 9.0
     for w in (0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9):
-        bl = w * oof_logit["lgbm"] + (1.0 - w) * oof_logit["resmlp"]
-        br = compute_brier(y_hit, sigmoid_np(bl))
+        br = compute_brier(y_hit, sigmoid_np(w * oof_logit["lgbm"] + (1.0 - w) * oof_logit["resmlp"]))
         if br < best_blend_brier:
             best_blend_brier = br
             best_w = w
     oof_blend_delta = best_w * oof_delta["lgbm"] + (1.0 - best_w) * oof_delta["resmlp"]
     oof_blend_logit = best_w * oof_logit["lgbm"] + (1.0 - best_w) * oof_logit["resmlp"]
 
-    # Fit full-data final models (compact size so gzip << 200KB)
     full_bd, full_bh = _train_lgbm_pair(
         X, y_delta, y_hit,
-        num_leaves=23, n_rounds_delta=60, n_rounds_hit=55, lr=0.08, seed=args.seed,
+        num_leaves=31, n_rounds_delta=90, n_rounds_hit=80, lr=0.08, min_child_samples=80, seed=args.seed,
     )
     full_bd_dist, full_bh_dist = _train_lgbm_pair(
         X, oracle_delta, oracle_logit,
-        num_leaves=23, n_rounds_delta=60, n_rounds_hit=55, lr=0.08,
+        num_leaves=31, n_rounds_delta=90, n_rounds_hit=80, lr=0.08, min_child_samples=80,
         seed=args.seed + 77, use_soft_hit_target=True,
     )
-    full_mlp = CompactResMlp(h1=32, h2=16, lr=3e-3, epochs=10, batch_size=1024, seed=args.seed)
-    full_mlp.fit(X, y_delta, y_hit)
+    full_mlp = CompactResMlp(h1=32, h2=16, lr=3e-3, epochs=8, batch_size=2048, seed=args.seed).fit(X, y_delta, y_hit)
 
     ext_bd = extract_lgbm_trees(full_bd, base_score=0.0)
     ext_bh = extract_lgbm_trees(full_bh, base_score=0.0)
@@ -343,7 +389,6 @@ def main() -> None:
     ext_bh_dist = extract_lgbm_trees(full_bh_dist, base_score=0.0)
     ext_mlp = full_mlp.export_dict()
 
-    # Size probes
     platt_only_a, platt_only_b = fit_platt_calibration(oof_cand_lgbm_only, y_hit)
     platt_dist_a, platt_dist_b = fit_platt_calibration(oof_dist_logit, y_hit)
     platt_blend_a, platt_blend_b = fit_platt_calibration(oof_blend_logit, y_hit)
@@ -419,6 +464,46 @@ def main() -> None:
         y_hit, sigmoid_np(sel_oof_l), y_delta, sel_oof_d, region_names
     )
 
+    # Per-Exceptional-Event Slice Error Table (OOF honest evaluation!)
+    event_slice_rows: list[dict[str, Any]] = []
+    for code, ev_name in enumerate(EVENT_NAMES):
+        mask = event_tag == code
+        if not np.any(mask):
+            continue
+        dm = _eval_metrics(y_delta[mask], np.zeros(int(np.sum(mask))), y_hit[mask], det_logit_base[mask])
+        mm = _eval_metrics(y_delta[mask], sel_oof_d[mask], y_hit[mask], sel_oof_l[mask])
+        event_slice_rows.append(
+            {
+                "event": ev_name,
+                "count": int(np.sum(mask)),
+                "detRmse": dm["rmse"],
+                "mlRmse": mm["rmse"],
+                "mlMae": mm["mae"],
+                "mlP95": mm["p95"],
+                "detBrier": dm["brier"],
+                "mlBrier": mm["brier"],
+                "rmseGain": round(dm["rmse"] - mm["rmse"], 4),
+            }
+        )
+
+    # Per-Subzone Summary (all 16 KR sub-zones)
+    subzone_rows: list[dict[str, Any]] = []
+    for s_idx, s_name in enumerate(subzone_ids):
+        mask = subzone_id == s_idx
+        if not np.any(mask):
+            continue
+        mm = _eval_metrics(y_delta[mask], sel_oof_d[mask], y_hit[mask], sel_oof_l[mask])
+        subzone_rows.append(
+            {
+                "subzone": s_name,
+                "count": int(np.sum(mask)),
+                "rmse": mm["rmse"],
+                "mae": mm["mae"],
+                "brier": mm["brier"],
+                "ece": mm["ece"],
+            }
+        )
+
     bundle = _assemble_bundle(
         strategy_name=chosen["name"],
         gbdt_delta=sel_bd,
@@ -434,63 +519,52 @@ def main() -> None:
     meta = serialize_bundle_gzip(bundle, BUNDLE_GZ_PATH, BUNDLE_META_PATH)
     print(f"Exported bundle -> {BUNDLE_GZ_PATH} ({meta['gzipBytes'] / 1024:.1f} KB gzip, sha256={meta['sha256'][:12]}...)")
 
-    # Generate 1,000 diverse parity samples for Phase 3 Pure TS TDD
+    # Export parity fixtures:
+    # 1) ml_parity_1000.json (1,000 mixed stratified across all 16 sub-zones)
     rng = np.random.default_rng(args.seed + 999)
-    pick_idxs = rng.choice(n, size=1000, replace=False)
-    X_par = X[pick_idxs]
-    regs_par = [str(region_names[i]) for i in pick_idxs]
-    py_par = predict_raw_from_bundle(bundle, X_par, regions=regs_par)
+    idx_normal = np.where(event_tag == 0)[0]
+    idx_exc = np.where(event_tag != 0)[0]
+    pick_1000_norm = rng.choice(idx_normal, size=min(1000, len(idx_normal)), replace=False)
+    # Stratified 1,000 exceptional across all 6 rare regimes
+    per_ev = max(1, 1000 // 6)
+    exc_picks = []
+    for code in range(1, len(EVENT_NAMES)):
+        pool = np.where(event_tag == code)[0]
+        take = min(per_ev, len(pool))
+        if take > 0:
+            exc_picks.append(rng.choice(pool, size=take, replace=False))
+    picked_exc = np.concatenate(exc_picks) if exc_picks else np.array([], dtype=np.int64)
+    if len(picked_exc) < 1000:
+        rem_pool = np.setdiff1d(idx_exc, picked_exc)
+        extra = rng.choice(rem_pool, size=1000 - len(picked_exc), replace=False)
+        picked_exc = np.concatenate((picked_exc, extra))
+    else:
+        picked_exc = picked_exc[:1000]
 
-    parity_samples = []
-    for i in range(1000):
-        feats = [None if not np.isfinite(float(v)) else round(float(v), 6) for v in X_par[i]]
-        parity_samples.append(
-            {
-                "id": i,
-                "region": regs_par[i],
-                "features": feats,
-                "expected": {
-                    "deltaBiteRaw": float(py_par["deltaBiteRaw"][i]),
-                    "hitLogitRaw": float(py_par["hitLogitRaw"][i]),
-                    "hitProb": float(py_par["hitProb"][i]),
-                },
-            }
-        )
-    # Re-evaluate Python inference on the exact rounded JSON features so TS & Python receive identical inputs!
-    X_par_exact = np.array(
-        [[np.nan if v is None else float(v) for v in s["features"]] for s in parity_samples],
-        dtype=np.float64,
+    idxs_2000 = np.concatenate((pick_1000_norm, picked_exc))
+    idxs_1000_mixed = np.concatenate((pick_1000_norm[:700], picked_exc[:300]))
+
+    _export_parity_fixture(
+        path=PARITY_FIXTURE_PATH,
+        bundle=bundle, meta=meta, X=X, idxs=idxs_1000_mixed,
+        region_names=region_names, event_tag=event_tag, y_delta=y_delta, y_delta_clean=y_delta_clean,
+        include_event_fields=False,
     )
-    py_par_exact = predict_raw_from_bundle(bundle, X_par_exact, regions=regs_par)
-    for i, s in enumerate(parity_samples):
-        s["expected"] = {
-            "deltaBiteRaw": float(py_par_exact["deltaBiteRaw"][i]),
-            "hitLogitRaw": float(py_par_exact["hitLogitRaw"][i]),
-            "hitProb": float(py_par_exact["hitProb"][i]),
-        }
-
-    PARITY_FIXTURE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    PARITY_FIXTURE_PATH.write_text(
-        json.dumps(
-            {
-                "bundleVersion": bundle["version"],
-                "bundleSha256": meta["sha256"],
-                "count": len(parity_samples),
-                "samples": parity_samples,
-            },
-            separators=(",", ":"),
-        ),
-        encoding="utf-8",
+    _export_parity_fixture(
+        path=PARITY_2000_PATH,
+        bundle=bundle, meta=meta, X=X, idxs=idxs_2000,
+        region_names=region_names, event_tag=event_tag, y_delta=y_delta, y_delta_clean=y_delta_clean,
+        include_event_fields=True,
     )
-    print(f"Exported 1,000 ML parity vectors -> {PARITY_FIXTURE_PATH}")
+    print(f"Exported 1,000 mixed + 2,000 (normal+exceptional) parity vectors.")
 
-    # Write Benchmark Markdown Report
+    # Write comprehensive benchmark report
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     lines = [
-        "# ExFish ML Benchmark & Compression Report",
+        "# ExFish ML Benchmark & Compression Report (v1.1.0)",
         "",
         f"- **Trained At (UTC)**: `{bundle['trainedAt']}`",
-        f"- **Dataset**: `{n:,}` samples × `{X.shape[1]}` features (`{len(folds)}` spatial-temporal blocks)",
+        f"- **Dataset**: `{n:,}` samples × `{X.shape[1]}` features across **`{n_subzones}` coastal sub-zones** (4 years, `{len(folds)}` spatial-temporal blocks)",
         f"- **Selected Strategy**: **`{chosen['name']}`** ({chosen['num_models']} model(s), weights `{chosen['weights']}`)",
         f"- **Bundle Size**: **`{meta['gzipBytes']:,}` bytes (`{meta['gzipBytes']/1024:.1f} KB` gzip)** / raw `{meta['rawBytes']/1024:.1f} KB` (budget `< 200 KB`)",
         f"- **Bundle SHA-256**: `{meta['sha256']}`",
@@ -498,12 +572,12 @@ def main() -> None:
         "",
         "## Stage A — 4-Model Spatial-Temporal Block CV",
         "",
-        "| Model | RMSE (ΔBite) | Brier | AUC | ECE |",
-        "| :--- | ---: | ---: | ---: | ---: |",
+        "| Model | RMSE (ΔBite) | MAE | P95 \\|err\\| | Brier | AUC | ECE |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for k in ("det_baseline", "LightGBM", "XGBoost", "ResMLP", "Hier-GAM", "Stacking Oracle"):
         m = cv_metrics[k]
-        lines.append(f"| {k} | {m['rmse']:.4f} | {m['brier']:.5f} | {m['auc']:.5f} | {m['ece']:.5f} |")
+        lines.append(f"| {k} | {m['rmse']:.4f} | {m['mae']:.4f} | {m['p95']:.4f} | {m['brier']:.5f} | {m['auc']:.5f} | {m['ece']:.5f} |")
 
     lines += [
         "",
@@ -524,8 +598,18 @@ def main() -> None:
     ]
     for c in candidates:
         mark = " ✅" if c["name"] == chosen["name"] else ""
+        lines.append(f"| {c['name']}{mark} | {c['num_models']} | {c['brier']:.5f} | {c['brier'] - oracle_brier:+.5f} | {c['gzip_bytes']/1024:.1f} |")
+
+    lines += [
+        "",
+        "## Exceptional-Event Slice Error (OOF: det_baseline vs Compressed Bundle)",
+        "",
+        "| Event Regime | Samples | Det RMSE | ML RMSE | RMSE Gain | ML MAE | ML P95 \\|err\\| | Det Brier | ML Brier |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for er in event_slice_rows:
         lines.append(
-            f"| {c['name']}{mark} | {c['num_models']} | {c['brier']:.5f} | {c['brier'] - oracle_brier:+.5f} | {c['gzip_bytes']/1024:.1f} |"
+            f"| {er['event']} | {er['count']:,} | {er['detRmse']:.4f} | {er['mlRmse']:.4f} | +{er['rmseGain']:.4f} | {er['mlMae']:.4f} | {er['mlP95']:.4f} | {er['detBrier']:.5f} | {er['mlBrier']:.5f} |"
         )
 
     lines += [
@@ -539,6 +623,16 @@ def main() -> None:
         lines.append(
             f"| {rr['region']} | {rr['count']:,} | {rr['brier']:.5f} | {rr['deltaBrier']:+.5f} | {rr['ece']:.5f} | {'YES' if rr['adapterTriggered'] else 'NO'} |"
         )
+
+    lines += [
+        "",
+        "## All 16 Coastal Sub-Zones OOF Error",
+        "",
+        "| Sub-Zone | Samples | RMSE | MAE | Brier | ECE |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for sr in subzone_rows:
+        lines.append(f"| {sr['subzone']} | {sr['count']:,} | {sr['rmse']:.4f} | {sr['mae']:.4f} | {sr['brier']:.5f} | {sr['ece']:.5f} |")
 
     REPORT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Wrote benchmark report -> {REPORT_PATH}")

@@ -1,13 +1,18 @@
 /**
  * Pure TypeScript 온디바이스 ML 추론 엔진
  * - 외부 런타임 의존성 0개 (TypedArray/Float arithmetic)
- * - Python ml/train/bundle_infer.py 와 < 1e-4 패리티 보장
- * - 생태(수온 쇼크/비활성 시간대)·동해 냉수대·안전 캡 불변식 강제
+ * - Python ml/train/bundle_infer.py 와 < 1e-4 패리티 보장 (2,000건 정상+예외 벡터 검증)
+ * - 생태(수온 쇼크/비활성 시간대)·동해 냉수대·태풍·홍수 탁수·고수온 빈산소·겨울 한파·너울 와류·안전 캡 불변식 강제
  */
 import { aggregateSpeciesBiteScore } from '../../utils/biteScore';
 import { calculateEnvironmentScore, calculateFishingCondition } from '../../utils/fishingCondition';
 import type { CoastRegion } from '../../utils/speciesDatabase';
-import { extractSpeciesFeatureVector, type ExtractedSpeciesFeatures } from './featureExtractor';
+import {
+  extractSpeciesFeatureVector,
+  safeFinite,
+  sanitizeInputForMl,
+  type ExtractedSpeciesFeatures,
+} from './featureExtractor';
 import { classifyKrCoastRegion, selectActiveSpeciesForPoint } from './speciesSelector';
 import type {
   CompactGbdtModel,
@@ -33,6 +38,44 @@ function sigmoid(x: number): number {
   return z / (1 + z);
 }
 
+interface ExceptionalFlags {
+  isStormCore: boolean;
+  isFloodWashout: boolean;
+  isHeatwaveHypoxia: boolean;
+  isWinterColdSnap: boolean;
+  isSurfTurbulence: boolean;
+}
+
+function detectExceptionalFlags(ext: ExtractedSpeciesFeatures): ExceptionalFlags {
+  const isStormCore =
+    ext.pressureMslHpa <= 994 ||
+    ext.pressureDelta3h <= -4.5 ||
+    ext.pressureDelta6h <= -8.0 ||
+    ext.windGustMs >= 18;
+  const isFloodWashout =
+    (ext.dischargeAnomalyRatio >= 6.0 && ext.freshwaterPlumeIdx >= 0.65) ||
+    (ext.precip72hMm >= 130 && ext.freshwaterPlumeIdx >= 0.55);
+  const isHeatwaveHypoxia =
+    ext.sstC >= 28.0 && ext.harborConstrictionIdx >= 0.55 && ext.waterExchangeIdx <= 0.35;
+  const isWinterColdSnap =
+    (ext.month === 12 || ext.month <= 2) &&
+    ext.airTempC <= -4.0 &&
+    ext.sstObsDelta24h <= -2.5 &&
+    ext.depthM <= 4.5;
+  const isSurfTurbulence =
+    ext.waveHeightM >= 1.6 &&
+    (ext.wavePeriodS >= 8.0 || ext.waveHeightM >= 2.0) &&
+    ext.depthM <= 5.0;
+
+  return {
+    isStormCore,
+    isFloodWashout,
+    isHeatwaveHypoxia,
+    isWinterColdSnap,
+    isSurfTurbulence,
+  };
+}
+
 function evalTreeScalar(root: CompactTreeNode, x: ArrayLike<number>): number {
   let cur: CompactTreeNode = root;
   while (cur.length === 6) {
@@ -48,7 +91,6 @@ function evalTreeScalar(root: CompactTreeNode, x: ArrayLike<number>): number {
       if (missCode === 1 || missCode === 2) {
         cur = defaultLeft === 1 ? left : right;
       } else {
-        // missing_type == "None": NaN treated as 0.0
         cur = 0.0 <= thr ? left : right;
       }
     } else if (missCode === 2 && val === 0.0) {
@@ -159,8 +201,17 @@ export function predictRawFromBundle(
   };
 }
 
-function explainSpeciesFactors(ext: ExtractedSpeciesFeatures): MlFactorContribution[] {
+function explainSpeciesFactors(ext: ExtractedSpeciesFeatures, flags: ExceptionalFlags): MlFactorContribution[] {
   const factors: MlFactorContribution[] = [];
+
+  if (flags.isStormCore) {
+    factors.push({
+      code: 'STORM_CORE_SUPPRESSION',
+      direction: 'down',
+      impact: 34,
+      label: `태풍/급격한 저기압 중심 (${ext.pressureMslHpa.toFixed(0)}hPa)`,
+    });
+  }
 
   if (ext.coldWater.isColdWaterShock || ext.coldWater.thermalShockScore >= 0.35) {
     factors.push({
@@ -171,15 +222,51 @@ function explainSpeciesFactors(ext: ExtractedSpeciesFeatures): MlFactorContribut
     });
   }
 
+  if (flags.isFloodWashout) {
+    factors.push({
+      code: 'FLOOD_WASHOUT',
+      direction: 'down',
+      impact: 32,
+      label: `홍수급 담수 방류 (유량 ${ext.dischargeAnomalyRatio.toFixed(1)}×)`,
+    });
+  }
+
+  if (flags.isHeatwaveHypoxia) {
+    factors.push({
+      code: 'HEATWAVE_HYPOXIA',
+      direction: 'down',
+      impact: 26,
+      label: `고수온(${ext.sstC.toFixed(1)}°C) 내항 정체 빈산소 주의`,
+    });
+  }
+
+  if (flags.isWinterColdSnap) {
+    factors.push({
+      code: 'WINTER_COLD_SNAP',
+      direction: 'down',
+      impact: 24,
+      label: `겨울 한파(${ext.airTempC.toFixed(1)}°C) 천수 수온 급강하`,
+    });
+  }
+
+  if (flags.isSurfTurbulence) {
+    factors.push({
+      code: 'SURF_TURBULENCE',
+      direction: 'down',
+      impact: 20,
+      label: `장주기 고파고(${ext.waveHeightM.toFixed(1)}m) 연안 와류`,
+    });
+  }
+
   const stagnation = clamp(ext.harborConstrictionIdx * (1 - ext.waterExchangeIdx), 0, 1);
-  if (stagnation >= 0.35 && ext.spHarborTolerance < 0.7) {
+  if (stagnation >= 0.35 && ext.spHarborTolerance < 0.7 && !flags.isHeatwaveHypoxia) {
     factors.push({
       code: 'HARBOR_STAGNATION',
       direction: 'down',
       impact: Math.round(stagnation * 24 * (1 - ext.spHarborTolerance)),
       label: '내항 정체로 물길 소통 저하',
     });
-  } else if (ext.waterExchangeIdx >= 0.72) {
+  } else if (ext.waterExchangeIdx >= 0.72 && !flags.isStormCore) {
     factors.push({
       code: 'WATER_EXCHANGE_BOOST',
       direction: 'up',
@@ -188,7 +275,7 @@ function explainSpeciesFactors(ext: ExtractedSpeciesFeatures): MlFactorContribut
     });
   }
 
-  if (ext.freshwaterPlumeIdx >= 0.3 && ext.dischargeAnomalyRatio >= 1.5) {
+  if (!flags.isFloodWashout && ext.freshwaterPlumeIdx >= 0.3 && ext.dischargeAnomalyRatio >= 1.5) {
     if (ext.spTurbidityPref > 0 && ext.spSalinitySensitivity < 0.55 && ext.freshwaterPlumeIdx <= 0.55) {
       factors.push({
         code: 'BRACKISH_EDGE_BONUS',
@@ -206,7 +293,8 @@ function explainSpeciesFactors(ext: ExtractedSpeciesFeatures): MlFactorContribut
     }
   }
 
-  if (ext.pressureDelta3h <= -1.2 && ext.spPressureDeltaPref < 0) {
+  // Moderate pre-frontal pressure drop synergy ONLY when NOT in storm core
+  if (!flags.isStormCore && ext.pressureDelta3h <= -1.2 && ext.spPressureDeltaPref < 0) {
     factors.push({
       code: 'BAROMETRIC_DROP',
       direction: 'up',
@@ -215,7 +303,7 @@ function explainSpeciesFactors(ext: ExtractedSpeciesFeatures): MlFactorContribut
     });
   }
 
-  if (ext.reefCue >= 0.65) {
+  if (ext.reefCue >= 0.65 && !flags.isSurfTurbulence) {
     factors.push({
       code: 'REEF_STRUCTURE',
       direction: 'up',
@@ -245,8 +333,10 @@ function explainSpeciesFactors(ext: ExtractedSpeciesFeatures): MlFactorContribut
 }
 
 function applySafetyCap(envScore: number, biteScore: number): { conditionScore: number; isCapped: boolean } {
+  const sEnv = Math.round(safeFinite(envScore, 0, 0, 100));
+  const sBite = Math.round(safeFinite(biteScore, 0, 0, 100));
   const dummyBite = {
-    totalScore: biteScore,
+    totalScore: sBite,
     mulScore: 0,
     windScore: 0,
     tempScore: 0,
@@ -255,17 +345,17 @@ function applySafetyCap(envScore: number, biteScore: number): { conditionScore: 
     verdict: '',
   };
   const dummyEnv = {
-    totalScore: envScore,
-    windScore: envScore,
-    waveScore: envScore,
-    currentScore: envScore,
-    weatherScore: envScore,
+    totalScore: sEnv,
+    windScore: sEnv,
+    waveScore: sEnv,
+    currentScore: sEnv,
+    weatherScore: sEnv,
     rainPenalty: 0,
     tempComfortPenalty: 0,
     windClass: 'TAILWIND' as const,
     windLabel: '',
     dominantPenalty: 'NONE' as const,
-    isHazardOverride: envScore <= 35,
+    isHazardOverride: sEnv <= 35,
     windSpeedMs: 0,
     windGustMs: 0,
     waveHeightM: 0,
@@ -273,29 +363,44 @@ function applySafetyCap(envScore: number, biteScore: number): { conditionScore: 
     currentVelocityMs: 0,
   };
   const res = calculateFishingCondition(dummyEnv, dummyBite);
-  return { conditionScore: res.conditionScore, isCapped: res.isCapped };
+  return {
+    conditionScore: Math.round(safeFinite(res.conditionScore, 0, 0, 100)),
+    isCapped: Boolean(res.isCapped),
+  };
 }
 
 export function inferPointMl(
   bundle: ExFishMlBundle | null,
   input: MlPointEnvInput
 ): MlPointInferenceResult {
-  const region = classifyKrCoastRegion(input.spot.lat, input.spot.lng);
+  const { safeWeather, safeMarine, safeTide, safeDepthM } = sanitizeInputForMl(input);
+  const safeInput: MlPointEnvInput = {
+    ...input,
+    weather: safeWeather,
+    marine: safeMarine,
+    tide: safeTide,
+    actualDepthM: safeDepthM,
+  };
+
+  const region = classifyKrCoastRegion(safeInput.spot.lat, safeInput.spot.lng);
   const selectedSpecies = selectActiveSpeciesForPoint({
-    spot: input.spot,
-    sst: input.marine.seaSurfaceTemp,
-    targetDate: input.targetDate,
-    depthM: input.hydro?.depthM ?? input.actualDepthM,
-    favoriteSpecies: input.favoriteSpecies,
-    candidateSpeciesPool: input.candidateSpeciesPool,
-    maxActiveSpecies: input.maxActiveSpecies ?? 5,
+    spot: safeInput.spot,
+    sst: safeMarine.seaSurfaceTemp,
+    targetDate: safeInput.targetDate,
+    depthM: safeDepthM,
+    favoriteSpecies: safeInput.favoriteSpecies,
+    candidateSpeciesPool: safeInput.candidateSpeciesPool,
+    maxActiveSpecies: safeInput.maxActiveSpecies ?? 5,
   });
 
-  const env = calculateEnvironmentScore(input.spot, input.weather, input.marine);
+  const env = calculateEnvironmentScore(safeInput.spot, safeWeather, safeMarine);
+  const safeEnvTotal = Math.round(safeFinite(env.totalScore, 0, 0, 100));
   const isFallback = bundle === null;
 
   const speciesResults: MlSpeciesInferenceResult[] = selectedSpecies.map((name) => {
-    const ext = extractSpeciesFeatureVector(name, input);
+    const ext = extractSpeciesFeatureVector(name, safeInput);
+    const flags = detectExceptionalFlags(ext);
+
     if (!bundle) {
       const fallbackHit = Math.round(clamp(sigmoid((ext.detSpeciesScore - 54) / 14.5) * 100, 1, 99));
       return {
@@ -307,13 +412,14 @@ export function inferPointMl(
         isTempStress: ext.isTempStress,
         isStrictlyInactive: ext.isStrictlyInactive,
         isColdWaterShock: ext.coldWater.isColdWaterShock,
-        factors: explainSpeciesFactors(ext),
+        factors: explainSpeciesFactors(ext, flags),
       };
     }
 
     const raw = predictRawFromBundle(bundle, ext.features, ext.region);
-    let mlScore = clamp(Math.round(ext.detSpeciesScore + raw.deltaBiteRaw), 0, 100);
-    let hitProb = raw.hitProb;
+    const deltaRaw = safeFinite(raw.deltaBiteRaw, 0, -45, 35);
+    let mlScore = clamp(Math.round(ext.detSpeciesScore + deltaRaw), 0, 100);
+    let hitProb = safeFinite(raw.hitProb, 0.5, 0, 1);
 
     // Ecological Guard 1: East Sea summer cold-water thermal shock damping
     if (ext.coldWater.isColdWaterShock) {
@@ -322,13 +428,48 @@ export function inferPointMl(
       hitProb *= ext.coldWater.bitePenaltyMultiplier;
     }
 
-    // Ecological Guard 2: Strict inactive day/night lock
+    // Exceptional Guard 2: Typhoon / explosive pressure-core suppression
+    if (flags.isStormCore) {
+      const stormCap = Math.max(15, Math.round(ext.detSpeciesScore * 0.55));
+      mlScore = Math.min(mlScore, stormCap);
+      hitProb *= 0.52;
+    }
+
+    // Exceptional Guard 3: Extreme flood washout suppression (even brackish-tolerant species)
+    if (flags.isFloodWashout) {
+      const floodCap = Math.max(15, Math.min(42, Math.round(ext.detSpeciesScore * 0.55)));
+      mlScore = Math.min(mlScore, floodCap);
+      hitProb *= 0.52;
+    }
+
+    // Exceptional Guard 4: Summer heatwave hypoxia in stagnant inner harbor
+    if (flags.isHeatwaveHypoxia) {
+      const hypoxiaCap = Math.max(14, Math.round(ext.detSpeciesScore * 0.65));
+      mlScore = Math.min(mlScore, hypoxiaCap);
+      hitProb *= 0.62;
+    }
+
+    // Exceptional Guard 5: Winter Siberian cold-snap in shallow water
+    if (flags.isWinterColdSnap) {
+      const snapCap = Math.max(12, Math.round(ext.detSpeciesScore * 0.65));
+      mlScore = Math.min(mlScore, snapCap);
+      hitProb *= 0.62;
+    }
+
+    // Exceptional Guard 6: Long-period high swell / shallow surf turbulence
+    if (flags.isSurfTurbulence) {
+      const surfCap = Math.max(15, Math.round(ext.detSpeciesScore * 0.72));
+      mlScore = Math.min(mlScore, surfCap);
+      hitProb *= 0.70;
+    }
+
+    // Ecological Guard 7: Strict inactive day/night lock
     if (ext.isStrictlyInactive) {
       mlScore = Math.min(mlScore, 15);
       hitProb = Math.min(hitProb, 0.12);
     }
 
-    // Ecological Guard 3: Survival limit water temp shock lock
+    // Ecological Guard 8: Survival limit water temp shock lock
     if (ext.isTempStress) {
       mlScore = Math.min(mlScore, 10);
       hitProb = Math.min(hitProb, 0.08);
@@ -337,13 +478,13 @@ export function inferPointMl(
     return {
       speciesName: name,
       detScore: ext.detSpeciesScore,
-      mlDeltaRaw: Math.round(raw.deltaBiteRaw * 100) / 100,
-      mlScore,
-      hitProbPct: Math.round(clamp(hitProb * 100, 1, 99)),
+      mlDeltaRaw: Math.round(deltaRaw * 100) / 100,
+      mlScore: Math.round(safeFinite(mlScore, ext.detSpeciesScore, 0, 100)),
+      hitProbPct: Math.round(clamp(safeFinite(hitProb, 0.5, 0, 1) * 100, 1, 99)),
       isTempStress: ext.isTempStress,
       isStrictlyInactive: ext.isStrictlyInactive,
       isColdWaterShock: ext.coldWater.isColdWaterShock,
-      factors: explainSpeciesFactors(ext),
+      factors: explainSpeciesFactors(ext, flags),
     };
   });
 
@@ -352,8 +493,8 @@ export function inferPointMl(
   const detBiteScore = aggregateSpeciesBiteScore(detSorted);
   const mlBiteScore = isFallback ? detBiteScore : aggregateSpeciesBiteScore(mlSorted);
 
-  const detCond = applySafetyCap(env.totalScore, detBiteScore);
-  const mlCond = isFallback ? detCond : applySafetyCap(env.totalScore, mlBiteScore);
+  const detCond = applySafetyCap(safeEnvTotal, detBiteScore);
+  const mlCond = isFallback ? detCond : applySafetyCap(safeEnvTotal, mlBiteScore);
 
   const byMl = [...speciesResults].sort((a, b) => b.mlScore - a.mlScore);
   const topSpecies = byMl[0] ?? null;
@@ -371,7 +512,7 @@ export function inferPointMl(
     factorMap.set('SAFETY_CAP', {
       code: 'SAFETY_CAP',
       direction: 'down',
-      impact: Math.max(5, Math.round((env.totalScore + mlBiteScore) * 0.5 - mlCond.conditionScore)),
+      impact: Math.max(5, Math.round((safeEnvTotal + mlBiteScore) * 0.5 - mlCond.conditionScore)),
       label: '위험 기상·해상 안전 상한 캡',
     });
   }
@@ -387,14 +528,14 @@ export function inferPointMl(
     bundleVersion: bundle?.version ?? null,
     region,
     selectedSpecies,
-    detBiteScore,
-    mlBiteScore,
+    detBiteScore: Math.round(safeFinite(detBiteScore, 0, 0, 100)),
+    mlBiteScore: Math.round(safeFinite(mlBiteScore, 0, 0, 100)),
     detConditionScore: detCond.conditionScore,
     mlConditionScore: mlCond.conditionScore,
-    envScore: env.totalScore,
+    envScore: safeEnvTotal,
     isSafetyCapped: mlCond.isCapped,
     isColdWaterShock,
-    hitProbPct,
+    hitProbPct: Math.round(clamp(safeFinite(hitProbPct, 1, 1, 99), 1, 99)),
     topSpecies,
     speciesResults,
     topFactors,

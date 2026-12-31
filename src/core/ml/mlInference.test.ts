@@ -10,6 +10,7 @@ import type { FishingSpot, MarineData, TideDayInfo, WeatherData } from '../../ty
 
 const bundleGzPath = path.resolve(process.cwd(), 'public/models/exfish-ml-v1.json.gz');
 const parityFixturePath = path.resolve(process.cwd(), 'ml/tests/fixtures/ml_parity_1000.json');
+const parity2000FixturePath = path.resolve(process.cwd(), 'ml/tests/fixtures/ml_parity_2000.json');
 
 function loadRealBundle(): ExFishMlBundle {
   return JSON.parse(zlib.gunzipSync(fs.readFileSync(bundleGzPath)).toString('utf8'));
@@ -246,5 +247,207 @@ describe('mlInference (1,000-vector Python↔TS parity, invariants, Top 4~6, fal
     }
     const elapsedMs = performance.now() - t0;
     expect(elapsedMs).toBeLessThan(20);
+  });
+
+  it('matches Python across 2,000 normal+exceptional parity vectors (< 1e-4) and achieves low tail RMSE', () => {
+    const bundle = loadRealBundle();
+    const fixture = JSON.parse(fs.readFileSync(parity2000FixturePath, 'utf8'));
+    expect(fixture.samples).toHaveLength(2000);
+
+    let maxDeltaErr = 0;
+    let maxLogitErr = 0;
+    let maxProbErr = 0;
+    let excSqErr = 0;
+    let excCount = 0;
+    let detExcSqErr = 0;
+
+    for (const s of fixture.samples) {
+      const vec = (s.features as (number | null)[]).map((v) => (v === null ? Number.NaN : v));
+      const actual = predictRawFromBundle(bundle, vec, s.region as CoastRegion);
+      maxDeltaErr = Math.max(maxDeltaErr, Math.abs(actual.deltaBiteRaw - s.expected.deltaBiteRaw));
+      maxLogitErr = Math.max(maxLogitErr, Math.abs(actual.hitLogitRaw - s.expected.hitLogitRaw));
+      maxProbErr = Math.max(maxProbErr, Math.abs(actual.hitProb - s.expected.hitProb));
+
+      if (s.eventTag !== 'normal' && typeof s.trueDelta === 'number') {
+        excSqErr += (actual.deltaBiteRaw - s.trueDelta) ** 2;
+        detExcSqErr += (0 - s.trueDelta) ** 2;
+        excCount++;
+      }
+    }
+
+    expect(maxDeltaErr).toBeLessThan(1e-4);
+    expect(maxLogitErr).toBeLessThan(1e-4);
+    expect(maxProbErr).toBeLessThan(1e-4);
+    expect(excCount).toBe(1000);
+
+    const rmseExc = Math.sqrt(excSqErr / excCount);
+    const rmseDetExc = Math.sqrt(detExcSqErr / excCount);
+    expect(rmseExc).toBeLessThan(5.0);
+    expect(rmseExc).toBeLessThan(rmseDetExc * 0.5);
+  });
+
+  it('hardens typhoon storm-core suppression (never emits positive BAROMETRIC_DROP)', () => {
+    const bundle = loadRealBundle();
+    const normal = inferPointMl(
+      bundle,
+      makeBaseInput({
+        favoriteSpecies: ['농어'],
+        weather: {
+          ...makeBaseInput().weather,
+          pressureMslHpa: 1009,
+          pressureDelta3h: -2.0,
+          pressureDelta6h: -3.2,
+          windSpeed: 4.0,
+          windGust: 6.0,
+        },
+      })
+    );
+    const typhoon = inferPointMl(
+      bundle,
+      makeBaseInput({
+        favoriteSpecies: ['농어'],
+        weather: {
+          ...makeBaseInput().weather,
+          pressureMslHpa: 985,
+          pressureDelta3h: -5.8,
+          pressureDelta6h: -10.5,
+          windSpeed: 15.0,
+          windGust: 20.0,
+        },
+        marine: {
+          ...makeBaseInput().marine,
+          waveHeight: 2.6,
+          wavePeriod: 10.5,
+        },
+      })
+    );
+    expect(typhoon.topFactors.some((f) => f.code === 'BAROMETRIC_DROP')).toBe(false);
+    expect(typhoon.topFactors.some((f) => f.code === 'STORM_CORE_SUPPRESSION' && f.direction === 'down')).toBe(true);
+    expect(typhoon.isSafetyCapped).toBe(true);
+    expect(typhoon.mlBiteScore).toBeLessThan(normal.mlBiteScore - 15);
+  });
+
+  it('suppresses extreme flood washout even for brackish-tolerant species', () => {
+    const bundle = loadRealBundle();
+    const res = inferPointMl(
+      bundle,
+      makeBaseInput({
+        favoriteSpecies: ['농어'],
+        weather: {
+          ...makeBaseInput().weather,
+          precip24hMm: 85,
+          precip72hMm: 160,
+        },
+        hydro: {
+          openness1000m: 0.55,
+          harborConstrictionIdx: 0.25,
+          waterExchangeIdx: 0.65,
+          freshwaterPlumeIdx: 0.85,
+          dischargeAnomalyRatio: 8.0,
+          depthM: 6.0,
+          reefCue: 0.4,
+        },
+      })
+    );
+    expect(res.topFactors.some((f) => f.code === 'FLOOD_WASHOUT')).toBe(true);
+    expect(res.topFactors.some((f) => f.code === 'BRACKISH_EDGE_BONUS')).toBe(false);
+    expect(res.mlBiteScore).toBeLessThan(45);
+  });
+
+  it('detects summer heatwave hypoxia in stagnant inner harbor vs flushed open water', () => {
+    const bundle = loadRealBundle();
+    const stagnant = inferPointMl(
+      bundle,
+      makeBaseInput({
+        favoriteSpecies: ['우럭'],
+        marine: { ...makeBaseInput().marine, seaSurfaceTemp: 29.5 },
+        hydro: { openness1000m: 0.2, harborConstrictionIdx: 0.85, waterExchangeIdx: 0.15, depthM: 5.0, reefCue: 0.4 },
+      })
+    );
+    const flushed = inferPointMl(
+      bundle,
+      makeBaseInput({
+        favoriteSpecies: ['우럭'],
+        marine: { ...makeBaseInput().marine, seaSurfaceTemp: 29.5 },
+        hydro: { openness1000m: 0.85, harborConstrictionIdx: 0.12, waterExchangeIdx: 0.85, depthM: 5.0, reefCue: 0.4 },
+      })
+    );
+    expect(stagnant.topFactors.some((f) => f.code === 'HEATWAVE_HYPOXIA')).toBe(true);
+    expect(stagnant.mlBiteScore).toBeLessThanOrEqual(flushed.mlBiteScore);
+  });
+
+  it('applies winter shallow cold-snap guard vs deep water buffer', () => {
+    const bundle = loadRealBundle();
+    const shallow = inferPointMl(
+      bundle,
+      makeBaseInput({
+        favoriteSpecies: ['감성돔'],
+        targetDate: new Date(2026, 0, 15, 14, 0, 0),
+        actualDepthM: 2.5,
+        weather: { ...makeBaseInput().weather, temp: -7.0, apparentTemp: -11.0 },
+        marine: { ...makeBaseInput().marine, seaSurfaceTemp: 11.0 },
+        coldWater: { sstObsDelta24h: -3.2, sstObsMinusModel: -2.0, ekmanUpwellingIdx48h: 0.2 },
+        hydro: { openness1000m: 0.5, harborConstrictionIdx: 0.25, waterExchangeIdx: 0.55, depthM: 2.5, reefCue: 0.4 },
+      })
+    );
+    const deep = inferPointMl(
+      bundle,
+      makeBaseInput({
+        favoriteSpecies: ['감성돔'],
+        targetDate: new Date(2026, 0, 15, 14, 0, 0),
+        actualDepthM: 12.0,
+        weather: { ...makeBaseInput().weather, temp: -7.0, apparentTemp: -11.0 },
+        marine: { ...makeBaseInput().marine, seaSurfaceTemp: 11.0 },
+        coldWater: { sstObsDelta24h: -3.2, sstObsMinusModel: -2.0, ekmanUpwellingIdx48h: 0.2 },
+        hydro: { openness1000m: 0.5, harborConstrictionIdx: 0.25, waterExchangeIdx: 0.55, depthM: 12.0, reefCue: 0.4 },
+      })
+    );
+    expect(shallow.topFactors.some((f) => f.code === 'WINTER_COLD_SNAP')).toBe(true);
+    expect(shallow.mlBiteScore).toBeLessThan(deep.mlBiteScore);
+  });
+
+  it('applies shallow surf-turbulence guard on long-period high swell', () => {
+    const bundle = loadRealBundle();
+    const res = inferPointMl(
+      bundle,
+      makeBaseInput({
+        favoriteSpecies: ['광어'],
+        actualDepthM: 3.0,
+        marine: { ...makeBaseInput().marine, waveHeight: 2.1, wavePeriod: 9.5 },
+        hydro: { openness1000m: 0.75, harborConstrictionIdx: 0.15, waterExchangeIdx: 0.75, depthM: 3.0, reefCue: 0.4 },
+      })
+    );
+    expect(res.topFactors.some((f) => f.code === 'SURF_TURBULENCE')).toBe(true);
+  });
+
+  it('handles adversarial malformed sensor inputs without NaN/throw', () => {
+    const bundle = loadRealBundle();
+    const res = inferPointMl(
+      bundle,
+      makeBaseInput({
+        weather: {
+          ...makeBaseInput().weather,
+          temp: Number.NaN,
+          windSpeed: Number.POSITIVE_INFINITY,
+          windGust: -10,
+          pressureMslHpa: 0,
+        },
+        marine: {
+          seaSurfaceTemp: Number.NaN,
+          waveHeight: -3,
+          waveDirection: Number.NaN,
+          wavePeriod: -2,
+          currentVelocity: Number.NaN,
+          currentDirection: Number.NaN,
+        },
+        tide: { ...makeBaseInput().tide, hourlyCurve: [] },
+      })
+    );
+    expect(Number.isFinite(res.mlBiteScore)).toBe(true);
+    expect(Number.isFinite(res.mlConditionScore)).toBe(true);
+    expect(res.mlBiteScore).toBeGreaterThanOrEqual(0);
+    expect(res.mlBiteScore).toBeLessThanOrEqual(100);
+    expect(res.hitProbPct).toBeGreaterThanOrEqual(1);
+    expect(res.hitProbPct).toBeLessThanOrEqual(99);
   });
 });

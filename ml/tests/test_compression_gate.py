@@ -31,6 +31,7 @@ BUNDLE_GZ_PATH = ROOT / "public" / "models" / "exfish-ml-v1.json.gz"
 BUNDLE_META_PATH = ROOT / "public" / "models" / "exfish-ml-v1.meta.json"
 REPORT_PATH = ROOT / "ml" / "reports" / "benchmark.md"
 PARITY_FIXTURE_PATH = ROOT / "ml" / "tests" / "fixtures" / "ml_parity_1000.json"
+PARITY_2000_PATH = ROOT / "ml" / "tests" / "fixtures" / "ml_parity_2000.json"
 
 
 class TestCompressionAndParityGate(unittest.TestCase):
@@ -119,11 +120,42 @@ class TestCompressionAndParityGate(unittest.TestCase):
         self.assertEqual(len(bundle["featureNames"]), 45)
 
         report = REPORT_PATH.read_text(encoding="utf-8")
-        for needle in ("LightGBM", "XGBoost", "ResMLP", "Hier-GAM", "Stacking Oracle", "Regional Split Gate"):
+        for needle in (
+            "LightGBM",
+            "XGBoost",
+            "ResMLP",
+            "Hier-GAM",
+            "Stacking Oracle",
+            "Regional Split Gate",
+            "400,000",
+            "16",
+            "Exceptional-Event Slice Error",
+            "east_cold_shock",
+            "typhoon_storm",
+            "flood_washout",
+            "heatwave_hypoxia",
+            "winter_cold_snap",
+            "surf_churn",
+        ):
             self.assertIn(needle, report)
 
         parity = json.loads(PARITY_FIXTURE_PATH.read_text(encoding="utf-8"))
         self.assertEqual(len(parity["samples"]), 1000)
+
+        self.assertTrue(PARITY_2000_PATH.exists(), "Missing ml/tests/fixtures/ml_parity_2000.json")
+        parity2k = json.loads(PARITY_2000_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(len(parity2k["samples"]), 2000)
+        event_tags = {s["eventTag"] for s in parity2k["samples"]}
+        for ev in (
+            "normal",
+            "east_cold_shock",
+            "typhoon_storm",
+            "flood_washout",
+            "heatwave_hypoxia",
+            "winter_cold_snap",
+            "surf_churn",
+        ):
+            self.assertIn(ev, event_tags)
 
 
 if __name__ == "__main__":

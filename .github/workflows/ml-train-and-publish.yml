@@ -8,7 +8,7 @@ on:
       n_samples:
         description: 'Number of pretraining samples'
         required: false
-        default: '160000'
+        default: '400000'
       archive_mode:
         description: 'Environmental archive mode (live or synthetic-fallback)'
         required: false
@@ -59,7 +59,7 @@ jobs:
 
       - name: Generate multivariate pretraining dataset
         run: |
-          N_SAMPLES="${{ github.event.inputs.n_samples || '160000' }}"
+          N_SAMPLES="${{ github.event.inputs.n_samples || '400000' }}"
           python ml/sim/generate_pretrain_dataset.py --n-samples "$N_SAMPLES"
 
       - name: Run 4-model CV benchmark & compress/export bundle

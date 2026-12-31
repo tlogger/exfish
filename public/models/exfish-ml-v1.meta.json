@@ -1,19 +1,21 @@
 {
-  "version": "exfish-ml-v1.0.0",
+  "version": "exfish-ml-v1.1.0",
   "schemaVersion": 1,
   "fileName": "exfish-ml-v1.json.gz",
-  "sha256": "59006e1f2435ad90c3c4c4c5ffe6b40f629ee280f89f9e61f4e784dc7bad8ba9",
-  "rawBytes": 75204,
-  "gzipBytes": 20406,
+  "sha256": "7983dded5216a0c229aa15dd899cac6da91862385d9ef98f13146f6f14dfa20b",
+  "rawBytes": 153534,
+  "gzipBytes": 42129,
   "selectedStrategy": "lgbm_only",
   "featureCount": 45,
   "metrics": {
-    "rmse": 3.0978,
-    "brier": 0.07578,
-    "auc": 0.93738,
-    "ece": 0.00336,
-    "oracleBrier": 0.07543,
-    "brierDelta": 0.00035
+    "rmse": 3.0635,
+    "mae": 2.106,
+    "p95": 6.3377,
+    "brier": 0.07126,
+    "auc": 0.93605,
+    "ece": 0.00169,
+    "oracleBrier": 0.0711,
+    "brierDelta": 0.00016
   },
-  "trainedAt": "2026-12-31T06:48:37Z"
+  "trainedAt": "2026-12-31T07:03:45Z"
 }

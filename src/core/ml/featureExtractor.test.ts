@@ -116,4 +116,45 @@ describe('featureExtractor (45 canonical features parity)', () => {
     expect(res.features[idx]).toBeGreaterThan(0.6);
     expect(res.coldWater.isColdWaterShock).toBe(true);
   });
+
+  it('sanitizes malformed/NaN/Infinity sensor inputs so required features 0..42 remain finite', () => {
+    const res = extractSpeciesFeatureVector('우럭', {
+      spot: makeSpot(36.85, 129.42),
+      weather: {
+        ...weather,
+        temp: Number.NaN,
+        apparentTemp: Number.POSITIVE_INFINITY,
+        windSpeed: Number.POSITIVE_INFINITY,
+        windGust: -10,
+        windDirection: Number.NaN,
+        pressureMslHpa: 0,
+        pressureDelta3h: Number.NaN,
+        pressureDelta6h: Number.NEGATIVE_INFINITY,
+        precip24hMm: -5,
+        precip72hMm: Number.NaN,
+        cloudCoverPct: 180,
+      },
+      marine: {
+        seaSurfaceTemp: Number.NaN,
+        waveHeight: -3,
+        waveDirection: Number.NaN,
+        wavePeriod: -1,
+        currentVelocity: Number.NaN,
+        currentDirection: Number.NaN,
+      },
+      tide: {
+        ...tide,
+        mulNumber: Number.NaN,
+        hourlyCurve: [],
+      },
+      targetDate: new Date(2026, 7, 10, 18, 30, 0),
+    });
+
+    for (let i = 0; i < 43; i++) {
+      expect(Number.isFinite(res.features[i]), `col ${i} (${CANONICAL_FEATURE_NAMES[i]}) not finite`).toBe(true);
+    }
+    // Optional tackle features stay NaN when omitted
+    expect(Number.isNaN(res.features[43])).toBe(true);
+    expect(Number.isNaN(res.features[44])).toBe(true);
+  });
 });

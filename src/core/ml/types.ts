@@ -120,6 +120,11 @@ export interface MlPointEnvInput {
 export interface MlFactorContribution {
   code:
     | 'COLD_WATER_SHOCK'
+    | 'STORM_CORE_SUPPRESSION'
+    | 'FLOOD_WASHOUT'
+    | 'HEATWAVE_HYPOXIA'
+    | 'WINTER_COLD_SNAP'
+    | 'SURF_TURBULENCE'
     | 'HARBOR_STAGNATION'
     | 'WATER_EXCHANGE_BOOST'
     | 'FRESHWATER_PLUME'
