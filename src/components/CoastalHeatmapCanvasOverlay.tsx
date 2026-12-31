@@ -5,6 +5,10 @@ import type { HeatmapReachOption, UiLocale, UiMode } from '../core/config/countr
 import { useMlBundle } from '../core/ml/useMlBundle';
 import type { MlColdWaterContext } from '../core/ml/types';
 import { fetchWaterFeaturesForBounds } from '../core/geometry/waterTileLoader';
+import {
+  ensureTerrainChunksForBounds,
+  getRegisteredTerrainChunksForBounds,
+} from '../core/geometry/terrainFeatureStore';
 import type { EstuaryDischargeMap, EstuaryMouth } from '../core/geometry/coastlineHydroEngine';
 import krEstuariesRaw from '../data/krEstuaries.json';
 import { computeApproxViewportBounds } from '../utils/mapCoordSync';
@@ -221,7 +225,10 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
           neLat: rawBounds.maxLat,
           neLng: rawBounds.maxLng,
         };
-        const waterFeatures = await fetchWaterFeaturesForBounds(bounds, 14, 6);
+        const [waterFeatures] = await Promise.all([
+          fetchWaterFeaturesForBounds(bounds, 14, 6),
+          ensureTerrainChunksForBounds(bounds),
+        ]);
         if (cancelled || mySeq !== initSeqRef.current) return;
 
         if (waterFeatures.length === 0) {
@@ -233,6 +240,7 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
           return;
         }
 
+        const terrainChunks = getRegisteredTerrainChunksForBounds(bounds);
         const res = await client.initViewport({
           waterFeatures,
           bounds,
@@ -243,6 +251,7 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
           prohibitedZones,
           excludeProhibited: true,
           estuaries: KR_ESTUARIES,
+          terrainChunks,
         });
         if (cancelled || mySeq !== initSeqRef.current) return;
 

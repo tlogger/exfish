@@ -6,17 +6,30 @@
 import { calculateSingleSpeciesScore } from '../../utils/biteScore';
 import { calculateEnvironmentScore } from '../../utils/fishingCondition';
 import { resolveCastCenterDeg } from '../../utils/spotComparison';
-import { SPECIES_ENCYCLOPEDIA, type CoastRegion } from '../../utils/speciesDatabase';
+import { SPECIES_ENCYCLOPEDIA } from '../../utils/speciesDatabase';
+import type { JpEcoregion } from '../../data/jpSpeciesDatabase';
 import { computeColdWaterStress, type ColdWaterStressResult } from '../../utils/upwellingApi';
 import { getRegionMonthPresence, getSpeciesEcologyVector } from '../ecology/speciesEcologyVectors';
-import { classifyKrCoastRegion } from './speciesSelector';
-import type { MlPointEnvInput } from './types';
+import {
+  getJpRegionMonthPresence,
+  getJpSpeciesEcologyVector,
+} from '../ecology/speciesEcologyVectorsJp';
+import {
+  classifyMlCoastRegion,
+  findJpSpeciesEntry,
+  jpEntryToSpeciesEcology,
+} from './speciesSelector';
+import type { MlCoastRegion, MlPointEnvInput } from './types';
 
-export const REGION_TO_ID: Record<CoastRegion, number> = {
+export const REGION_TO_ID: Record<MlCoastRegion, number> = {
   WEST: 0,
   SOUTH: 1,
   EAST: 2,
   JEJU: 3,
+  JP_NORTH: 4,
+  JP_CENTRAL: 5,
+  JP_WEST: 6,
+  JP_OKINAWA: 7,
 };
 
 export const CANONICAL_FEATURE_NAMES = [
@@ -76,7 +89,7 @@ export const CANONICAL_FEATURE_NAMES = [
 
 export interface ExtractedSpeciesFeatures {
   features: number[];
-  region: CoastRegion;
+  region: MlCoastRegion;
   month: number;
   detSpeciesScore: number;
   detTempRatio: number;
@@ -215,13 +228,38 @@ export function extractSpeciesFeatureVector(
   const now = input.targetDate ?? new Date();
   const hour = now.getHours();
   const month = now.getMonth() + 1;
-  const region = classifyKrCoastRegion(spot.lat, spot.lng);
+  const geo = classifyMlCoastRegion(spot.lat, spot.lng);
+  const region = geo.region;
   const regionId = REGION_TO_ID[region];
+  const isJp = geo.waterDomain === 'JP';
 
-  const species =
-    SPECIES_ENCYCLOPEDIA[speciesName] ??
-    SPECIES_ENCYCLOPEDIA['우럭'];
-  const spVec = getSpeciesEcologyVector(species.name);
+  const jpEntry = isJp ? findJpSpeciesEntry(speciesName) : undefined;
+  const species = isJp
+    ? jpEntry
+      ? jpEntryToSpeciesEcology(jpEntry)
+      : {
+          name: speciesName,
+          scientificName: 'Actinopterygii sp.',
+          category: 'PELAGIC' as const,
+          categoryName: 'PELAGIC',
+          description: speciesName,
+          bottomType: 'MIXED' as const,
+          bottomName: 'MIXED',
+          activityPeriod: 'CREPUSCULAR' as const,
+          activityName: 'CREPUSCULAR',
+          tempRange: { min: 10, optMin: 15, optMax: 23, max: 28 },
+          peakMonths: [4, 5, 6, 9, 10, 11],
+          currentPref: 'MODERATE' as const,
+          currentPrefName: 'MODERATE',
+          waterLayer: 'MID' as const,
+          recommendedBait: '',
+        }
+    : SPECIES_ENCYCLOPEDIA[speciesName] ?? SPECIES_ENCYCLOPEDIA['우럭'];
+  const spVec = isJp
+    ? jpEntry
+      ? getJpSpeciesEcologyVector(jpEntry.canonicalId)
+      : undefined
+    : getSpeciesEcologyVector(species.name);
 
   const detSp = calculateSingleSpeciesScore(
     species,
@@ -253,9 +291,11 @@ export function extractSpeciesFeatureVector(
 
   const sstObsDelta24h = safeFinite(input.coldWater?.sstObsDelta24h, 0, -15, 15);
   const sstObsMinusModel = safeFinite(input.coldWater?.sstObsMinusModel, sstObsDelta24h * 0.65, -15, 15);
-  const ekmanUpwellingIdx48h = safeFinite(input.coldWater?.ekmanUpwellingIdx48h, 0, 0, 10);
+  const ekmanUpwellingIdx48h = isJp
+    ? 0
+    : safeFinite(input.coldWater?.ekmanUpwellingIdx48h, 0, 0, 10);
   const coldWater = computeColdWaterStress({
-    region,
+    region: isJp ? 'SOUTH' : (region as 'WEST' | 'SOUTH' | 'EAST' | 'JEJU'),
     month,
     sstObsDelta24h,
     sstObsMinusModel,
@@ -289,7 +329,11 @@ export function extractSpeciesFeatureVector(
   const cloudCoverPct = safeWeather.cloudCoverPct ?? 40;
 
   const angle = (2 * Math.PI * (month - 1)) / 12;
-  const prior = getRegionMonthPresence(species.name, region, month);
+  const prior = isJp
+    ? jpEntry
+      ? getJpRegionMonthPresence(jpEntry.canonicalId, region as JpEcoregion, month)
+      : 0.35
+    : getRegionMonthPresence(species.name, region as 'WEST' | 'SOUTH' | 'EAST' | 'JEJU', month);
   const spHarborTolerance = spVec?.harborTolerance ?? 0.5;
   const spExchangeSensitivity = spVec?.exchangeSensitivity ?? 0.2;
   const spTurbidityPref = spVec?.turbidityPref ?? 0.0;

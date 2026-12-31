@@ -11,8 +11,9 @@ import { computeEkmanUpwelling48h } from '../../utils/upwellingApi';
 import { fetchRiverDischargeData } from '../../utils/weatherApi';
 import { haversineDistanceMeters } from '../../utils/zoneSpatial';
 import type { EstuaryDischargeMap } from '../geometry/coastlineHydroEngine';
-import { classifyKrCoastRegion } from './speciesSelector';
-import type { MlColdWaterContext, MlHydroContext } from './types';
+import { resolveTerrainFeatures } from '../geometry/terrainFeatureStore';
+import { classifyMlCoastRegion } from './speciesSelector';
+import type { MlCoastRegion, MlColdWaterContext, MlHydroContext } from './types';
 
 export interface NearbyEstuary {
   id: string;
@@ -42,7 +43,7 @@ export interface LiveEstuaryFetchResult {
 }
 
 export interface LiveMlEnvContextResult {
-  region: CoastRegion;
+  region: MlCoastRegion;
   coldWater: MlColdWaterContext;
   estuarySummary: LiveEstuarySummary | null;
   dischargeByEstuaryId: EstuaryDischargeMap;
@@ -255,15 +256,18 @@ export function useLiveMlEnvContext(
 ): LiveMlEnvContextResult {
   const safeLat = typeof lat === 'number' && Number.isFinite(lat) ? lat : 35.1;
   const safeLng = typeof lng === 'number' && Number.isFinite(lng) ? lng : 129.0;
-  const region = React.useMemo(
-    () => classifyKrCoastRegion(safeLat, safeLng),
+  const geo = React.useMemo(
+    () => classifyMlCoastRegion(safeLat, safeLng),
     [safeLat, safeLng]
   );
+  const region = geo.region;
 
   const coldWater = React.useMemo<MlColdWaterContext>(() => {
-    if (!enabled) return { ekmanUpwellingIdx48h: 0, sstObsDelta24h: 0 };
-    return resolveColdWaterFromWeather(region, weather, marine, targetOffsetHours);
-  }, [enabled, region, weather, marine, targetOffsetHours]);
+    if (!enabled || geo.waterDomain !== 'KR') {
+      return { ekmanUpwellingIdx48h: 0, sstObsDelta24h: 0 };
+    }
+    return resolveColdWaterFromWeather(region as CoastRegion, weather, marine, targetOffsetHours);
+  }, [enabled, geo.waterDomain, region, weather, marine, targetOffsetHours]);
 
   const [estuaryState, setEstuaryState] = React.useState<{
     result: LiveEstuaryFetchResult;
@@ -277,6 +281,14 @@ export function useLiveMlEnvContext(
 
   React.useEffect(() => {
     if (!enabled || typeof lat !== 'number' || typeof lng !== 'number') {
+      return;
+    }
+
+    if (geo.waterDomain !== 'KR') {
+      setEstuaryState({
+        result: { dischargeByEstuaryId: {}, summary: null },
+        isLoading: false,
+      });
       return;
     }
 
@@ -320,16 +332,22 @@ export function useLiveMlEnvContext(
     return () => {
       cancelled = true;
     };
-  }, [enabled, lat, lng, coordKey]);
+  }, [enabled, geo.waterDomain, lat, lng, coordKey]);
 
   const hydroPatch = React.useMemo<Partial<MlHydroContext>>(() => {
+    const patch: Partial<MlHydroContext> = {};
     const s = estuaryState.result.summary;
-    if (!s) return {};
-    return {
-      freshwaterPlumeIdx: s.freshwaterPlumeIdx,
-      dischargeAnomalyRatio: s.dischargeAnomalyRatio,
-    };
-  }, [estuaryState.result.summary]);
+    if (s) {
+      patch.freshwaterPlumeIdx = s.freshwaterPlumeIdx;
+      patch.dischargeAnomalyRatio = s.dischargeAnomalyRatio;
+    }
+    const terrain = resolveTerrainFeatures(safeLat, safeLng);
+    if (terrain.source === 'chunk') {
+      patch.depthM = terrain.depthM;
+      patch.reefCue = terrain.reefCue;
+    }
+    return patch;
+  }, [estuaryState.result.summary, safeLat, safeLng]);
 
   return {
     region,

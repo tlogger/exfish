@@ -76,3 +76,16 @@
 | JEJU_SEOGWIPO | 24,620 | 3.1313 | 2.2038 | 0.08167 | 0.00555 |
 | JEJU_SEONGSAN | 24,571 | 3.1238 | 2.1719 | 0.08139 | 0.00406 |
 | JEJU_MOSEULPO | 24,355 | 3.1332 | 2.1606 | 0.07816 | 0.00393 |
+
+## JP Regional Adapters (v1.2.0 — Frozen KR Core + 4 JP Ecoregion Calibration)
+
+- **Bundle Size**: `42,259` bytes (`41.3 KB` gzip) / raw `150.2 KB`
+- **Bundle SHA-256 (gzip)**: `2072a212c3680ece16aec26a60456a0b8f536c301c003cd66714c4e2ff23772c`
+- **Bundle SHA-256 (raw)**: `e80ddf67897ef913509a93a45080298f694ad8fd1ec828ef4f1c429852728563`
+
+| JP Ecoregion | deltaBias | logitBias | RMSE Before → After | Brier Before → After | ECE Before → After |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| JP_NORTH | +1.4817 | +0.2499 | 5.8695 → 5.6794 | 0.17507 → 0.17117 | 0.06315 → 0.04417 |
+| JP_CENTRAL | +1.4000 | +0.2189 | 5.9745 → 5.8082 | 0.17624 → 0.17324 | 0.05709 → 0.04870 |
+| JP_WEST | +1.4503 | +0.1775 | 6.0869 → 5.9116 | 0.16926 → 0.16746 | 0.04298 → 0.02762 |
+| JP_OKINAWA | -0.3638 | +0.1173 | 5.6176 → 5.6058 | 0.17710 → 0.17604 | 0.04798 → 0.03725 |

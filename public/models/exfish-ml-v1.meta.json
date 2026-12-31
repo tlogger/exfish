@@ -1,10 +1,11 @@
 {
-  "version": "exfish-ml-v1.1.0",
+  "version": "exfish-ml-v1.2.0",
   "schemaVersion": 1,
   "fileName": "exfish-ml-v1.json.gz",
-  "sha256": "7983dded5216a0c229aa15dd899cac6da91862385d9ef98f13146f6f14dfa20b",
-  "rawBytes": 153534,
-  "gzipBytes": 42129,
+  "sha256": "2072a212c3680ece16aec26a60456a0b8f536c301c003cd66714c4e2ff23772c",
+  "rawSha256": "e80ddf67897ef913509a93a45080298f694ad8fd1ec828ef4f1c429852728563",
+  "rawBytes": 153817,
+  "gzipBytes": 42259,
   "selectedStrategy": "lgbm_only",
   "featureCount": 45,
   "metrics": {

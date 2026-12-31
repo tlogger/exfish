@@ -9,6 +9,10 @@ REGION_TO_ID: dict[str, int] = {
     "SOUTH": 1,
     "EAST": 2,
     "JEJU": 3,
+    "JP_NORTH": 4,
+    "JP_CENTRAL": 5,
+    "JP_WEST": 6,
+    "JP_OKINAWA": 7,
 }
 
 ID_TO_REGION: dict[int, str] = {v: k for k, v in REGION_TO_ID.items()}

@@ -3,7 +3,10 @@
  * (Python ml/train/bundle_infer.py 와 1:1 스키마 일치)
  */
 import type { CoastRegion } from '../../utils/speciesDatabase';
+import type { JpEcoregion } from '../../data/jpSpeciesDatabase';
 import type { FishingMethod, FishingSpot, MarineData, TideDayInfo, WeatherData } from '../../types';
+
+export type MlCoastRegion = CoastRegion | JpEcoregion;
 
 /**
  * 압축 트리 노드:
@@ -56,7 +59,7 @@ export interface ExFishMlBundle {
     a: number;
     b: number;
   };
-  regionalAdapters: Partial<Record<CoastRegion, RegionalAdapter>>;
+  regionalAdapters: Partial<Record<MlCoastRegion, RegionalAdapter>>;
   metrics: {
     rmse?: number;
     brier?: number;
@@ -72,6 +75,7 @@ export interface ExFishMlBundleMeta {
   schemaVersion: number;
   fileName: string;
   sha256: string;
+  rawSha256?: string;
   rawBytes: number;
   gzipBytes: number;
   selectedStrategy: string;
@@ -154,7 +158,7 @@ export interface MlSpeciesInferenceResult {
 export interface MlPointInferenceResult {
   isFallback: boolean;
   bundleVersion: string | null;
-  region: CoastRegion;
+  region: MlCoastRegion;
   selectedSpecies: string[];
   detBiteScore: number;
   mlBiteScore: number;

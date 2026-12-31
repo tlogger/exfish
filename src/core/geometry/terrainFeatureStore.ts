@@ -32,10 +32,40 @@ export interface TerrainChunk {
   data: Uint8Array; // length = rows * cols * 6
 }
 
+export interface TerrainManifestChunkEntry {
+  key: string;
+  region: string;
+  minLat: number;
+  minLng: number;
+  maxLat: number;
+  maxLng: number;
+  bytes: number;
+}
+
+export interface TerrainManifest {
+  version: string;
+  cellBytes: number;
+  chunkSizeDeg: number;
+  stepDeg: number;
+  rows: number;
+  cols: number;
+  chunks: TerrainManifestChunkEntry[];
+}
+
+export interface TerrainBounds {
+  swLat: number;
+  swLng: number;
+  neLat: number;
+  neLng: number;
+}
+
 export const TERRAIN_CELL_BYTES = 6;
 export const TERRAIN_CHUNK_SIZE_DEG = 0.25;
+const TERRAIN_MANIFEST_URL = '/terrain-features/manifest.json';
 
 const chunkCache = new Map<string, TerrainChunk>();
+let manifestCache: TerrainManifest | null = null;
+const inFlightChunkFetches = new Map<string, Promise<TerrainChunk | null>>();
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -116,6 +146,108 @@ export function registerTerrainChunk(key: string, chunk: TerrainChunk): void {
 
 export function clearTerrainFeatureCache(): void {
   chunkCache.clear();
+  manifestCache = null;
+  inFlightChunkFetches.clear();
+}
+
+export function parseTerrainChunkBinary(
+  entry: TerrainManifestChunkEntry,
+  buffer: ArrayBuffer,
+  manifest: Pick<TerrainManifest, 'stepDeg' | 'rows' | 'cols' | 'cellBytes'>
+): TerrainChunk {
+  const expectedBytes = manifest.rows * manifest.cols * manifest.cellBytes;
+  if (manifest.cellBytes !== TERRAIN_CELL_BYTES || buffer.byteLength !== expectedBytes) {
+    throw new Error(
+      `Invalid terrain chunk ${entry.key}: expected ${expectedBytes} bytes, got ${buffer.byteLength}`
+    );
+  }
+  return {
+    minLat: entry.minLat,
+    minLng: entry.minLng,
+    stepDeg: manifest.stepDeg,
+    rows: manifest.rows,
+    cols: manifest.cols,
+    data: new Uint8Array(buffer),
+  };
+}
+
+export async function fetchTerrainManifest(
+  fetchFn: (url: string) => Promise<Response> = (url) => fetch(url)
+): Promise<TerrainManifest | null> {
+  if (manifestCache) return manifestCache;
+  try {
+    const res = await fetchFn(TERRAIN_MANIFEST_URL);
+    if (!res.ok) return null;
+    const data = (await res.json()) as TerrainManifest;
+    if (!data || !Array.isArray(data.chunks) || data.cellBytes !== TERRAIN_CELL_BYTES) {
+      return null;
+    }
+    manifestCache = data;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function entryOverlapsBounds(e: TerrainManifestChunkEntry, b: TerrainBounds): boolean {
+  return !(e.maxLat < b.swLat || e.minLat > b.neLat || e.maxLng < b.swLng || e.minLng > b.neLng);
+}
+
+export async function ensureTerrainChunksForBounds(
+  bounds: TerrainBounds,
+  fetchFn: (url: string) => Promise<Response> = (url) => fetch(url)
+): Promise<number> {
+  const manifest = await fetchTerrainManifest(fetchFn);
+  if (!manifest) return 0;
+
+  const targets = manifest.chunks.filter((e) => entryOverlapsBounds(e, bounds));
+  if (targets.length === 0) return 0;
+
+  let loaded = 0;
+  await Promise.all(
+    targets.map(async (entry) => {
+      if (chunkCache.has(entry.key)) {
+        loaded += 1;
+        return;
+      }
+      let promise = inFlightChunkFetches.get(entry.key);
+      if (!promise) {
+        promise = (async () => {
+          try {
+            const res = await fetchFn(`/terrain-features/${entry.key}.bin`);
+            if (!res.ok) return null;
+            const buf = await res.arrayBuffer();
+            const chunk = parseTerrainChunkBinary(entry, buf, manifest);
+            chunkCache.set(entry.key, chunk);
+            return chunk;
+          } catch {
+            return null;
+          } finally {
+            inFlightChunkFetches.delete(entry.key);
+          }
+        })();
+        inFlightChunkFetches.set(entry.key, promise);
+      }
+      const res = await promise;
+      if (res) loaded += 1;
+    })
+  );
+
+  return loaded;
+}
+
+export function getRegisteredTerrainChunksForBounds(
+  bounds: TerrainBounds
+): Array<{ key: string; chunk: TerrainChunk }> {
+  const out: Array<{ key: string; chunk: TerrainChunk }> = [];
+  for (const [key, chunk] of chunkCache.entries()) {
+    const maxLat = chunk.minLat + chunk.rows * chunk.stepDeg;
+    const maxLng = chunk.minLng + chunk.cols * chunk.stepDeg;
+    if (!(maxLat < bounds.swLat || chunk.minLat > bounds.neLat || maxLng < bounds.swLng || chunk.minLng > bounds.neLng)) {
+      out.push({ key, chunk });
+    }
+  }
+  return out;
 }
 
 function fallbackSubstrateForSpotType(spotType?: SpotType): {

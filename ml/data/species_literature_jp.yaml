@@ -1,0 +1,369 @@
+# ExFish JP 25-Species Literature-Grounded Ecological Vectors (SSOT - Strictly Isolated from KR)
+# References:
+# - Fisheries Research and Education Agency (FRA, 水産研究・教育機構) Stock Assessment & Coastal Ecology
+# - Kuroshio / Oyashio / Seto Inland Sea / Ryukyu coastal angling seasonality literature
+#
+# IMPORTANT: Even for shared biological species (e.g., Lateolabrax japonicus, Sebastes schlegelii),
+# Japanese populations inhabit distinct oceanographic regimes (salinity, tidal range, current velocity,
+# Kuroshio/Oyashio fronts) and MUST remain isolated from ml/data/species_literature_kr.yaml.
+#
+# Field ranges:
+#   regionMonthPrior.{JP_NORTH,JP_CENTRAL,JP_WEST,JP_OKINAWA}: 12 floats in [0.0, 1.0] (Jan..Dec)
+#   harborTolerance: [0, 1]
+#   exchangeSensitivity: [-1, 1]
+#   turbidityPref: [-1, 1]
+#   salinitySensitivity: [0, 1]
+#   pressureDeltaPref: [-1, 1]
+#   thermalShockSensitivity: [0, 1]
+#   lureBaitAffinity.{LURE,SURF,FLOAT}: [0, 1]
+
+species:
+  lateolabrax_japonicus:
+    harborTolerance: 0.86
+    exchangeSensitivity: 0.58
+    turbidityPref: 0.52
+    salinitySensitivity: 0.14
+    pressureDeltaPref: -0.46
+    thermalShockSensitivity: 0.34
+    lureBaitAffinity: { LURE: 0.96, SURF: 0.42, FLOAT: 0.30 }
+    regionMonthPrior:
+      JP_NORTH: [0.06, 0.04, 0.08, 0.25, 0.58, 0.78, 0.82, 0.75, 0.88, 0.85, 0.52, 0.18]
+      JP_CENTRAL: [0.35, 0.28, 0.45, 0.68, 0.82, 0.76, 0.68, 0.62, 0.80, 0.94, 0.90, 0.62]
+      JP_WEST: [0.30, 0.24, 0.42, 0.65, 0.78, 0.72, 0.64, 0.58, 0.76, 0.90, 0.86, 0.58]
+      JP_OKINAWA: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+
+  trachurus_japonicus:
+    harborTolerance: 0.74
+    exchangeSensitivity: 0.48
+    turbidityPref: -0.22
+    salinitySensitivity: 0.62
+    pressureDeltaPref: -0.28
+    thermalShockSensitivity: 0.52
+    lureBaitAffinity: { LURE: 0.94, SURF: 0.20, FLOAT: 0.78 }
+    regionMonthPrior:
+      JP_NORTH: [0.05, 0.03, 0.05, 0.12, 0.35, 0.62, 0.78, 0.85, 0.88, 0.72, 0.38, 0.12]
+      JP_CENTRAL: [0.38, 0.28, 0.35, 0.55, 0.78, 0.88, 0.85, 0.78, 0.90, 0.96, 0.88, 0.62]
+      JP_WEST: [0.45, 0.35, 0.42, 0.60, 0.80, 0.88, 0.84, 0.76, 0.88, 0.94, 0.86, 0.66]
+      JP_OKINAWA: [0.04, 0.03, 0.03, 0.05, 0.06, 0.06, 0.05, 0.05, 0.05, 0.05, 0.04, 0.04]
+
+  sebastes_inermis:
+    harborTolerance: 0.82
+    exchangeSensitivity: 0.36
+    turbidityPref: -0.30
+    salinitySensitivity: 0.58
+    pressureDeltaPref: -0.22
+    thermalShockSensitivity: 0.42
+    lureBaitAffinity: { LURE: 0.95, SURF: 0.18, FLOAT: 0.68 }
+    regionMonthPrior:
+      JP_NORTH: [0.68, 0.62, 0.72, 0.85, 0.90, 0.76, 0.42, 0.28, 0.45, 0.68, 0.80, 0.76]
+      JP_CENTRAL: [0.85, 0.88, 0.92, 0.90, 0.74, 0.48, 0.20, 0.12, 0.22, 0.42, 0.68, 0.82]
+      JP_WEST: [0.88, 0.90, 0.94, 0.88, 0.70, 0.44, 0.18, 0.10, 0.18, 0.38, 0.65, 0.84]
+      JP_OKINAWA: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+
+  sepioteuthis_lessoniana:
+    harborTolerance: 0.42
+    exchangeSensitivity: 0.64
+    turbidityPref: -0.68
+    salinitySensitivity: 0.86
+    pressureDeltaPref: -0.38
+    thermalShockSensitivity: 0.78
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.05, FLOAT: 0.35 }
+    regionMonthPrior:
+      JP_NORTH: [0.00, 0.00, 0.00, 0.00, 0.00, 0.02, 0.05, 0.08, 0.12, 0.08, 0.02, 0.00]
+      JP_CENTRAL: [0.18, 0.12, 0.24, 0.56, 0.86, 0.82, 0.48, 0.36, 0.76, 0.96, 0.84, 0.44]
+      JP_WEST: [0.28, 0.20, 0.36, 0.70, 0.92, 0.88, 0.58, 0.46, 0.82, 0.96, 0.88, 0.54]
+      JP_OKINAWA: [0.78, 0.82, 0.88, 0.90, 0.85, 0.72, 0.56, 0.48, 0.58, 0.70, 0.78, 0.82]
+
+  sebastiscus_marmoratus:
+    harborTolerance: 0.92
+    exchangeSensitivity: 0.08
+    turbidityPref: 0.10
+    salinitySensitivity: 0.44
+    pressureDeltaPref: -0.14
+    thermalShockSensitivity: 0.30
+    lureBaitAffinity: { LURE: 0.94, SURF: 0.40, FLOAT: 0.38 }
+    regionMonthPrior:
+      JP_NORTH: [0.04, 0.03, 0.04, 0.06, 0.08, 0.10, 0.08, 0.06, 0.08, 0.08, 0.06, 0.04]
+      JP_CENTRAL: [0.84, 0.80, 0.86, 0.82, 0.68, 0.54, 0.42, 0.38, 0.48, 0.68, 0.86, 0.90]
+      JP_WEST: [0.88, 0.85, 0.88, 0.84, 0.70, 0.56, 0.44, 0.40, 0.52, 0.72, 0.88, 0.92]
+      JP_OKINAWA: [0.02, 0.02, 0.02, 0.02, 0.01, 0.01, 0.01, 0.01, 0.01, 0.02, 0.02, 0.02]
+
+  hexagrammos_otakii:
+    harborTolerance: 0.62
+    exchangeSensitivity: 0.44
+    turbidityPref: 0.05
+    salinitySensitivity: 0.48
+    pressureDeltaPref: -0.18
+    thermalShockSensitivity: 0.28
+    lureBaitAffinity: { LURE: 0.94, SURF: 0.62, FLOAT: 0.20 }
+    regionMonthPrior:
+      JP_NORTH: [0.58, 0.50, 0.58, 0.78, 0.92, 0.90, 0.72, 0.55, 0.72, 0.90, 0.95, 0.80]
+      JP_CENTRAL: [0.55, 0.48, 0.52, 0.68, 0.74, 0.62, 0.35, 0.22, 0.32, 0.56, 0.72, 0.68]
+      JP_WEST: [0.18, 0.14, 0.16, 0.22, 0.24, 0.18, 0.08, 0.05, 0.08, 0.14, 0.20, 0.22]
+      JP_OKINAWA: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+
+  sebastes_schlegelii:
+    harborTolerance: 0.66
+    exchangeSensitivity: 0.40
+    turbidityPref: 0.02
+    salinitySensitivity: 0.38
+    pressureDeltaPref: -0.32
+    thermalShockSensitivity: 0.24
+    lureBaitAffinity: { LURE: 0.96, SURF: 0.58, FLOAT: 0.25 }
+    regionMonthPrior:
+      JP_NORTH: [0.52, 0.42, 0.55, 0.82, 0.94, 0.92, 0.78, 0.62, 0.78, 0.94, 0.96, 0.78]
+      JP_CENTRAL: [0.18, 0.14, 0.18, 0.25, 0.28, 0.20, 0.08, 0.04, 0.08, 0.18, 0.24, 0.22]
+      JP_WEST: [0.04, 0.03, 0.04, 0.06, 0.06, 0.04, 0.01, 0.01, 0.02, 0.04, 0.05, 0.05]
+      JP_OKINAWA: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+
+  paralichthys_olivaceus:
+    harborTolerance: 0.24
+    exchangeSensitivity: 0.68
+    turbidityPref: -0.28
+    salinitySensitivity: 0.64
+    pressureDeltaPref: -0.26
+    thermalShockSensitivity: 0.58
+    lureBaitAffinity: { LURE: 0.96, SURF: 0.65, FLOAT: 0.15 }
+    regionMonthPrior:
+      JP_NORTH: [0.12, 0.08, 0.18, 0.42, 0.76, 0.88, 0.84, 0.72, 0.82, 0.92, 0.80, 0.36]
+      JP_CENTRAL: [0.42, 0.32, 0.44, 0.68, 0.86, 0.80, 0.56, 0.44, 0.68, 0.90, 0.94, 0.72]
+      JP_WEST: [0.40, 0.30, 0.40, 0.62, 0.80, 0.76, 0.52, 0.42, 0.64, 0.86, 0.88, 0.66]
+      JP_OKINAWA: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+
+  platycephalus_sp:
+    harborTolerance: 0.38
+    exchangeSensitivity: 0.46
+    turbidityPref: 0.26
+    salinitySensitivity: 0.34
+    pressureDeltaPref: -0.20
+    thermalShockSensitivity: 0.62
+    lureBaitAffinity: { LURE: 0.95, SURF: 0.52, FLOAT: 0.10 }
+    regionMonthPrior:
+      JP_NORTH: [0.02, 0.01, 0.02, 0.06, 0.18, 0.32, 0.45, 0.48, 0.40, 0.22, 0.08, 0.02]
+      JP_CENTRAL: [0.14, 0.10, 0.18, 0.44, 0.78, 0.92, 0.96, 0.94, 0.86, 0.66, 0.38, 0.18]
+      JP_WEST: [0.18, 0.14, 0.22, 0.48, 0.80, 0.92, 0.95, 0.94, 0.84, 0.64, 0.40, 0.20]
+      JP_OKINAWA: [0.04, 0.04, 0.05, 0.08, 0.10, 0.10, 0.10, 0.10, 0.08, 0.06, 0.05, 0.04]
+
+  seriola_quinqueradiata:
+    harborTolerance: 0.14
+    exchangeSensitivity: 0.88
+    turbidityPref: -0.42
+    salinitySensitivity: 0.78
+    pressureDeltaPref: -0.34
+    thermalShockSensitivity: 0.64
+    lureBaitAffinity: { LURE: 0.96, SURF: 0.25, FLOAT: 0.35 }
+    regionMonthPrior:
+      JP_NORTH: [0.18, 0.10, 0.12, 0.26, 0.58, 0.76, 0.80, 0.74, 0.86, 0.94, 0.86, 0.48]
+      JP_CENTRAL: [0.42, 0.28, 0.32, 0.52, 0.78, 0.82, 0.68, 0.58, 0.82, 0.95, 0.94, 0.72]
+      JP_WEST: [0.50, 0.34, 0.38, 0.56, 0.80, 0.84, 0.70, 0.62, 0.84, 0.96, 0.95, 0.76]
+      JP_OKINAWA: [0.02, 0.02, 0.02, 0.02, 0.02, 0.01, 0.01, 0.01, 0.01, 0.02, 0.02, 0.02]
+
+  seriola_dumerili:
+    harborTolerance: 0.12
+    exchangeSensitivity: 0.90
+    turbidityPref: -0.52
+    salinitySensitivity: 0.84
+    pressureDeltaPref: -0.28
+    thermalShockSensitivity: 0.74
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.10, FLOAT: 0.20 }
+    regionMonthPrior:
+      JP_NORTH: [0.00, 0.00, 0.00, 0.00, 0.02, 0.06, 0.12, 0.18, 0.20, 0.14, 0.04, 0.00]
+      JP_CENTRAL: [0.06, 0.04, 0.05, 0.14, 0.34, 0.68, 0.88, 0.94, 0.92, 0.78, 0.42, 0.16]
+      JP_WEST: [0.10, 0.06, 0.08, 0.20, 0.46, 0.78, 0.92, 0.96, 0.94, 0.82, 0.50, 0.22]
+      JP_OKINAWA: [0.35, 0.32, 0.38, 0.56, 0.74, 0.86, 0.90, 0.88, 0.84, 0.78, 0.62, 0.44]
+
+  seriola_lalandi:
+    harborTolerance: 0.08
+    exchangeSensitivity: 0.94
+    turbidityPref: -0.56
+    salinitySensitivity: 0.86
+    pressureDeltaPref: -0.32
+    thermalShockSensitivity: 0.72
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.08, FLOAT: 0.28 }
+    regionMonthPrior:
+      JP_NORTH: [0.02, 0.01, 0.02, 0.06, 0.18, 0.32, 0.38, 0.36, 0.42, 0.38, 0.18, 0.06]
+      JP_CENTRAL: [0.16, 0.12, 0.22, 0.48, 0.78, 0.82, 0.56, 0.44, 0.72, 0.90, 0.82, 0.42]
+      JP_WEST: [0.28, 0.20, 0.34, 0.66, 0.92, 0.90, 0.64, 0.52, 0.82, 0.96, 0.90, 0.56]
+      JP_OKINAWA: [0.06, 0.05, 0.06, 0.08, 0.08, 0.06, 0.04, 0.04, 0.05, 0.06, 0.06, 0.06]
+
+  trichiurus_lepturus:
+    harborTolerance: 0.58
+    exchangeSensitivity: 0.48
+    turbidityPref: -0.28
+    salinitySensitivity: 0.60
+    pressureDeltaPref: -0.36
+    thermalShockSensitivity: 0.70
+    lureBaitAffinity: { LURE: 0.96, SURF: 0.18, FLOAT: 0.84 }
+    regionMonthPrior:
+      JP_NORTH: [0.00, 0.00, 0.00, 0.00, 0.02, 0.06, 0.14, 0.24, 0.32, 0.26, 0.10, 0.02]
+      JP_CENTRAL: [0.18, 0.08, 0.06, 0.10, 0.22, 0.48, 0.78, 0.94, 0.98, 0.96, 0.82, 0.48]
+      JP_WEST: [0.22, 0.10, 0.08, 0.14, 0.28, 0.54, 0.82, 0.95, 0.98, 0.95, 0.84, 0.52]
+      JP_OKINAWA: [0.08, 0.06, 0.06, 0.08, 0.10, 0.10, 0.10, 0.10, 0.10, 0.10, 0.08, 0.08]
+
+  acanthopagrus_schlegelii:
+    harborTolerance: 0.82
+    exchangeSensitivity: 0.48
+    turbidityPref: 0.56
+    salinitySensitivity: 0.18
+    pressureDeltaPref: -0.40
+    thermalShockSensitivity: 0.46
+    lureBaitAffinity: { LURE: 0.88, SURF: 0.62, FLOAT: 0.96 }
+    regionMonthPrior:
+      JP_NORTH: [0.08, 0.05, 0.12, 0.38, 0.72, 0.86, 0.88, 0.84, 0.90, 0.82, 0.48, 0.16]
+      JP_CENTRAL: [0.46, 0.38, 0.56, 0.82, 0.92, 0.88, 0.80, 0.76, 0.86, 0.94, 0.86, 0.64]
+      JP_WEST: [0.52, 0.44, 0.62, 0.86, 0.94, 0.90, 0.82, 0.78, 0.88, 0.95, 0.88, 0.68]
+      JP_OKINAWA: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+
+  acanthopagrus_latus:
+    harborTolerance: 0.88
+    exchangeSensitivity: 0.36
+    turbidityPref: 0.62
+    salinitySensitivity: 0.12
+    pressureDeltaPref: -0.34
+    thermalShockSensitivity: 0.60
+    lureBaitAffinity: { LURE: 0.94, SURF: 0.55, FLOAT: 0.82 }
+    regionMonthPrior:
+      JP_NORTH: [0.00, 0.00, 0.00, 0.00, 0.02, 0.04, 0.08, 0.10, 0.08, 0.04, 0.01, 0.00]
+      JP_CENTRAL: [0.22, 0.16, 0.24, 0.46, 0.78, 0.94, 0.96, 0.95, 0.92, 0.84, 0.60, 0.34]
+      JP_WEST: [0.28, 0.20, 0.28, 0.52, 0.82, 0.95, 0.96, 0.96, 0.94, 0.86, 0.64, 0.38]
+      JP_OKINAWA: [0.16, 0.14, 0.18, 0.26, 0.32, 0.34, 0.32, 0.30, 0.28, 0.24, 0.20, 0.16]
+
+  epinephelus_akaara:
+    harborTolerance: 0.36
+    exchangeSensitivity: 0.66
+    turbidityPref: -0.34
+    salinitySensitivity: 0.76
+    pressureDeltaPref: -0.24
+    thermalShockSensitivity: 0.78
+    lureBaitAffinity: { LURE: 0.96, SURF: 0.35, FLOAT: 0.18 }
+    regionMonthPrior:
+      JP_NORTH: [0.00, 0.00, 0.00, 0.02, 0.06, 0.12, 0.18, 0.22, 0.18, 0.10, 0.02, 0.00]
+      JP_CENTRAL: [0.06, 0.04, 0.08, 0.22, 0.52, 0.82, 0.92, 0.94, 0.90, 0.72, 0.36, 0.12]
+      JP_WEST: [0.10, 0.06, 0.12, 0.30, 0.62, 0.88, 0.95, 0.96, 0.92, 0.78, 0.44, 0.18]
+      JP_OKINAWA: [0.04, 0.04, 0.05, 0.08, 0.10, 0.12, 0.12, 0.12, 0.10, 0.08, 0.06, 0.04]
+
+  epinephelus_fasciatus:
+    harborTolerance: 0.22
+    exchangeSensitivity: 0.68
+    turbidityPref: -0.42
+    salinitySensitivity: 0.82
+    pressureDeltaPref: -0.20
+    thermalShockSensitivity: 0.82
+    lureBaitAffinity: { LURE: 0.96, SURF: 0.28, FLOAT: 0.12 }
+    regionMonthPrior:
+      JP_NORTH: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+      JP_CENTRAL: [0.08, 0.05, 0.10, 0.26, 0.58, 0.84, 0.94, 0.96, 0.92, 0.78, 0.46, 0.18]
+      JP_WEST: [0.12, 0.08, 0.14, 0.34, 0.68, 0.88, 0.96, 0.96, 0.94, 0.82, 0.52, 0.24]
+      JP_OKINAWA: [0.58, 0.56, 0.66, 0.78, 0.88, 0.92, 0.90, 0.88, 0.86, 0.82, 0.74, 0.64]
+
+  scomberomorus_niphonius:
+    harborTolerance: 0.30
+    exchangeSensitivity: 0.76
+    turbidityPref: -0.36
+    salinitySensitivity: 0.70
+    pressureDeltaPref: -0.34
+    thermalShockSensitivity: 0.66
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.10, FLOAT: 0.18 }
+    regionMonthPrior:
+      JP_NORTH: [0.02, 0.01, 0.02, 0.08, 0.28, 0.42, 0.36, 0.34, 0.52, 0.58, 0.32, 0.08]
+      JP_CENTRAL: [0.18, 0.10, 0.20, 0.52, 0.78, 0.62, 0.40, 0.44, 0.82, 0.96, 0.86, 0.42]
+      JP_WEST: [0.22, 0.14, 0.26, 0.58, 0.82, 0.66, 0.44, 0.48, 0.84, 0.96, 0.88, 0.46]
+      JP_OKINAWA: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+
+  scomber_japonicus:
+    harborTolerance: 0.64
+    exchangeSensitivity: 0.56
+    turbidityPref: -0.24
+    salinitySensitivity: 0.68
+    pressureDeltaPref: -0.26
+    thermalShockSensitivity: 0.56
+    lureBaitAffinity: { LURE: 0.92, SURF: 0.12, FLOAT: 0.82 }
+    regionMonthPrior:
+      JP_NORTH: [0.08, 0.04, 0.06, 0.16, 0.42, 0.72, 0.88, 0.92, 0.90, 0.78, 0.46, 0.16]
+      JP_CENTRAL: [0.26, 0.18, 0.24, 0.42, 0.68, 0.84, 0.92, 0.90, 0.92, 0.88, 0.68, 0.40]
+      JP_WEST: [0.30, 0.22, 0.28, 0.46, 0.70, 0.86, 0.90, 0.88, 0.90, 0.86, 0.66, 0.42]
+      JP_OKINAWA: [0.02, 0.02, 0.02, 0.03, 0.04, 0.04, 0.03, 0.03, 0.03, 0.03, 0.02, 0.02]
+
+  sphyraena_pinguis:
+    harborTolerance: 0.76
+    exchangeSensitivity: 0.30
+    turbidityPref: -0.34
+    salinitySensitivity: 0.62
+    pressureDeltaPref: -0.24
+    thermalShockSensitivity: 0.72
+    lureBaitAffinity: { LURE: 0.95, SURF: 0.15, FLOAT: 0.62 }
+    regionMonthPrior:
+      JP_NORTH: [0.00, 0.00, 0.00, 0.02, 0.06, 0.14, 0.24, 0.34, 0.36, 0.26, 0.10, 0.02]
+      JP_CENTRAL: [0.16, 0.08, 0.08, 0.14, 0.28, 0.48, 0.74, 0.90, 0.96, 0.94, 0.78, 0.42]
+      JP_WEST: [0.22, 0.12, 0.10, 0.18, 0.34, 0.54, 0.78, 0.92, 0.96, 0.94, 0.82, 0.48]
+      JP_OKINAWA: [0.12, 0.10, 0.12, 0.18, 0.24, 0.28, 0.30, 0.30, 0.28, 0.24, 0.18, 0.14]
+
+  lateolabrax_latus:
+    harborTolerance: 0.06
+    exchangeSensitivity: 0.96
+    turbidityPref: -0.12
+    salinitySensitivity: 0.74
+    pressureDeltaPref: -0.52
+    thermalShockSensitivity: 0.48
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.10, FLOAT: 0.15 }
+    regionMonthPrior:
+      JP_NORTH: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+      JP_CENTRAL: [0.58, 0.48, 0.72, 0.90, 0.86, 0.62, 0.32, 0.24, 0.46, 0.78, 0.92, 0.82]
+      JP_WEST: [0.64, 0.56, 0.78, 0.94, 0.90, 0.68, 0.38, 0.30, 0.52, 0.82, 0.94, 0.86]
+      JP_OKINAWA: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+
+  pleurogrammus_azonus:
+    harborTolerance: 0.54
+    exchangeSensitivity: 0.62
+    turbidityPref: -0.18
+    salinitySensitivity: 0.58
+    pressureDeltaPref: -0.22
+    thermalShockSensitivity: 0.18
+    lureBaitAffinity: { LURE: 0.88, SURF: 0.72, FLOAT: 0.80 }
+    regionMonthPrior:
+      JP_NORTH: [0.46, 0.38, 0.68, 0.92, 0.96, 0.78, 0.34, 0.14, 0.28, 0.62, 0.88, 0.74]
+      JP_CENTRAL: [0.02, 0.02, 0.02, 0.02, 0.01, 0.00, 0.00, 0.00, 0.00, 0.00, 0.01, 0.02]
+      JP_WEST: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+      JP_OKINAWA: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+
+  caranx_melampygus:
+    harborTolerance: 0.42
+    exchangeSensitivity: 0.78
+    turbidityPref: -0.44
+    salinitySensitivity: 0.68
+    pressureDeltaPref: -0.26
+    thermalShockSensitivity: 0.92
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.12, FLOAT: 0.15 }
+    regionMonthPrior:
+      JP_NORTH: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+      JP_CENTRAL: [0.00, 0.00, 0.00, 0.02, 0.06, 0.12, 0.24, 0.38, 0.42, 0.34, 0.14, 0.02]
+      JP_WEST: [0.02, 0.01, 0.02, 0.08, 0.22, 0.42, 0.62, 0.74, 0.78, 0.64, 0.32, 0.10]
+      JP_OKINAWA: [0.52, 0.50, 0.62, 0.78, 0.90, 0.96, 0.96, 0.94, 0.92, 0.88, 0.76, 0.60]
+
+  lethrinus_nebulosus:
+    harborTolerance: 0.30
+    exchangeSensitivity: 0.62
+    turbidityPref: -0.36
+    salinitySensitivity: 0.78
+    pressureDeltaPref: -0.30
+    thermalShockSensitivity: 0.90
+    lureBaitAffinity: { LURE: 0.82, SURF: 0.94, FLOAT: 0.56 }
+    regionMonthPrior:
+      JP_NORTH: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+      JP_CENTRAL: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+      JP_WEST: [0.00, 0.00, 0.00, 0.02, 0.04, 0.06, 0.08, 0.08, 0.06, 0.04, 0.02, 0.00]
+      JP_OKINAWA: [0.46, 0.44, 0.58, 0.78, 0.92, 0.96, 0.96, 0.94, 0.92, 0.86, 0.72, 0.54]
+
+  epinephelus_merra:
+    harborTolerance: 0.76
+    exchangeSensitivity: 0.24
+    turbidityPref: -0.32
+    salinitySensitivity: 0.74
+    pressureDeltaPref: -0.14
+    thermalShockSensitivity: 0.86
+    lureBaitAffinity: { LURE: 0.96, SURF: 0.35, FLOAT: 0.25 }
+    regionMonthPrior:
+      JP_NORTH: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+      JP_CENTRAL: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+      JP_WEST: [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+      JP_OKINAWA: [0.68, 0.66, 0.78, 0.88, 0.94, 0.96, 0.96, 0.95, 0.94, 0.90, 0.82, 0.72]

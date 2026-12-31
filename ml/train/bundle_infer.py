@@ -178,6 +178,7 @@ def serialize_bundle_gzip(
 ) -> dict[str, Any]:
     """Deterministically serialize bundle to compact .json.gz + .meta.json with SHA-256."""
     raw_json = json.dumps(bundle, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    raw_sha256 = hashlib.sha256(raw_json).hexdigest()
     gz_bytes = gzip.compress(raw_json, compresslevel=9, mtime=0)
     sha256 = hashlib.sha256(gz_bytes).hexdigest()
 
@@ -189,6 +190,7 @@ def serialize_bundle_gzip(
         "schemaVersion": bundle["schemaVersion"],
         "fileName": out_gz_path.name,
         "sha256": sha256,
+        "rawSha256": raw_sha256,
         "rawBytes": len(raw_json),
         "gzipBytes": len(gz_bytes),
         "selectedStrategy": bundle["selectedStrategy"],

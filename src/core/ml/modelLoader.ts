@@ -167,13 +167,31 @@ export async function loadMlModelBundle(options: LoadBundleOptions = {}): Promis
       return cached && validateBundleSchema(cached.bundle) ? cached.bundle : null;
     }
 
-    const gzBytes = new Uint8Array(await gzRes.arrayBuffer());
-    const validHash = await verifySha256Hex(gzBytes, meta.sha256);
-    if (!validHash) {
-      return null;
+    const bodyBytes = new Uint8Array(await gzRes.arrayBuffer());
+    const isGzipMagic =
+      bodyBytes.byteLength >= 2 && bodyBytes[0] === 0x1f && bodyBytes[1] === 0x8b;
+
+    let bundle: unknown;
+    if (isGzipMagic) {
+      const validHash = await verifySha256Hex(bodyBytes, meta.sha256);
+      if (!validHash) {
+        return null;
+      }
+      bundle = await decompressGzipToJson<unknown>(bodyBytes);
+    } else {
+      // Browser/CDN (e.g., Vite dev server or Vercel with Content-Encoding: gzip) auto-decompressed the stream
+      if (meta.rawSha256) {
+        const validRaw = await verifySha256Hex(bodyBytes, meta.rawSha256);
+        if (!validRaw) {
+          return null;
+        }
+      } else if (meta.rawBytes > 0 && bodyBytes.byteLength !== meta.rawBytes) {
+        return null;
+      }
+      const text = new TextDecoder('utf-8').decode(bodyBytes);
+      bundle = JSON.parse(text) as unknown;
     }
 
-    const bundle = await decompressGzipToJson<unknown>(gzBytes);
     if (!validateBundleSchema(bundle)) {
       return null;
     }

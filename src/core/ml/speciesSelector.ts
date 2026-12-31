@@ -3,13 +3,26 @@
  */
 import type { FishingSpot } from '../../types';
 import {
+  JP_SPECIES_DATABASE,
+  type JpEcoregion,
+  type JpSpeciesEntry,
+} from '../../data/jpSpeciesDatabase';
+import {
   calculateSmoothTempScore,
   estimateTargetWaterTemp,
   evaluateDayNightFeeding,
   getKrRegionalSpeciesNames,
 } from '../../utils/biteScore';
-import { SPECIES_ENCYCLOPEDIA, type CoastRegion } from '../../utils/speciesDatabase';
+import {
+  SPECIES_ENCYCLOPEDIA,
+  type CoastRegion,
+  type SpeciesEcology,
+} from '../../utils/speciesDatabase';
+import { resolveRegionByCoord } from '../config/countryManifest';
 import { getRegionMonthPresence } from '../ecology/speciesEcologyVectors';
+import { getJpRegionMonthPresence } from '../ecology/speciesEcologyVectorsJp';
+import { resolveJpEcoregion } from '../ecology/speciesRegistry';
+import type { MlCoastRegion } from './types';
 
 export interface SelectActiveSpeciesInput {
   spot: Pick<FishingSpot, 'lat' | 'lng' | 'spot_type' | 'target_species'>;
@@ -27,6 +40,52 @@ export function classifyKrCoastRegion(lat: number, lng: number): CoastRegion {
   if (lng > 128.8 && lat > 35.2) return 'EAST';
   if (lng < 126.9 && lat > 34.4) return 'WEST';
   return 'SOUTH';
+}
+
+export function classifyMlCoastRegion(
+  lat: number,
+  lng: number
+): { waterDomain: 'KR' | 'JP'; region: MlCoastRegion } {
+  const domain = resolveRegionByCoord(lat, lng);
+  if (domain === 'JP') {
+    return { waterDomain: 'JP', region: resolveJpEcoregion(lat) };
+  }
+  return { waterDomain: 'KR', region: classifyKrCoastRegion(lat, lng) };
+}
+
+export function findJpSpeciesEntry(nameOrId: string): JpSpeciesEntry | undefined {
+  const trimmed = nameOrId.trim();
+  if (!trimmed) return undefined;
+  const lower = trimmed.toLowerCase();
+  return JP_SPECIES_DATABASE.find(
+    (entry) =>
+      entry.canonicalId === lower ||
+      entry.scientificName.toLowerCase() === lower ||
+      entry.names.ja === trimmed ||
+      entry.names.en.toLowerCase() === lower ||
+      entry.names.ko === trimmed ||
+      entry.aliases.some((a) => a.toLowerCase() === lower)
+  );
+}
+
+export function jpEntryToSpeciesEcology(entry: JpSpeciesEntry): SpeciesEcology {
+  return {
+    name: entry.names.ja,
+    scientificName: entry.scientificName,
+    category: entry.category,
+    categoryName: entry.category,
+    description: entry.names.en,
+    bottomType: entry.bottomType,
+    bottomName: entry.bottomType,
+    activityPeriod: entry.activityPeriod,
+    activityName: entry.activityPeriod,
+    tempRange: entry.tempRange,
+    peakMonths: entry.peakMonths,
+    currentPref: entry.currentPref,
+    currentPrefName: entry.currentPref,
+    waterLayer: entry.waterLayer,
+    recommendedBait: entry.recommendedRig,
+  };
 }
 
 function defaultDepthForSpotType(spotType?: FishingSpot['spot_type']): number {
@@ -56,12 +115,103 @@ export function selectActiveSpeciesForPoint(input: SelectActiveSpeciesInput): st
   const targetDate = input.targetDate ?? new Date();
   const month = targetDate.getMonth() + 1;
   const hour = targetDate.getHours();
-  const region = classifyKrCoastRegion(input.spot.lat, input.spot.lng);
+  const geo = classifyMlCoastRegion(input.spot.lat, input.spot.lng);
   const depthM =
     typeof input.depthM === 'number' && input.depthM > 0
       ? input.depthM
       : defaultDepthForSpotType(input.spot.spot_type);
   const minPrior = input.minRegionMonthPrior ?? 0.15;
+
+  // 0. JP 수역 완전 분리 분기 (절대 KR SPECIES_ENCYCLOPEDIA / '우럭' 참조 금지)
+  if (geo.waterDomain === 'JP') {
+    const jpRegion = geo.region as JpEcoregion;
+
+    if (input.favoriteSpecies && input.favoriteSpecies.length > 0) {
+      const validJp: string[] = [];
+      const seen = new Set<string>();
+      for (const raw of input.favoriteSpecies) {
+        const entry = findJpSpeciesEntry(raw);
+        if (entry && !seen.has(entry.canonicalId)) {
+          seen.add(entry.canonicalId);
+          validJp.push(entry.names.ja);
+        }
+      }
+      if (validJp.length > 0) {
+        return validJp.slice(0, Math.min(6, Math.max(maxSpecies, validJp.length)));
+      }
+    }
+
+    const poolEntries: JpSpeciesEntry[] =
+      input.candidateSpeciesPool && input.candidateSpeciesPool.length > 0
+        ? Array.from(
+            new Map(
+              input.candidateSpeciesPool
+                .map((n) => findJpSpeciesEntry(n))
+                .filter((e): e is JpSpeciesEntry => Boolean(e))
+                .map((e) => [e.canonicalId, e])
+            ).values()
+          )
+        : JP_SPECIES_DATABASE.filter((e) => e.ecoregions.includes(jpRegion));
+
+    const sourceEntries = poolEntries.length > 0 ? poolEntries : JP_SPECIES_DATABASE;
+    const pinnedSet = new Set(
+      (input.spot.target_species ?? [])
+        .map((n) => findJpSpeciesEntry(n)?.canonicalId)
+        .filter((id): id is string => Boolean(id))
+    );
+
+    const scoredJp = sourceEntries.map((entry) => {
+      const prior = getJpRegionMonthPresence(entry.canonicalId, jpRegion, month);
+      const { effectiveTemp } = estimateTargetWaterTemp(
+        input.sst,
+        entry.waterLayer,
+        depthM,
+        month,
+        'SOUTH'
+      );
+      const tempRes = calculateSmoothTempScore(effectiveTemp, entry.tempRange);
+      const timeRes = evaluateDayNightFeeding(
+        jpEntryToSpeciesEcology(entry),
+        targetDate,
+        input.spot.lat,
+        input.spot.lng,
+        hour,
+        depthM
+      );
+      const isPinned = pinnedSet.has(entry.canonicalId);
+      const eligible = prior >= minPrior && !tempRes.isStress && !timeRes.isStrictlyInactiveTime;
+      const rankScore =
+        prior * 50 +
+        tempRes.ratio * 35 +
+        (timeRes.timeScore / 25) * 20 +
+        (isPinned ? 8 : 0) -
+        (tempRes.isStress ? 60 : 0) -
+        (timeRes.isStrictlyInactiveTime ? 40 : 0);
+      return {
+        name: entry.names.ja,
+        prior,
+        eligible,
+        isTempStress: tempRes.isStress,
+        rankScore,
+      };
+    });
+
+    scoredJp.sort((a, b) => b.rankScore - a.rankScore);
+    const eligibleNames = scoredJp.filter((s) => s.eligible).map((s) => s.name);
+    if (eligibleNames.length >= 4) {
+      return eligibleNames.slice(0, Math.min(6, Math.max(4, maxSpecies)));
+    }
+    const nonStressNames = scoredJp.filter((s) => !s.isTempStress && s.prior >= 0.08).map((s) => s.name);
+    if (nonStressNames.length >= 4) {
+      return Array.from(new Set([...eligibleNames, ...nonStressNames])).slice(
+        0,
+        Math.min(6, Math.max(4, maxSpecies))
+      );
+    }
+    return scoredJp.map((s) => s.name).slice(0, Math.min(6, Math.max(1, maxSpecies)));
+  }
+
+  const region = geo.region as CoastRegion;
 
   // 1. 사용자 지정 대상어종 모드
   if (input.favoriteSpecies && input.favoriteSpecies.length > 0) {

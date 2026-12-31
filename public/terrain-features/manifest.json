@@ -1,0 +1,334 @@
+{
+  "version": "1.0.0",
+  "cellBytes": 6,
+  "chunkSizeDeg": 0.25,
+  "stepDeg": 0.01,
+  "rows": 25,
+  "cols": 25,
+  "chunks": [
+    {
+      "key": "37.25_126.25",
+      "region": "WEST",
+      "minLat": 37.25,
+      "minLng": 126.25,
+      "maxLat": 37.5,
+      "maxLng": 126.5,
+      "bytes": 3750
+    },
+    {
+      "key": "37.00_126.25",
+      "region": "WEST",
+      "minLat": 37.0,
+      "minLng": 126.25,
+      "maxLat": 37.25,
+      "maxLng": 126.5,
+      "bytes": 3750
+    },
+    {
+      "key": "36.75_126.00",
+      "region": "WEST",
+      "minLat": 36.75,
+      "minLng": 126.0,
+      "maxLat": 37.0,
+      "maxLng": 126.25,
+      "bytes": 3750
+    },
+    {
+      "key": "36.50_126.00",
+      "region": "WEST",
+      "minLat": 36.5,
+      "minLng": 126.0,
+      "maxLat": 36.75,
+      "maxLng": 126.25,
+      "bytes": 3750
+    },
+    {
+      "key": "36.25_126.25",
+      "region": "WEST",
+      "minLat": 36.25,
+      "minLng": 126.25,
+      "maxLat": 36.5,
+      "maxLng": 126.5,
+      "bytes": 3750
+    },
+    {
+      "key": "35.50_126.25",
+      "region": "WEST",
+      "minLat": 35.5,
+      "minLng": 126.25,
+      "maxLat": 35.75,
+      "maxLng": 126.5,
+      "bytes": 3750
+    },
+    {
+      "key": "34.75_126.25",
+      "region": "WEST",
+      "minLat": 34.75,
+      "minLng": 126.25,
+      "maxLat": 35.0,
+      "maxLng": 126.5,
+      "bytes": 3750
+    },
+    {
+      "key": "34.25_126.50",
+      "region": "SOUTH",
+      "minLat": 34.25,
+      "minLng": 126.5,
+      "maxLat": 34.5,
+      "maxLng": 126.75,
+      "bytes": 3750
+    },
+    {
+      "key": "34.50_127.50",
+      "region": "SOUTH",
+      "minLat": 34.5,
+      "minLng": 127.5,
+      "maxLat": 34.75,
+      "maxLng": 127.75,
+      "bytes": 3750
+    },
+    {
+      "key": "34.75_127.50",
+      "region": "SOUTH",
+      "minLat": 34.75,
+      "minLng": 127.5,
+      "maxLat": 35.0,
+      "maxLng": 127.75,
+      "bytes": 3750
+    },
+    {
+      "key": "34.75_128.25",
+      "region": "SOUTH",
+      "minLat": 34.75,
+      "minLng": 128.25,
+      "maxLat": 35.0,
+      "maxLng": 128.5,
+      "bytes": 3750
+    },
+    {
+      "key": "34.75_128.50",
+      "region": "SOUTH",
+      "minLat": 34.75,
+      "minLng": 128.5,
+      "maxLat": 35.0,
+      "maxLng": 128.75,
+      "bytes": 3750
+    },
+    {
+      "key": "35.00_129.00",
+      "region": "SOUTH",
+      "minLat": 35.0,
+      "minLng": 129.0,
+      "maxLat": 35.25,
+      "maxLng": 129.25,
+      "bytes": 3750
+    },
+    {
+      "key": "35.50_129.25",
+      "region": "SOUTH",
+      "minLat": 35.5,
+      "minLng": 129.25,
+      "maxLat": 35.75,
+      "maxLng": 129.5,
+      "bytes": 3750
+    },
+    {
+      "key": "36.00_129.25",
+      "region": "EAST",
+      "minLat": 36.0,
+      "minLng": 129.25,
+      "maxLat": 36.25,
+      "maxLng": 129.5,
+      "bytes": 3750
+    },
+    {
+      "key": "36.75_129.25",
+      "region": "EAST",
+      "minLat": 36.75,
+      "minLng": 129.25,
+      "maxLat": 37.0,
+      "maxLng": 129.5,
+      "bytes": 3750
+    },
+    {
+      "key": "37.00_129.25",
+      "region": "EAST",
+      "minLat": 37.0,
+      "minLng": 129.25,
+      "maxLat": 37.25,
+      "maxLng": 129.5,
+      "bytes": 3750
+    },
+    {
+      "key": "37.25_129.00",
+      "region": "EAST",
+      "minLat": 37.25,
+      "minLng": 129.0,
+      "maxLat": 37.5,
+      "maxLng": 129.25,
+      "bytes": 3750
+    },
+    {
+      "key": "37.75_128.75",
+      "region": "EAST",
+      "minLat": 37.75,
+      "minLng": 128.75,
+      "maxLat": 38.0,
+      "maxLng": 129.0,
+      "bytes": 3750
+    },
+    {
+      "key": "38.00_128.50",
+      "region": "EAST",
+      "minLat": 38.0,
+      "minLng": 128.5,
+      "maxLat": 38.25,
+      "maxLng": 128.75,
+      "bytes": 3750
+    },
+    {
+      "key": "33.50_126.50",
+      "region": "JEJU",
+      "minLat": 33.5,
+      "minLng": 126.5,
+      "maxLat": 33.75,
+      "maxLng": 126.75,
+      "bytes": 3750
+    },
+    {
+      "key": "33.00_126.50",
+      "region": "JEJU",
+      "minLat": 33.0,
+      "minLng": 126.5,
+      "maxLat": 33.25,
+      "maxLng": 126.75,
+      "bytes": 3750
+    },
+    {
+      "key": "33.25_126.75",
+      "region": "JEJU",
+      "minLat": 33.25,
+      "minLng": 126.75,
+      "maxLat": 33.5,
+      "maxLng": 127.0,
+      "bytes": 3750
+    },
+    {
+      "key": "33.00_126.00",
+      "region": "JEJU",
+      "minLat": 33.0,
+      "minLng": 126.0,
+      "maxLat": 33.25,
+      "maxLng": 126.25,
+      "bytes": 3750
+    },
+    {
+      "key": "43.00_141.00",
+      "region": "JP_NORTH",
+      "minLat": 43.0,
+      "minLng": 141.0,
+      "maxLat": 43.25,
+      "maxLng": 141.25,
+      "bytes": 3750
+    },
+    {
+      "key": "41.75_140.50",
+      "region": "JP_NORTH",
+      "minLat": 41.75,
+      "minLng": 140.5,
+      "maxLat": 42.0,
+      "maxLng": 140.75,
+      "bytes": 3750
+    },
+    {
+      "key": "38.25_141.00",
+      "region": "JP_NORTH",
+      "minLat": 38.25,
+      "minLng": 141.0,
+      "maxLat": 38.5,
+      "maxLng": 141.25,
+      "bytes": 3750
+    },
+    {
+      "key": "35.50_139.50",
+      "region": "JP_CENTRAL",
+      "minLat": 35.5,
+      "minLng": 139.5,
+      "maxLat": 35.75,
+      "maxLng": 139.75,
+      "bytes": 3750
+    },
+    {
+      "key": "35.00_139.50",
+      "region": "JP_CENTRAL",
+      "minLat": 35.0,
+      "minLng": 139.5,
+      "maxLat": 35.25,
+      "maxLng": 139.75,
+      "bytes": 3750
+    },
+    {
+      "key": "35.00_139.00",
+      "region": "JP_CENTRAL",
+      "minLat": 35.0,
+      "minLng": 139.0,
+      "maxLat": 35.25,
+      "maxLng": 139.25,
+      "bytes": 3750
+    },
+    {
+      "key": "34.50_135.00",
+      "region": "JP_CENTRAL",
+      "minLat": 34.5,
+      "minLng": 135.0,
+      "maxLat": 34.75,
+      "maxLng": 135.25,
+      "bytes": 3750
+    },
+    {
+      "key": "33.50_130.25",
+      "region": "JP_WEST",
+      "minLat": 33.5,
+      "minLng": 130.25,
+      "maxLat": 33.75,
+      "maxLng": 130.5,
+      "bytes": 3750
+    },
+    {
+      "key": "34.25_132.25",
+      "region": "JP_WEST",
+      "minLat": 34.25,
+      "minLng": 132.25,
+      "maxLat": 34.5,
+      "maxLng": 132.5,
+      "bytes": 3750
+    },
+    {
+      "key": "31.50_130.50",
+      "region": "JP_WEST",
+      "minLat": 31.5,
+      "minLng": 130.5,
+      "maxLat": 31.75,
+      "maxLng": 130.75,
+      "bytes": 3750
+    },
+    {
+      "key": "26.00_127.50",
+      "region": "JP_OKINAWA",
+      "minLat": 26.0,
+      "minLng": 127.5,
+      "maxLat": 26.25,
+      "maxLng": 127.75,
+      "bytes": 3750
+    },
+    {
+      "key": "26.50_127.75",
+      "region": "JP_OKINAWA",
+      "minLat": 26.5,
+      "minLng": 127.75,
+      "maxLat": 26.75,
+      "maxLng": 128.0,
+      "bytes": 3750
+    }
+  ]
+}

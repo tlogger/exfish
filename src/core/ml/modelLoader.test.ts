@@ -86,6 +86,31 @@ describe('modelLoader (SHA-256 verification, gzip, cache, graceful fallback)', (
     expect(bundle).toBeNull();
   });
 
+  it('handles browser auto-decompressed JSON when CDN/Vite sends Content-Encoding: gzip', async () => {
+    const metaBytes = fs.readFileSync(metaPath);
+    const meta: ExFishMlBundleMeta = JSON.parse(metaBytes.toString('utf8'));
+    const gzBytes = fs.readFileSync(gzPath);
+    const zlib = await import('node:zlib');
+    const rawJsonBytes = new Uint8Array(zlib.gunzipSync(gzBytes));
+    const rawSha = crypto.createHash('sha256').update(rawJsonBytes).digest('hex');
+    const metaWithRaw: ExFishMlBundleMeta = { ...meta, rawSha256: rawSha };
+
+    const fetchFn = vi.fn(async (url: string) => {
+      if (url.endsWith('.meta.json')) {
+        return new Response(JSON.stringify(metaWithRaw), { status: 200 });
+      }
+      return new Response(rawJsonBytes, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    const bundle = await loadMlModelBundle({ fetchFn, cache: createMemoryCache() });
+    expect(bundle).not.toBeNull();
+    expect(bundle!.version).toBe(meta.version);
+    expect(bundle!.featureNames).toHaveLength(45);
+  });
+
   it('rejects schema mismatch (wrong featureNames length)', async () => {
     const badBundle = {
       schemaVersion: 1,

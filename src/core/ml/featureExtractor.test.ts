@@ -157,4 +157,32 @@ describe('featureExtractor (45 canonical features parity)', () => {
     expect(Number.isNaN(res.features[43])).toBe(true);
     expect(Number.isNaN(res.features[44])).toBe(true);
   });
+
+  it('strictly isolates KR vs JP ecology vectors even for identical biological species (Lateolabrax japonicus)', () => {
+    const krRes = extractSpeciesFeatureVector('농어', {
+      spot: makeSpot(35.10, 129.04), // Busan (KR SOUTH)
+      weather,
+      marine,
+      tide,
+      targetDate: new Date(2026, 9, 15, 20, 0, 0),
+    });
+    const jpRes = extractSpeciesFeatureVector('シーバス (スズキ)', {
+      spot: makeSpot(35.65, 139.77), // Tokyo Bay (JP_CENTRAL)
+      weather,
+      marine,
+      tide,
+      targetDate: new Date(2026, 9, 15, 20, 0, 0),
+    });
+
+    const idxRegion = CANONICAL_FEATURE_NAMES.indexOf('region_id');
+    const idxHarbor = CANONICAL_FEATURE_NAMES.indexOf('sp_harbor_tolerance');
+    const idxTurbidity = CANONICAL_FEATURE_NAMES.indexOf('sp_turbidity_pref');
+
+    expect(krRes.region).toBe('SOUTH');
+    expect(jpRes.region).toBe('JP_CENTRAL');
+    expect(krRes.features[idxRegion]).toBe(1);
+    expect(jpRes.features[idxRegion]).toBe(5);
+    expect(jpRes.features[idxHarbor]).not.toBeCloseTo(krRes.features[idxHarbor], 2);
+    expect(jpRes.features[idxTurbidity]).not.toBeCloseTo(krRes.features[idxTurbidity], 2);
+  });
 });

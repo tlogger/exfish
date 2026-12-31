@@ -6,19 +6,19 @@
  */
 import { aggregateSpeciesBiteScore } from '../../utils/biteScore';
 import { calculateEnvironmentScore, calculateFishingCondition } from '../../utils/fishingCondition';
-import type { CoastRegion } from '../../utils/speciesDatabase';
 import {
   extractSpeciesFeatureVector,
   safeFinite,
   sanitizeInputForMl,
   type ExtractedSpeciesFeatures,
 } from './featureExtractor';
-import { classifyKrCoastRegion, selectActiveSpeciesForPoint } from './speciesSelector';
+import { classifyMlCoastRegion, selectActiveSpeciesForPoint } from './speciesSelector';
 import type {
   CompactGbdtModel,
   CompactResMlpModel,
   CompactTreeNode,
   ExFishMlBundle,
+  MlCoastRegion,
   MlFactorContribution,
   MlPointEnvInput,
   MlPointInferenceResult,
@@ -162,7 +162,7 @@ export function evalCompactResMlp(model: CompactResMlpModel, x: ArrayLike<number
 export function predictRawFromBundle(
   bundle: ExFishMlBundle,
   features: ArrayLike<number>,
-  region?: CoastRegion
+  region?: MlCoastRegion
 ): { deltaBiteRaw: number; hitLogitRaw: number; hitProb: number } {
   const wGbdt = bundle.weights.gbdt;
   const wMlp = bundle.weights.resmlp;
@@ -382,7 +382,7 @@ export function inferPointMl(
     actualDepthM: safeDepthM,
   };
 
-  const region = classifyKrCoastRegion(safeInput.spot.lat, safeInput.spot.lng);
+  const { region } = classifyMlCoastRegion(safeInput.spot.lat, safeInput.spot.lng);
   const selectedSpecies = selectActiveSpeciesForPoint({
     spot: safeInput.spot,
     sst: safeMarine.seaSurfaceTemp,

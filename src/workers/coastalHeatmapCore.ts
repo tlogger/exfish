@@ -18,8 +18,10 @@ import {
 } from '../core/geometry/coastlineHydroEngine';
 import type { WaterFeatureLike } from '../core/geometry/waterRaycaster';
 import {
+  registerTerrainChunk,
   resolveTerrainFeatures,
   type ResolvedTerrainFeatures,
+  type TerrainChunk,
 } from '../core/geometry/terrainFeatureStore';
 
 export interface CoastalStaticInitPayload {
@@ -33,6 +35,7 @@ export interface CoastalStaticInitPayload {
   excludeProhibited?: boolean;
   estuaries?: EstuaryMouth[];
   fallbackDepthM?: number;
+  terrainChunks?: Array<{ key: string; chunk: TerrainChunk }>;
 }
 
 export interface CoastalStaticCellWithTerrain extends StaticRibbonCell {
@@ -95,6 +98,11 @@ export type CoastalHeatmapWorkerResponse =
 
 export function runCoastalStaticPass(payload: CoastalStaticInitPayload): CoastalStaticCache {
   const t0 = performance.now();
+  if (payload.terrainChunks && payload.terrainChunks.length > 0) {
+    for (const item of payload.terrainChunks) {
+      registerTerrainChunk(item.key, item.chunk);
+    }
+  }
   const maxReachM = payload.maxReachM ?? 200;
   const rawCells = buildNearshoreCoastalRibbon(payload.waterFeatures, payload.bounds, {
     maxReachM,

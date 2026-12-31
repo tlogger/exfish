@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { selectActiveSpeciesForPoint } from './speciesSelector';
+import { classifyMlCoastRegion, selectActiveSpeciesForPoint } from './speciesSelector';
 import { SPECIES_ENCYCLOPEDIA } from '../../utils/speciesDatabase';
 import type { FishingSpot } from '../../types';
 
@@ -91,5 +91,33 @@ describe('selectActiveSpeciesForPoint (Top 4~6 species compression)', () => {
     });
     expect(selected.length).toBeGreaterThanOrEqual(1);
     expect(selected.length).toBeLessThanOrEqual(6);
+  });
+
+  it('classifies KR vs JP water domains strictly and never leaks KR 우럭 into Japan', () => {
+    expect(classifyMlCoastRegion(35.10, 129.04)).toEqual({ waterDomain: 'KR', region: 'SOUTH' });
+    expect(classifyMlCoastRegion(35.65, 139.77)).toEqual({ waterDomain: 'JP', region: 'JP_CENTRAL' });
+    expect(classifyMlCoastRegion(33.60, 130.40)).toEqual({ waterDomain: 'JP', region: 'JP_WEST' });
+    expect(classifyMlCoastRegion(43.19, 141.00)).toEqual({ waterDomain: 'JP', region: 'JP_NORTH' });
+    expect(classifyMlCoastRegion(26.21, 127.68)).toEqual({ waterDomain: 'JP', region: 'JP_OKINAWA' });
+
+    const otaru = selectActiveSpeciesForPoint({
+      spot: makeSpot(43.19, 141.00),
+      sst: 11.0,
+      targetDate: new Date(2026, 4, 15, 20, 0, 0),
+      depthM: 6,
+    });
+    expect(otaru.length).toBeGreaterThanOrEqual(1);
+    expect(otaru).not.toContain('우럭');
+    expect(otaru.some((n) => n.includes('クロソイ') || n.includes('ホッケ') || n.includes('アイナメ') || n.includes('メバル'))).toBe(true);
+
+    const naha = selectActiveSpeciesForPoint({
+      spot: makeSpot(26.21, 127.68),
+      sst: 25.5,
+      targetDate: new Date(2026, 5, 15, 18, 30, 0),
+      depthM: 5,
+    });
+    expect(naha.length).toBeGreaterThanOrEqual(1);
+    expect(naha).not.toContain('우럭');
+    expect(naha.some((n) => n.includes('タマン') || n.includes('ミーバイ') || n.includes('アオリイカ') || n.includes('カスミアジ'))).toBe(true);
   });
 });

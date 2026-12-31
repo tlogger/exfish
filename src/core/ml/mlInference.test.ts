@@ -450,4 +450,41 @@ describe('mlInference (1,000-vector Python↔TS parity, invariants, Top 4~6, fal
     expect(res.hitProbPct).toBeGreaterThanOrEqual(1);
     expect(res.hitProbPct).toBeLessThanOrEqual(99);
   });
+
+  it('matches Python JP regional adapter parity across 400 JP vectors (< 1e-4)', () => {
+    const fixturePath = path.resolve(process.cwd(), 'ml/tests/fixtures/ml_parity_jp_400.json');
+    const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+    const bundle = loadRealBundle();
+
+    expect(fixture.samples).toHaveLength(400);
+    let maxDeltaErr = 0;
+    let maxProbErr = 0;
+    for (const s of fixture.samples) {
+      const vec = (s.features as (number | null)[]).map((v) => (v === null ? Number.NaN : v));
+      const actual = predictRawFromBundle(bundle, vec, s.region);
+      maxDeltaErr = Math.max(maxDeltaErr, Math.abs(actual.deltaBiteRaw - s.expected.deltaBiteRaw));
+      maxProbErr = Math.max(maxProbErr, Math.abs(actual.hitProb - s.expected.hitProb));
+    }
+    expect(maxDeltaErr).toBeLessThan(1e-4);
+    expect(maxProbErr).toBeLessThan(1e-4);
+
+    // End-to-end JP point inference applies JP_CENTRAL adapter and avoids KR 우럭
+    const jpRes = inferPointMl(
+      bundle,
+      makeBaseInput({
+        spot: {
+          ...makeBaseInput().spot,
+          lat: 35.65,
+          lng: 139.77,
+          target_species: ['シーバス (スズキ)', 'マアジ'],
+        },
+        favoriteSpecies: undefined,
+      })
+    );
+    expect(jpRes.region).toBe('JP_CENTRAL');
+    expect(jpRes.selectedSpecies).not.toContain('우럭');
+    expect(Number.isFinite(jpRes.mlBiteScore)).toBe(true);
+    expect(jpRes.hitProbPct).toBeGreaterThanOrEqual(1);
+    expect(jpRes.hitProbPct).toBeLessThanOrEqual(99);
+  });
 });
