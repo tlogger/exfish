@@ -47,3 +47,7 @@ photo_migration_backup_*.json
 
 
 .env*
+
+# Python cache
+__pycache__/
+*.pyc

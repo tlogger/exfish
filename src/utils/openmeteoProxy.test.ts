@@ -200,4 +200,52 @@ describe('api/openmeteo-proxy Origin allowlist & query param whitelist', () => {
     expect(jmaBody.days[0].highs[0]).toEqual({ time: '07:09', mins: 429, height: 187 });
     expect(jmaBody.days[0].lows[0]).toEqual({ time: '00:12', mins: 12, height: -21 });
   });
+
+  it('proxies __path=flood to Open-Meteo GloFAS flood API with daily and past_days allowed', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      expect(url.startsWith('https://flood-api.open-meteo.com/v1/flood?')).toBe(true);
+      expect(url).toContain('daily=river_discharge');
+      expect(url).toContain('past_days=3');
+      return new Response(
+        JSON.stringify({
+          daily: {
+            time: ['2026-12-31'],
+            river_discharge: [145.2],
+            river_discharge_median: [42.0],
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const req = {
+      method: 'GET',
+      headers: { origin: 'https://exfish.vercel.app' },
+      query: {
+        __path: 'flood',
+        latitude: '35.10',
+        longitude: '128.95',
+        daily: 'river_discharge,river_discharge_median',
+        past_days: '3',
+        forecast_days: '7',
+      },
+    };
+    const res = createMockRes();
+    await handler(req, res);
+    expect(res.getStatus()).toBe(200);
+    expect(JSON.parse(res.getBody()).daily.river_discharge[0]).toBe(145.2);
+  });
+
+  it('rejects disallowed __path with 403', async () => {
+    const req = {
+      method: 'GET',
+      headers: { origin: 'https://exfish.vercel.app' },
+      query: { __path: 'evil-endpoint', latitude: '35.10', longitude: '128.95' },
+    };
+    const res = createMockRes();
+    await handler(req, res);
+    expect(res.getStatus()).toBe(403);
+  });
 });

@@ -1,4 +1,4 @@
-import { MarineData, WeatherData } from '../types';
+import { MarineData, RiverDischargeData, WeatherData } from '../types';
 import { findNearestKhoaStation, isOverseasCoordinate } from './tideService';
 import { getCachedKhoaRoms, getCachedKhoaWind, getCachedKhoaWaterTemp } from './khoaCache';
 import { isNativePlatform } from './nativeBridge';
@@ -98,7 +98,11 @@ const inFlightWeatherRequests = new Map<string, Promise<WeatherData>>();
 const memoryMarineCache = new Map<string, CachedItem<MarineData>>();
 const inFlightMarineRequests = new Map<string, Promise<MarineData>>();
 
+const memoryFloodCache = new Map<string, CachedItem<RiverDischargeData>>();
+const inFlightFloodRequests = new Map<string, Promise<RiverDischargeData | null>>();
+
 const WEATHER_CACHE_TTL_MS = 15 * 60 * 1000; // 15분 캐시
+const FLOOD_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6시간 캐시 (일일 유량)
 const OPEN_METEO_TIMEOUT_MS = 8500; // Vercel 프록시 업스트림 타임아웃(7000ms)보다 여유 확보
 const OPEN_METEO_FAILURE_CACHE_MS = 15 * 1000; // 실패 시 15초 단기 네거티브 캐시 (2분간 2m/s 고착 방지)
 const OPEN_METEO_CIRCUIT_THRESHOLD = 3; // 연속 3회 실패 시 서킷 오픈
@@ -106,16 +110,18 @@ const OPEN_METEO_CIRCUIT_OPEN_MS = 30 * 1000; // 서킷 오픈 유지 30초 (장
 const OPEN_METEO_PROXY_FALLBACK_OPEN_MS = 5 * 60 * 1000; // 프록시 429/5xx/타임아웃 시 5분 직접 호출 폴백
 const MAX_CONCURRENT_OPEN_METEO = 4;
 
-type OpenMeteoEndpoint = 'forecast' | 'marine';
+type OpenMeteoEndpoint = 'forecast' | 'marine' | 'flood';
 
 const circuitState: Record<OpenMeteoEndpoint, { failures: number; openUntil: number }> = {
   forecast: { failures: 0, openUntil: 0 },
   marine: { failures: 0, openUntil: 0 },
+  flood: { failures: 0, openUntil: 0 },
 };
 
 const proxyDirectFallbackState: Record<OpenMeteoEndpoint, { failures: number; openUntil: number }> = {
   forecast: { failures: 0, openUntil: 0 },
   marine: { failures: 0, openUntil: 0 },
+  flood: { failures: 0, openUntil: 0 },
 };
 
 function isCommercialOpenMeteoEnabled(): boolean {
@@ -127,9 +133,9 @@ function isCommercialOpenMeteoEnabled(): boolean {
 }
 
 function getDirectOpenMeteoEndpointUrl(endpoint: OpenMeteoEndpoint): string {
-  return endpoint === 'marine'
-    ? 'https://marine-api.open-meteo.com/v1/marine'
-    : 'https://api.open-meteo.com/v1/forecast';
+  if (endpoint === 'marine') return 'https://marine-api.open-meteo.com/v1/marine';
+  if (endpoint === 'flood') return 'https://flood-api.open-meteo.com/v1/flood';
+  return 'https://api.open-meteo.com/v1/forecast';
 }
 
 let activeOpenMeteoRequests = 0;
@@ -274,12 +280,69 @@ async function fetchOpenMeteoWithGuard(endpoint: OpenMeteoEndpoint, url: string)
 export function resetOpenMeteoClientState(): void {
   memoryWeatherCache.clear();
   memoryMarineCache.clear();
+  memoryFloodCache.clear();
   inFlightWeatherRequests.clear();
   inFlightMarineRequests.clear();
+  inFlightFloodRequests.clear();
   circuitState.forecast = { failures: 0, openUntil: 0 };
   circuitState.marine = { failures: 0, openUntil: 0 };
+  circuitState.flood = { failures: 0, openUntil: 0 };
   proxyDirectFallbackState.forecast = { failures: 0, openUntil: 0 };
   proxyDirectFallbackState.marine = { failures: 0, openUntil: 0 };
+  proxyDirectFallbackState.flood = { failures: 0, openUntil: 0 };
+}
+
+/** 시간별 해면기압 배열로부터 3시간/6시간 기압 변화량(hPa) 계산 */
+export function computePressureDeltas(
+  hourlyPressure: Array<number | null | undefined> | undefined,
+  idx: number
+): { delta3h?: number; delta6h?: number } {
+  if (!Array.isArray(hourlyPressure) || idx < 0 || idx >= hourlyPressure.length) {
+    return {};
+  }
+  const cur = hourlyPressure[idx];
+  if (typeof cur !== 'number' || !Number.isFinite(cur)) {
+    return {};
+  }
+  const calc = (lag: number): number | undefined => {
+    const prevIdx = idx - lag;
+    if (prevIdx < 0) return undefined;
+    const prev = hourlyPressure[prevIdx];
+    if (typeof prev !== 'number' || !Number.isFinite(prev)) return undefined;
+    return Math.round((cur - prev) * 100) / 100;
+  };
+  return {
+    delta3h: calc(3),
+    delta6h: calc(6),
+  };
+}
+
+/** 시간별 강수량 배열로부터 지정 윈도우(예: 24h, 72h) 누적 강수량(mm) 계산 */
+export function computeCumulativePrecip(
+  hourlyPrecip: Array<number | null | undefined> | undefined,
+  idx: number,
+  windowHours: number
+): number {
+  if (!Array.isArray(hourlyPrecip) || hourlyPrecip.length === 0 || windowHours <= 0 || idx < 0) {
+    return 0;
+  }
+  const end = Math.min(idx, hourlyPrecip.length - 1);
+  const start = Math.max(0, end - windowHours + 1);
+  let sum = 0;
+  for (let i = start; i <= end; i++) {
+    const v = hourlyPrecip[i];
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+      sum += v;
+    }
+  }
+  return Math.round(sum * 100) / 100;
+}
+
+/** 평수량 대비 방류 이상 배율 (R_Q = Q / max(1, Q_base)) */
+export function computeDischargeAnomalyRatio(dischargeM3s: number, baselineMedianM3s: number): number {
+  const q = Number.isFinite(dischargeM3s) && dischargeM3s > 0 ? dischargeM3s : 0;
+  const base = Number.isFinite(baselineMedianM3s) && baselineMedianM3s > 1 ? baselineMedianM3s : 1;
+  return Math.round((q / base) * 1000) / 1000;
 }
 
 export interface OpenMeteoFetchOptions {
@@ -331,14 +394,16 @@ export async function fetchWeatherData(
     const baseUrl = getOpenMeteoEndpointUrl('forecast');
     const qLat = snapOpenMeteoCoord(lat);
     const qLng = snapOpenMeteoCoord(lng);
-    const url = `${baseUrl}?latitude=${qLat}&longitude=${qLng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&models=ecmwf_ifs&wind_speed_unit=ms&forecast_days=${forecastDays}&timezone=auto`;
+    const currentFields = 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure,pressure_msl,precipitation,cloud_cover,shortwave_radiation';
+    const hourlyFields = 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure,pressure_msl,cloud_cover,shortwave_radiation';
+    const url = `${baseUrl}?latitude=${qLat}&longitude=${qLng}&current=${currentFields}&hourly=${hourlyFields}&models=ecmwf_ifs&wind_speed_unit=ms&forecast_days=${forecastDays}&timezone=auto`;
 
     try {
       let res = await fetchOpenMeteoWithGuard('forecast', url);
       // 만약 ecmwf_ifs 일시 오류 시 ecmwf_ifs025 모델로 1회 안전 폴백
       if (!res.ok) {
         const fallbackBaseUrl = getOpenMeteoEndpointUrl('forecast');
-        const fallbackUrl = `${fallbackBaseUrl}?latitude=${qLat}&longitude=${qLng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&models=ecmwf_ifs025&wind_speed_unit=ms&forecast_days=${forecastDays}&timezone=auto`;
+        const fallbackUrl = `${fallbackBaseUrl}?latitude=${qLat}&longitude=${qLng}&current=${currentFields}&hourly=${hourlyFields}&models=ecmwf_ifs025&wind_speed_unit=ms&forecast_days=${forecastDays}&timezone=auto`;
         res = await fetchOpenMeteoWithGuard('forecast', fallbackUrl);
       }
 
@@ -355,12 +420,32 @@ export async function fetchWeatherData(
       const rawGust = current.wind_gusts_10m != null ? Math.round(current.wind_gusts_10m * 10) / 10 : finalWindSpeed;
       const finalWindGust = Math.max(rawGust, finalWindSpeed);
 
+      const hourlyTime: string[] = data.hourly?.time?.slice(0, maxHours) || [];
       const hourlyWindSpeed = (data.hourly?.wind_speed_10m?.slice(0, maxHours) || []).map((v: number) => Math.round(v * 10) / 10);
       const hourlyRawGust = data.hourly?.wind_gusts_10m?.slice(0, maxHours) || [];
       const hourlyWindGust = hourlyWindSpeed.map((spd: number, idx: number) => {
         const g = hourlyRawGust[idx] != null ? Math.round(hourlyRawGust[idx] * 10) / 10 : spd;
         return Math.max(g, spd);
       });
+      const hourlyPressureMsl: number[] | undefined = Array.isArray(data.hourly?.pressure_msl)
+        ? data.hourly.pressure_msl.slice(0, maxHours).map((v: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : NaN))
+        : undefined;
+      const hourlyPrecipMm: number[] | undefined = Array.isArray(data.hourly?.precipitation)
+        ? data.hourly.precipitation.slice(0, maxHours).map((v: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : 0))
+        : undefined;
+      const hourlyCloudCover: number[] | undefined = Array.isArray(data.hourly?.cloud_cover)
+        ? data.hourly.cloud_cover.slice(0, maxHours).map((v: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0))
+        : undefined;
+      const hourlyShortwave: number[] | undefined = Array.isArray(data.hourly?.shortwave_radiation)
+        ? data.hourly.shortwave_radiation.slice(0, maxHours).map((v: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : 0))
+        : undefined;
+
+      const curHourPrefix = typeof current.time === 'string' ? current.time.slice(0, 13) : '';
+      const matchedIdx = curHourPrefix ? hourlyTime.findIndex((t) => t.slice(0, 13) === curHourPrefix) : -1;
+      const refIdx = matchedIdx >= 0 ? matchedIdx : hourlyTime.length - 1;
+      const pressureDeltas = computePressureDeltas(hourlyPressureMsl, refIdx);
+      const precip24hMm = hourlyPrecipMm ? computeCumulativePrecip(hourlyPrecipMm, refIdx, 24) : undefined;
+      const precip72hMm = hourlyPrecipMm ? computeCumulativePrecip(hourlyPrecipMm, refIdx, 72) : undefined;
 
       const result: WeatherData = {
         temp: Math.round(current.temperature_2m * 10) / 10,
@@ -372,10 +457,18 @@ export async function fetchWeatherData(
         windDirection: finalWindDir,
         windGust: finalWindGust,
         pressureHpa: typeof current.surface_pressure === 'number' ? Math.round(current.surface_pressure * 10) / 10 : 1013.25,
+        pressureMslHpa: typeof current.pressure_msl === 'number' ? Math.round(current.pressure_msl * 10) / 10 : undefined,
+        pressureDelta3h: pressureDeltas.delta3h,
+        pressureDelta6h: pressureDeltas.delta6h,
+        precip1hMm: typeof current.precipitation === 'number' ? Math.round(Math.max(0, current.precipitation) * 100) / 100 : undefined,
+        precip24hMm,
+        precip72hMm,
+        cloudCoverPct: typeof current.cloud_cover === 'number' ? Math.round(current.cloud_cover) : undefined,
+        shortwaveRadWm2: typeof current.shortwave_radiation === 'number' ? Math.round(current.shortwave_radiation * 10) / 10 : undefined,
         utcOffsetSeconds: typeof data.utc_offset_seconds === 'number' ? data.utc_offset_seconds : undefined,
         isObserved: false,
         hourly: {
-          time: data.hourly?.time?.slice(0, maxHours) || [],
+          time: hourlyTime,
           temp: (data.hourly?.temperature_2m?.slice(0, maxHours) || []).map((v: number) => Math.round(v * 10) / 10),
           apparentTemp: Array.isArray(data.hourly?.apparent_temperature) ? data.hourly.apparent_temperature.slice(0, maxHours).map((v: number) => Math.round(v * 10) / 10) : undefined,
           windSpeed: hourlyWindSpeed,
@@ -384,6 +477,10 @@ export async function fetchWeatherData(
           pop: data.hourly?.precipitation_probability?.slice(0, maxHours) || [],
           weatherCode: data.hourly?.weather_code?.slice(0, maxHours) || [],
           pressureHpa: Array.isArray(data.hourly?.surface_pressure) ? data.hourly.surface_pressure.slice(0, maxHours) : undefined,
+          pressureMslHpa: hourlyPressureMsl,
+          precipitationMm: hourlyPrecipMm,
+          cloudCoverPct: hourlyCloudCover,
+          shortwaveRadWm2: hourlyShortwave,
         },
       };
 
@@ -867,4 +964,77 @@ export async function fetchHistoricalWeatherAndMarine(
   }
 
   return out;
+}
+
+/**
+ * Open-Meteo Flood API (GloFAS v4) 하천 유량 조회 (6시간 캐시, 실패 시 null 격리 폴백)
+ */
+export async function fetchRiverDischargeData(
+  lat: number,
+  lng: number,
+  options?: { pastDays?: number; forecastDays?: number; baselineFallbackM3s?: number }
+): Promise<RiverDischargeData | null> {
+  const qLat = snapOpenMeteoCoord(lat);
+  const qLng = snapOpenMeteoCoord(lng);
+  const pastDays = Math.max(0, Math.min(30, Math.round(options?.pastDays ?? 2)));
+  const forecastDays = Math.max(1, Math.min(30, Math.round(options?.forecastDays ?? 7)));
+  const cacheKey = `exfish_flood_v1_${qLat}_${qLng}_${pastDays}_${forecastDays}`;
+
+  const mem = memoryFloodCache.get(cacheKey);
+  if (mem && mem.expireAt > Date.now()) {
+    return mem.data;
+  }
+
+  const existing = inFlightFloodRequests.get(cacheKey);
+  if (existing) return existing;
+
+  const reqPromise = (async (): Promise<RiverDischargeData | null> => {
+    const baseUrl = getOpenMeteoEndpointUrl('flood');
+    const url = `${baseUrl}?latitude=${qLat}&longitude=${qLng}&daily=river_discharge,river_discharge_median&past_days=${pastDays}&forecast_days=${forecastDays}`;
+    try {
+      const res = await fetchOpenMeteoWithGuard('flood', url);
+      if (!res.ok) return null;
+      const json = await res.json();
+      const time: string[] = Array.isArray(json?.daily?.time) ? json.daily.time : [];
+      const discharges: number[] = Array.isArray(json?.daily?.river_discharge)
+        ? json.daily.river_discharge.map((v: any) => (typeof v === 'number' && Number.isFinite(v) ? v : 0))
+        : [];
+      const medians: number[] = Array.isArray(json?.daily?.river_discharge_median)
+        ? json.daily.river_discharge_median.map((v: any) => (typeof v === 'number' && Number.isFinite(v) ? v : 0))
+        : [];
+      if (time.length === 0 || discharges.length === 0) return null;
+
+      const latestIdx = Math.min(time.length - 1, discharges.length - 1);
+      const dischargeM3s = discharges[latestIdx];
+      const rawMedian = medians[latestIdx];
+      const baselineMedianM3s =
+        typeof rawMedian === 'number' && rawMedian > 0
+          ? rawMedian
+          : options?.baselineFallbackM3s ?? 1;
+      const result: RiverDischargeData = {
+        lat: Number(qLat),
+        lng: Number(qLng),
+        date: time[latestIdx],
+        dischargeM3s: Math.round(dischargeM3s * 100) / 100,
+        baselineMedianM3s: Math.round(baselineMedianM3s * 100) / 100,
+        anomalyRatio: computeDischargeAnomalyRatio(dischargeM3s, baselineMedianM3s),
+        daily: {
+          time,
+          riverDischarge: discharges,
+          riverDischargeMedian: medians,
+        },
+      };
+      memoryFloodCache.set(cacheKey, { data: result, expireAt: Date.now() + FLOOD_CACHE_TTL_MS });
+      return result;
+    } catch {
+      return null;
+    }
+  })();
+
+  inFlightFloodRequests.set(cacheKey, reqPromise);
+  try {
+    return await reqPromise;
+  } finally {
+    inFlightFloodRequests.delete(cacheKey);
+  }
 }

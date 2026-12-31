@@ -1,0 +1,547 @@
+# ExFish KR 38-Species Literature-Grounded Ecological Vectors (SSOT)
+# References:
+# - NIFS (국립수산과학원) 수산생물 생태정보 및 연근해 수온·어황 통계
+# - 한국수산과학회지 / 수산해양기술연구 주요 대상어종 계절 출현 및 환경 반응 문헌
+#
+# Field ranges:
+#   regionMonthPrior.{WEST,SOUTH,EAST,JEJU}: 12 floats in [0.0, 1.0] (Jan..Dec)
+#   harborTolerance: [0, 1] (1 = inner-harbor tolerant, 0 = strictly open-water)
+#   exchangeSensitivity: [-1, 1] (+1 = strong water exchange preferred, -1 = calm/slack preferred)
+#   turbidityPref: [-1, 1] (+1 = prefers turbid water, -1 = visual hunter needing clear water)
+#   salinitySensitivity: [0, 1] (1 = sensitive to freshwater runoff, 0 = brackish tolerant)
+#   pressureDeltaPref: [-1, 1] (-1 = active on pressure drop, +1 = prefers high/stable pressure)
+#   thermalShockSensitivity: [0, 1] (1 = sharply suppressed by East Sea upwelling cold shock)
+#   lureBaitAffinity.{LURE,SURF,FLOAT}: [0, 1]
+
+species:
+  "우럭":
+    harborTolerance: 0.78
+    exchangeSensitivity: 0.25
+    turbidityPref: 0.20
+    salinitySensitivity: 0.50
+    pressureDeltaPref: -0.25
+    thermalShockSensitivity: 0.55
+    lureBaitAffinity: { LURE: 0.92, SURF: 0.75, FLOAT: 0.45 }
+    regionMonthPrior:
+      WEST: [0.35, 0.30, 0.45, 0.75, 0.85, 0.70, 0.50, 0.40, 0.70, 0.92, 0.95, 0.75]
+      SOUTH: [0.40, 0.35, 0.50, 0.70, 0.80, 0.65, 0.50, 0.45, 0.65, 0.82, 0.88, 0.70]
+      EAST: [0.45, 0.40, 0.55, 0.70, 0.75, 0.65, 0.55, 0.50, 0.65, 0.80, 0.85, 0.65]
+      JEJU: [0.25, 0.25, 0.30, 0.40, 0.45, 0.35, 0.25, 0.20, 0.30, 0.40, 0.45, 0.35]
+
+  "풀치(갈치)":
+    harborTolerance: 0.55
+    exchangeSensitivity: 0.35
+    turbidityPref: -0.35
+    salinitySensitivity: 0.65
+    pressureDeltaPref: -0.30
+    thermalShockSensitivity: 0.80
+    lureBaitAffinity: { LURE: 0.95, SURF: 0.25, FLOAT: 0.75 }
+    regionMonthPrior:
+      WEST: [0.02, 0.01, 0.02, 0.05, 0.12, 0.30, 0.55, 0.80, 0.95, 0.92, 0.60, 0.15]
+      SOUTH: [0.05, 0.02, 0.05, 0.10, 0.22, 0.45, 0.72, 0.90, 0.98, 0.95, 0.78, 0.35]
+      EAST: [0.02, 0.01, 0.02, 0.05, 0.10, 0.20, 0.40, 0.65, 0.80, 0.75, 0.45, 0.12]
+      JEJU: [0.15, 0.08, 0.08, 0.18, 0.35, 0.60, 0.82, 0.95, 0.98, 0.92, 0.80, 0.45]
+
+  "갈치":
+    harborTolerance: 0.30
+    exchangeSensitivity: 0.55
+    turbidityPref: -0.40
+    salinitySensitivity: 0.72
+    pressureDeltaPref: -0.30
+    thermalShockSensitivity: 0.82
+    lureBaitAffinity: { LURE: 0.90, SURF: 0.20, FLOAT: 0.82 }
+    regionMonthPrior:
+      WEST: [0.02, 0.01, 0.01, 0.05, 0.10, 0.25, 0.45, 0.75, 0.92, 0.90, 0.65, 0.20]
+      SOUTH: [0.08, 0.04, 0.05, 0.10, 0.20, 0.40, 0.68, 0.88, 0.96, 0.95, 0.85, 0.45]
+      EAST: [0.02, 0.01, 0.01, 0.05, 0.08, 0.18, 0.35, 0.60, 0.78, 0.72, 0.45, 0.15]
+      JEJU: [0.22, 0.12, 0.10, 0.18, 0.32, 0.55, 0.78, 0.92, 0.98, 0.95, 0.85, 0.55]
+
+  "광어":
+    harborTolerance: 0.45
+    exchangeSensitivity: 0.45
+    turbidityPref: -0.15
+    salinitySensitivity: 0.55
+    pressureDeltaPref: -0.20
+    thermalShockSensitivity: 0.70
+    lureBaitAffinity: { LURE: 0.95, SURF: 0.72, FLOAT: 0.25 }
+    regionMonthPrior:
+      WEST: [0.10, 0.08, 0.20, 0.45, 0.78, 0.85, 0.75, 0.68, 0.88, 0.95, 0.82, 0.35]
+      SOUTH: [0.15, 0.12, 0.25, 0.50, 0.75, 0.82, 0.70, 0.65, 0.82, 0.90, 0.80, 0.42]
+      EAST: [0.18, 0.15, 0.28, 0.52, 0.76, 0.84, 0.72, 0.66, 0.82, 0.88, 0.75, 0.40]
+      JEJU: [0.30, 0.28, 0.42, 0.65, 0.80, 0.75, 0.58, 0.50, 0.68, 0.82, 0.80, 0.55]
+
+  "감성돔":
+    harborTolerance: 0.62
+    exchangeSensitivity: 0.68
+    turbidityPref: 0.45
+    salinitySensitivity: 0.32
+    pressureDeltaPref: -0.35
+    thermalShockSensitivity: 0.72
+    lureBaitAffinity: { LURE: 0.58, SURF: 0.70, FLOAT: 0.96 }
+    regionMonthPrior:
+      WEST: [0.08, 0.05, 0.15, 0.35, 0.60, 0.72, 0.68, 0.75, 0.88, 0.95, 0.85, 0.35]
+      SOUTH: [0.55, 0.45, 0.55, 0.62, 0.58, 0.48, 0.42, 0.50, 0.75, 0.92, 0.96, 0.85]
+      EAST: [0.40, 0.35, 0.48, 0.58, 0.55, 0.48, 0.45, 0.55, 0.75, 0.90, 0.92, 0.72]
+      JEJU: [0.42, 0.38, 0.45, 0.52, 0.50, 0.42, 0.38, 0.45, 0.62, 0.75, 0.80, 0.65]
+
+  "참돔":
+    harborTolerance: 0.18
+    exchangeSensitivity: 0.82
+    turbidityPref: -0.25
+    salinitySensitivity: 0.75
+    pressureDeltaPref: -0.28
+    thermalShockSensitivity: 0.82
+    lureBaitAffinity: { LURE: 0.88, SURF: 0.58, FLOAT: 0.92 }
+    regionMonthPrior:
+      WEST: [0.04, 0.03, 0.08, 0.25, 0.55, 0.72, 0.68, 0.62, 0.78, 0.85, 0.65, 0.22]
+      SOUTH: [0.35, 0.28, 0.38, 0.58, 0.78, 0.85, 0.80, 0.75, 0.88, 0.94, 0.88, 0.62]
+      EAST: [0.15, 0.12, 0.18, 0.35, 0.55, 0.70, 0.68, 0.65, 0.78, 0.82, 0.65, 0.35]
+      JEJU: [0.48, 0.42, 0.52, 0.70, 0.85, 0.88, 0.80, 0.72, 0.82, 0.90, 0.88, 0.68]
+
+  "돌돔":
+    harborTolerance: 0.12
+    exchangeSensitivity: 0.78
+    turbidityPref: -0.30
+    salinitySensitivity: 0.82
+    pressureDeltaPref: -0.15
+    thermalShockSensitivity: 0.85
+    lureBaitAffinity: { LURE: 0.20, SURF: 0.95, FLOAT: 0.65 }
+    regionMonthPrior:
+      WEST: [0.02, 0.01, 0.03, 0.10, 0.25, 0.42, 0.55, 0.58, 0.62, 0.55, 0.32, 0.10]
+      SOUTH: [0.18, 0.12, 0.18, 0.35, 0.58, 0.78, 0.88, 0.88, 0.92, 0.88, 0.68, 0.38]
+      EAST: [0.05, 0.03, 0.06, 0.15, 0.32, 0.52, 0.65, 0.68, 0.72, 0.65, 0.40, 0.15]
+      JEJU: [0.35, 0.28, 0.35, 0.52, 0.72, 0.88, 0.92, 0.90, 0.94, 0.92, 0.80, 0.55]
+
+  "벵에돔":
+    harborTolerance: 0.22
+    exchangeSensitivity: 0.70
+    turbidityPref: -0.38
+    salinitySensitivity: 0.80
+    pressureDeltaPref: -0.22
+    thermalShockSensitivity: 0.88
+    lureBaitAffinity: { LURE: 0.15, SURF: 0.15, FLOAT: 0.98 }
+    regionMonthPrior:
+      WEST: [0.01, 0.01, 0.01, 0.03, 0.08, 0.15, 0.22, 0.25, 0.25, 0.20, 0.10, 0.02]
+      SOUTH: [0.22, 0.15, 0.20, 0.35, 0.58, 0.78, 0.86, 0.85, 0.88, 0.85, 0.72, 0.45]
+      EAST: [0.08, 0.05, 0.08, 0.18, 0.35, 0.55, 0.70, 0.78, 0.82, 0.75, 0.52, 0.25]
+      JEJU: [0.58, 0.50, 0.55, 0.68, 0.80, 0.88, 0.90, 0.88, 0.92, 0.94, 0.90, 0.78]
+
+  "볼락":
+    harborTolerance: 0.82
+    exchangeSensitivity: 0.32
+    turbidityPref: -0.18
+    salinitySensitivity: 0.58
+    pressureDeltaPref: -0.18
+    thermalShockSensitivity: 0.50
+    lureBaitAffinity: { LURE: 0.96, SURF: 0.45, FLOAT: 0.85 }
+    regionMonthPrior:
+      WEST: [0.15, 0.12, 0.18, 0.30, 0.32, 0.20, 0.10, 0.08, 0.15, 0.28, 0.35, 0.25]
+      SOUTH: [0.85, 0.82, 0.88, 0.85, 0.72, 0.45, 0.25, 0.22, 0.40, 0.65, 0.82, 0.90]
+      EAST: [0.75, 0.72, 0.80, 0.82, 0.70, 0.48, 0.32, 0.28, 0.42, 0.62, 0.75, 0.80]
+      JEJU: [0.70, 0.68, 0.72, 0.65, 0.48, 0.28, 0.15, 0.12, 0.25, 0.45, 0.62, 0.72]
+
+  "쥐노래미":
+    harborTolerance: 0.80
+    exchangeSensitivity: 0.20
+    turbidityPref: 0.22
+    salinitySensitivity: 0.42
+    pressureDeltaPref: -0.12
+    thermalShockSensitivity: 0.42
+    lureBaitAffinity: { LURE: 0.85, SURF: 0.88, FLOAT: 0.55 }
+    regionMonthPrior:
+      WEST: [0.55, 0.50, 0.62, 0.80, 0.78, 0.55, 0.32, 0.25, 0.52, 0.80, 0.90, 0.78]
+      SOUTH: [0.65, 0.60, 0.68, 0.78, 0.72, 0.48, 0.28, 0.22, 0.45, 0.72, 0.85, 0.80]
+      EAST: [0.72, 0.68, 0.75, 0.82, 0.78, 0.58, 0.40, 0.35, 0.55, 0.78, 0.88, 0.82]
+      JEJU: [0.15, 0.15, 0.18, 0.20, 0.18, 0.10, 0.05, 0.05, 0.10, 0.15, 0.20, 0.18]
+
+  "노래미":
+    harborTolerance: 0.82
+    exchangeSensitivity: 0.18
+    turbidityPref: 0.25
+    salinitySensitivity: 0.40
+    pressureDeltaPref: -0.10
+    thermalShockSensitivity: 0.40
+    lureBaitAffinity: { LURE: 0.82, SURF: 0.88, FLOAT: 0.55 }
+    regionMonthPrior:
+      WEST: [0.52, 0.48, 0.60, 0.78, 0.75, 0.52, 0.30, 0.24, 0.50, 0.78, 0.88, 0.75]
+      SOUTH: [0.62, 0.58, 0.65, 0.75, 0.70, 0.45, 0.26, 0.22, 0.44, 0.70, 0.82, 0.78]
+      EAST: [0.70, 0.65, 0.72, 0.80, 0.75, 0.55, 0.38, 0.34, 0.52, 0.75, 0.85, 0.80]
+      JEJU: [0.18, 0.16, 0.20, 0.22, 0.20, 0.12, 0.06, 0.05, 0.10, 0.16, 0.20, 0.18]
+
+  "전갱이":
+    harborTolerance: 0.75
+    exchangeSensitivity: 0.48
+    turbidityPref: -0.20
+    salinitySensitivity: 0.58
+    pressureDeltaPref: -0.22
+    thermalShockSensitivity: 0.72
+    lureBaitAffinity: { LURE: 0.94, SURF: 0.35, FLOAT: 0.88 }
+    regionMonthPrior:
+      WEST: [0.05, 0.04, 0.10, 0.25, 0.48, 0.68, 0.75, 0.80, 0.85, 0.80, 0.55, 0.20]
+      SOUTH: [0.42, 0.32, 0.40, 0.60, 0.78, 0.88, 0.92, 0.92, 0.95, 0.95, 0.85, 0.62]
+      EAST: [0.25, 0.20, 0.25, 0.42, 0.62, 0.78, 0.82, 0.85, 0.90, 0.88, 0.72, 0.45]
+      JEJU: [0.55, 0.48, 0.55, 0.72, 0.85, 0.90, 0.90, 0.88, 0.92, 0.94, 0.88, 0.72]
+
+  "고등어":
+    harborTolerance: 0.60
+    exchangeSensitivity: 0.60
+    turbidityPref: -0.18
+    salinitySensitivity: 0.62
+    pressureDeltaPref: -0.25
+    thermalShockSensitivity: 0.75
+    lureBaitAffinity: { LURE: 0.90, SURF: 0.28, FLOAT: 0.86 }
+    regionMonthPrior:
+      WEST: [0.04, 0.03, 0.08, 0.20, 0.45, 0.68, 0.78, 0.85, 0.90, 0.85, 0.55, 0.18]
+      SOUTH: [0.30, 0.22, 0.30, 0.50, 0.70, 0.82, 0.88, 0.90, 0.95, 0.94, 0.82, 0.52]
+      EAST: [0.18, 0.14, 0.20, 0.38, 0.60, 0.78, 0.85, 0.88, 0.92, 0.90, 0.70, 0.38]
+      JEJU: [0.48, 0.40, 0.48, 0.65, 0.80, 0.88, 0.90, 0.90, 0.92, 0.92, 0.82, 0.62]
+
+  "삼치":
+    harborTolerance: 0.18
+    exchangeSensitivity: 0.85
+    turbidityPref: -0.32
+    salinitySensitivity: 0.70
+    pressureDeltaPref: -0.30
+    thermalShockSensitivity: 0.78
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.10, FLOAT: 0.45 }
+    regionMonthPrior:
+      WEST: [0.02, 0.01, 0.02, 0.08, 0.25, 0.50, 0.68, 0.82, 0.95, 0.95, 0.72, 0.20]
+      SOUTH: [0.15, 0.10, 0.12, 0.25, 0.48, 0.68, 0.80, 0.88, 0.96, 0.96, 0.85, 0.45]
+      EAST: [0.08, 0.05, 0.08, 0.18, 0.38, 0.58, 0.72, 0.82, 0.92, 0.92, 0.75, 0.30]
+      JEJU: [0.35, 0.28, 0.30, 0.42, 0.60, 0.72, 0.78, 0.82, 0.90, 0.92, 0.85, 0.60]
+
+  "방어":
+    harborTolerance: 0.08
+    exchangeSensitivity: 0.92
+    turbidityPref: -0.38
+    salinitySensitivity: 0.82
+    pressureDeltaPref: -0.35
+    thermalShockSensitivity: 0.76
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.08, FLOAT: 0.55 }
+    regionMonthPrior:
+      WEST: [0.02, 0.01, 0.01, 0.04, 0.12, 0.25, 0.32, 0.35, 0.45, 0.55, 0.45, 0.15]
+      SOUTH: [0.42, 0.32, 0.25, 0.28, 0.35, 0.45, 0.52, 0.55, 0.72, 0.88, 0.94, 0.78]
+      EAST: [0.35, 0.25, 0.20, 0.25, 0.40, 0.55, 0.62, 0.68, 0.80, 0.92, 0.95, 0.72]
+      JEJU: [0.85, 0.75, 0.55, 0.45, 0.48, 0.52, 0.55, 0.58, 0.72, 0.88, 0.96, 0.95]
+
+  "부시리 (히라마사)":
+    harborTolerance: 0.06
+    exchangeSensitivity: 0.95
+    turbidityPref: -0.45
+    salinitySensitivity: 0.85
+    pressureDeltaPref: -0.32
+    thermalShockSensitivity: 0.84
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.08, FLOAT: 0.50 }
+    regionMonthPrior:
+      WEST: [0.01, 0.01, 0.01, 0.03, 0.10, 0.28, 0.40, 0.45, 0.48, 0.42, 0.20, 0.05]
+      SOUTH: [0.18, 0.12, 0.15, 0.28, 0.52, 0.78, 0.88, 0.90, 0.92, 0.85, 0.62, 0.32]
+      EAST: [0.10, 0.06, 0.08, 0.20, 0.42, 0.68, 0.80, 0.85, 0.88, 0.80, 0.52, 0.22]
+      JEJU: [0.45, 0.38, 0.42, 0.60, 0.82, 0.92, 0.92, 0.90, 0.94, 0.92, 0.78, 0.58]
+
+  "농어":
+    harborTolerance: 0.68
+    exchangeSensitivity: 0.72
+    turbidityPref: 0.55
+    salinitySensitivity: 0.18
+    pressureDeltaPref: -0.45
+    thermalShockSensitivity: 0.68
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.55, FLOAT: 0.70 }
+    regionMonthPrior:
+      WEST: [0.08, 0.06, 0.15, 0.40, 0.72, 0.85, 0.82, 0.78, 0.90, 0.95, 0.78, 0.30]
+      SOUTH: [0.35, 0.28, 0.35, 0.55, 0.78, 0.88, 0.85, 0.82, 0.90, 0.95, 0.88, 0.62]
+      EAST: [0.22, 0.18, 0.25, 0.42, 0.65, 0.78, 0.78, 0.80, 0.88, 0.90, 0.75, 0.42]
+      JEJU: [0.55, 0.50, 0.55, 0.68, 0.78, 0.80, 0.72, 0.70, 0.80, 0.88, 0.85, 0.70]
+
+  "도다리":
+    harborTolerance: 0.68
+    exchangeSensitivity: -0.22
+    turbidityPref: 0.15
+    salinitySensitivity: 0.45
+    pressureDeltaPref: -0.10
+    thermalShockSensitivity: 0.48
+    lureBaitAffinity: { LURE: 0.35, SURF: 0.96, FLOAT: 0.30 }
+    regionMonthPrior:
+      WEST: [0.28, 0.32, 0.65, 0.90, 0.85, 0.55, 0.30, 0.22, 0.35, 0.52, 0.58, 0.42]
+      SOUTH: [0.40, 0.50, 0.85, 0.95, 0.88, 0.55, 0.28, 0.20, 0.32, 0.48, 0.58, 0.48]
+      EAST: [0.45, 0.55, 0.82, 0.92, 0.86, 0.62, 0.42, 0.35, 0.45, 0.58, 0.65, 0.55]
+      JEJU: [0.15, 0.18, 0.25, 0.28, 0.22, 0.12, 0.06, 0.05, 0.08, 0.12, 0.18, 0.16]
+
+  "보리멸":
+    harborTolerance: 0.40
+    exchangeSensitivity: 0.05
+    turbidityPref: -0.28
+    salinitySensitivity: 0.58
+    pressureDeltaPref: -0.15
+    thermalShockSensitivity: 0.75
+    lureBaitAffinity: { LURE: 0.35, SURF: 0.98, FLOAT: 0.25 }
+    regionMonthPrior:
+      WEST: [0.02, 0.02, 0.05, 0.20, 0.52, 0.82, 0.92, 0.90, 0.85, 0.65, 0.28, 0.06]
+      SOUTH: [0.05, 0.04, 0.08, 0.28, 0.62, 0.88, 0.95, 0.92, 0.88, 0.72, 0.38, 0.12]
+      EAST: [0.04, 0.03, 0.06, 0.22, 0.55, 0.82, 0.90, 0.88, 0.85, 0.68, 0.32, 0.10]
+      JEJU: [0.10, 0.08, 0.15, 0.35, 0.65, 0.85, 0.90, 0.88, 0.82, 0.68, 0.42, 0.20]
+
+  "붕장어":
+    harborTolerance: 0.85
+    exchangeSensitivity: -0.15
+    turbidityPref: 0.55
+    salinitySensitivity: 0.28
+    pressureDeltaPref: -0.25
+    thermalShockSensitivity: 0.52
+    lureBaitAffinity: { LURE: 0.20, SURF: 0.96, FLOAT: 0.25 }
+    regionMonthPrior:
+      WEST: [0.15, 0.12, 0.22, 0.45, 0.72, 0.85, 0.88, 0.88, 0.85, 0.78, 0.52, 0.28]
+      SOUTH: [0.30, 0.25, 0.35, 0.55, 0.78, 0.90, 0.92, 0.92, 0.88, 0.82, 0.65, 0.45]
+      EAST: [0.22, 0.18, 0.28, 0.48, 0.70, 0.82, 0.85, 0.85, 0.82, 0.75, 0.58, 0.35]
+      JEJU: [0.30, 0.25, 0.35, 0.52, 0.72, 0.82, 0.85, 0.85, 0.82, 0.75, 0.62, 0.45]
+
+  "주꾸미":
+    harborTolerance: 0.55
+    exchangeSensitivity: -0.60
+    turbidityPref: -0.58
+    salinitySensitivity: 0.85
+    pressureDeltaPref: -0.22
+    thermalShockSensitivity: 0.78
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.15, FLOAT: 0.05 }
+    regionMonthPrior:
+      WEST: [0.05, 0.05, 0.18, 0.45, 0.50, 0.15, 0.08, 0.22, 0.92, 0.98, 0.88, 0.28]
+      SOUTH: [0.08, 0.10, 0.28, 0.48, 0.42, 0.12, 0.08, 0.18, 0.75, 0.88, 0.80, 0.32]
+      EAST: [0.02, 0.02, 0.05, 0.12, 0.15, 0.05, 0.04, 0.08, 0.25, 0.32, 0.22, 0.08]
+      JEJU: [0.02, 0.02, 0.05, 0.10, 0.10, 0.04, 0.03, 0.05, 0.15, 0.20, 0.15, 0.05]
+
+  "갑오징어":
+    harborTolerance: 0.48
+    exchangeSensitivity: -0.50
+    turbidityPref: -0.62
+    salinitySensitivity: 0.86
+    pressureDeltaPref: -0.20
+    thermalShockSensitivity: 0.80
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.10, FLOAT: 0.05 }
+    regionMonthPrior:
+      WEST: [0.04, 0.04, 0.12, 0.38, 0.58, 0.35, 0.12, 0.28, 0.85, 0.96, 0.90, 0.32]
+      SOUTH: [0.10, 0.12, 0.25, 0.52, 0.62, 0.30, 0.12, 0.25, 0.78, 0.92, 0.92, 0.45]
+      EAST: [0.04, 0.04, 0.08, 0.20, 0.28, 0.15, 0.08, 0.18, 0.48, 0.62, 0.55, 0.22]
+      JEJU: [0.12, 0.12, 0.20, 0.35, 0.38, 0.20, 0.10, 0.15, 0.40, 0.55, 0.58, 0.32]
+
+  "무늬오징어":
+    harborTolerance: 0.38
+    exchangeSensitivity: 0.35
+    turbidityPref: -0.78
+    salinitySensitivity: 0.92
+    pressureDeltaPref: -0.28
+    thermalShockSensitivity: 0.88
+    lureBaitAffinity: { LURE: 0.98, SURF: 0.05, FLOAT: 0.25 }
+    regionMonthPrior:
+      WEST: [0.01, 0.01, 0.01, 0.02, 0.08, 0.20, 0.30, 0.45, 0.65, 0.68, 0.35, 0.08]
+      SOUTH: [0.18, 0.12, 0.15, 0.32, 0.55, 0.72, 0.78, 0.85, 0.95, 0.96, 0.85, 0.48]
+      EAST: [0.08, 0.05, 0.06, 0.15, 0.32, 0.52, 0.68, 0.82, 0.95, 0.94, 0.72, 0.32]
+      JEJU: [0.42, 0.35, 0.42, 0.62, 0.82, 0.88, 0.85, 0.88, 0.95, 0.96, 0.90, 0.68]
+
+  "낙지":
+    harborTolerance: 0.78
+    exchangeSensitivity: -0.52
+    turbidityPref: 0.10
+    salinitySensitivity: 0.55
+    pressureDeltaPref: -0.15
+    thermalShockSensitivity: 0.62
+    lureBaitAffinity: { LURE: 0.82, SURF: 0.55, FLOAT: 0.05 }
+    regionMonthPrior:
+      WEST: [0.15, 0.12, 0.25, 0.52, 0.65, 0.55, 0.35, 0.42, 0.82, 0.95, 0.90, 0.48]
+      SOUTH: [0.22, 0.20, 0.35, 0.58, 0.68, 0.55, 0.38, 0.45, 0.78, 0.90, 0.88, 0.55]
+      EAST: [0.10, 0.08, 0.15, 0.28, 0.35, 0.30, 0.22, 0.25, 0.42, 0.52, 0.48, 0.25]
+      JEJU: [0.15, 0.12, 0.20, 0.32, 0.38, 0.30, 0.22, 0.25, 0.45, 0.55, 0.52, 0.32]
+
+  "문어 (참문어/돌문어)":
+    harborTolerance: 0.52
+    exchangeSensitivity: 0.15
+    turbidityPref: -0.35
+    salinitySensitivity: 0.78
+    pressureDeltaPref: -0.18
+    thermalShockSensitivity: 0.74
+    lureBaitAffinity: { LURE: 0.96, SURF: 0.20, FLOAT: 0.05 }
+    regionMonthPrior:
+      WEST: [0.05, 0.04, 0.08, 0.20, 0.35, 0.45, 0.70, 0.85, 0.88, 0.78, 0.48, 0.15]
+      SOUTH: [0.18, 0.14, 0.20, 0.35, 0.52, 0.68, 0.88, 0.95, 0.95, 0.90, 0.75, 0.42]
+      EAST: [0.10, 0.08, 0.12, 0.22, 0.38, 0.55, 0.75, 0.85, 0.88, 0.80, 0.60, 0.30]
+      JEJU: [0.30, 0.25, 0.32, 0.45, 0.60, 0.72, 0.85, 0.90, 0.90, 0.85, 0.72, 0.48]
+
+  "대문어 (피문어)":
+    harborTolerance: 0.20
+    exchangeSensitivity: 0.45
+    turbidityPref: -0.30
+    salinitySensitivity: 0.78
+    pressureDeltaPref: -0.10
+    thermalShockSensitivity: 0.25
+    lureBaitAffinity: { LURE: 0.92, SURF: 0.25, FLOAT: 0.05 }
+    regionMonthPrior:
+      WEST: [0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02]
+      SOUTH: [0.08, 0.06, 0.08, 0.08, 0.06, 0.04, 0.02, 0.02, 0.04, 0.06, 0.08, 0.10]
+      EAST: [0.85, 0.82, 0.80, 0.75, 0.68, 0.58, 0.48, 0.45, 0.58, 0.72, 0.85, 0.92]
+      JEJU: [0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02]
+
+  "한치 (창꼴뚜기)":
+    harborTolerance: 0.35
+    exchangeSensitivity: 0.42
+    turbidityPref: -0.68
+    salinitySensitivity: 0.88
+    pressureDeltaPref: -0.25
+    thermalShockSensitivity: 0.85
+    lureBaitAffinity: { LURE: 0.96, SURF: 0.05, FLOAT: 0.55 }
+    regionMonthPrior:
+      WEST: [0.01, 0.01, 0.01, 0.02, 0.08, 0.25, 0.40, 0.45, 0.35, 0.15, 0.04, 0.01]
+      SOUTH: [0.05, 0.03, 0.05, 0.15, 0.42, 0.78, 0.92, 0.90, 0.78, 0.50, 0.20, 0.08]
+      EAST: [0.04, 0.03, 0.04, 0.10, 0.30, 0.65, 0.85, 0.88, 0.78, 0.52, 0.22, 0.08]
+      JEJU: [0.12, 0.08, 0.10, 0.28, 0.65, 0.92, 0.96, 0.94, 0.82, 0.58, 0.32, 0.18]
+
+  "학꽁치":
+    harborTolerance: 0.72
+    exchangeSensitivity: 0.30
+    turbidityPref: -0.45
+    salinitySensitivity: 0.65
+    pressureDeltaPref: -0.15
+    thermalShockSensitivity: 0.62
+    lureBaitAffinity: { LURE: 0.30, SURF: 0.10, FLOAT: 0.96 }
+    regionMonthPrior:
+      WEST: [0.15, 0.10, 0.18, 0.35, 0.45, 0.35, 0.25, 0.30, 0.55, 0.75, 0.72, 0.42]
+      SOUTH: [0.65, 0.58, 0.62, 0.65, 0.55, 0.38, 0.28, 0.35, 0.62, 0.82, 0.88, 0.80]
+      EAST: [0.55, 0.48, 0.55, 0.60, 0.52, 0.38, 0.32, 0.40, 0.65, 0.82, 0.85, 0.72]
+      JEJU: [0.50, 0.45, 0.48, 0.52, 0.45, 0.32, 0.25, 0.30, 0.52, 0.68, 0.72, 0.65]
+
+  "숭어 (가숭어/밀치)":
+    harborTolerance: 0.92
+    exchangeSensitivity: 0.15
+    turbidityPref: 0.60
+    salinitySensitivity: 0.10
+    pressureDeltaPref: -0.22
+    thermalShockSensitivity: 0.45
+    lureBaitAffinity: { LURE: 0.30, SURF: 0.68, FLOAT: 0.92 }
+    regionMonthPrior:
+      WEST: [0.30, 0.28, 0.52, 0.75, 0.82, 0.78, 0.70, 0.72, 0.85, 0.90, 0.82, 0.52]
+      SOUTH: [0.58, 0.55, 0.72, 0.82, 0.80, 0.72, 0.65, 0.68, 0.80, 0.88, 0.90, 0.75]
+      EAST: [0.50, 0.48, 0.65, 0.75, 0.76, 0.68, 0.62, 0.65, 0.78, 0.85, 0.85, 0.68]
+      JEJU: [0.52, 0.48, 0.58, 0.68, 0.70, 0.62, 0.55, 0.58, 0.68, 0.75, 0.78, 0.65]
+
+  "문절망둑 (망둥어)":
+    harborTolerance: 0.96
+    exchangeSensitivity: -0.48
+    turbidityPref: 0.72
+    salinitySensitivity: 0.08
+    pressureDeltaPref: -0.10
+    thermalShockSensitivity: 0.38
+    lureBaitAffinity: { LURE: 0.55, SURF: 0.96, FLOAT: 0.60 }
+    regionMonthPrior:
+      WEST: [0.10, 0.08, 0.15, 0.30, 0.50, 0.68, 0.78, 0.88, 0.96, 0.98, 0.85, 0.35]
+      SOUTH: [0.12, 0.10, 0.18, 0.32, 0.50, 0.65, 0.75, 0.82, 0.90, 0.92, 0.80, 0.38]
+      EAST: [0.08, 0.06, 0.10, 0.20, 0.35, 0.48, 0.58, 0.65, 0.72, 0.75, 0.60, 0.25]
+      JEJU: [0.05, 0.05, 0.08, 0.12, 0.18, 0.22, 0.25, 0.28, 0.32, 0.32, 0.25, 0.12]
+
+  "전어":
+    harborTolerance: 0.88
+    exchangeSensitivity: 0.20
+    turbidityPref: 0.32
+    salinitySensitivity: 0.28
+    pressureDeltaPref: -0.18
+    thermalShockSensitivity: 0.60
+    lureBaitAffinity: { LURE: 0.15, SURF: 0.20, FLOAT: 0.94 }
+    regionMonthPrior:
+      WEST: [0.08, 0.06, 0.15, 0.35, 0.52, 0.62, 0.72, 0.85, 0.95, 0.94, 0.72, 0.28]
+      SOUTH: [0.18, 0.15, 0.25, 0.42, 0.58, 0.68, 0.78, 0.88, 0.96, 0.95, 0.82, 0.42]
+      EAST: [0.10, 0.08, 0.15, 0.28, 0.42, 0.55, 0.68, 0.78, 0.88, 0.86, 0.68, 0.30]
+      JEJU: [0.15, 0.12, 0.18, 0.30, 0.42, 0.50, 0.58, 0.65, 0.72, 0.72, 0.58, 0.32]
+
+  "쥐치 (말쥐치)":
+    harborTolerance: 0.62
+    exchangeSensitivity: 0.28
+    turbidityPref: -0.35
+    salinitySensitivity: 0.72
+    pressureDeltaPref: -0.15
+    thermalShockSensitivity: 0.74
+    lureBaitAffinity: { LURE: 0.20, SURF: 0.65, FLOAT: 0.90 }
+    regionMonthPrior:
+      WEST: [0.05, 0.04, 0.08, 0.20, 0.35, 0.48, 0.58, 0.62, 0.72, 0.75, 0.52, 0.20]
+      SOUTH: [0.22, 0.16, 0.22, 0.38, 0.58, 0.72, 0.80, 0.82, 0.90, 0.92, 0.80, 0.48]
+      EAST: [0.18, 0.14, 0.18, 0.32, 0.50, 0.65, 0.75, 0.78, 0.85, 0.88, 0.72, 0.40]
+      JEJU: [0.35, 0.30, 0.35, 0.50, 0.68, 0.78, 0.82, 0.80, 0.85, 0.88, 0.80, 0.58]
+
+  "쏨뱅이":
+    harborTolerance: 0.70
+    exchangeSensitivity: 0.22
+    turbidityPref: 0.08
+    salinitySensitivity: 0.62
+    pressureDeltaPref: -0.12
+    thermalShockSensitivity: 0.62
+    lureBaitAffinity: { LURE: 0.92, SURF: 0.68, FLOAT: 0.55 }
+    regionMonthPrior:
+      WEST: [0.10, 0.08, 0.12, 0.22, 0.32, 0.30, 0.25, 0.25, 0.32, 0.38, 0.32, 0.18]
+      SOUTH: [0.58, 0.52, 0.60, 0.72, 0.78, 0.72, 0.65, 0.62, 0.75, 0.85, 0.82, 0.70]
+      EAST: [0.32, 0.28, 0.35, 0.45, 0.55, 0.52, 0.48, 0.48, 0.58, 0.65, 0.58, 0.42]
+      JEJU: [0.72, 0.68, 0.75, 0.82, 0.82, 0.75, 0.65, 0.62, 0.72, 0.82, 0.85, 0.80]
+
+  "벤자리":
+    harborTolerance: 0.12
+    exchangeSensitivity: 0.78
+    turbidityPref: -0.42
+    salinitySensitivity: 0.86
+    pressureDeltaPref: -0.25
+    thermalShockSensitivity: 0.90
+    lureBaitAffinity: { LURE: 0.55, SURF: 0.20, FLOAT: 0.96 }
+    regionMonthPrior:
+      WEST: [0.01, 0.01, 0.01, 0.01, 0.02, 0.05, 0.08, 0.10, 0.08, 0.04, 0.01, 0.01]
+      SOUTH: [0.05, 0.04, 0.06, 0.15, 0.38, 0.68, 0.82, 0.80, 0.72, 0.52, 0.25, 0.10]
+      EAST: [0.01, 0.01, 0.01, 0.03, 0.08, 0.18, 0.32, 0.38, 0.35, 0.20, 0.08, 0.02]
+      JEJU: [0.22, 0.18, 0.25, 0.48, 0.78, 0.94, 0.96, 0.92, 0.85, 0.72, 0.48, 0.30]
+
+  "붉바리":
+    harborTolerance: 0.20
+    exchangeSensitivity: 0.55
+    turbidityPref: -0.30
+    salinitySensitivity: 0.80
+    pressureDeltaPref: -0.20
+    thermalShockSensitivity: 0.88
+    lureBaitAffinity: { LURE: 0.94, SURF: 0.35, FLOAT: 0.45 }
+    regionMonthPrior:
+      WEST: [0.01, 0.01, 0.02, 0.05, 0.15, 0.30, 0.40, 0.42, 0.40, 0.32, 0.15, 0.04]
+      SOUTH: [0.08, 0.06, 0.08, 0.18, 0.38, 0.62, 0.78, 0.82, 0.80, 0.68, 0.42, 0.18]
+      EAST: [0.02, 0.01, 0.02, 0.05, 0.12, 0.25, 0.38, 0.42, 0.40, 0.30, 0.15, 0.05]
+      JEJU: [0.35, 0.30, 0.35, 0.50, 0.72, 0.88, 0.92, 0.92, 0.90, 0.82, 0.65, 0.45]
+
+  "양태":
+    harborTolerance: 0.52
+    exchangeSensitivity: 0.25
+    turbidityPref: 0.12
+    salinitySensitivity: 0.42
+    pressureDeltaPref: -0.18
+    thermalShockSensitivity: 0.68
+    lureBaitAffinity: { LURE: 0.92, SURF: 0.82, FLOAT: 0.15 }
+    regionMonthPrior:
+      WEST: [0.05, 0.04, 0.10, 0.25, 0.55, 0.78, 0.85, 0.88, 0.88, 0.75, 0.40, 0.12]
+      SOUTH: [0.12, 0.10, 0.18, 0.38, 0.65, 0.82, 0.88, 0.90, 0.88, 0.78, 0.52, 0.25]
+      EAST: [0.08, 0.06, 0.12, 0.28, 0.52, 0.72, 0.80, 0.82, 0.80, 0.68, 0.42, 0.18]
+      JEJU: [0.22, 0.18, 0.25, 0.42, 0.65, 0.78, 0.82, 0.82, 0.80, 0.72, 0.52, 0.32]
+
+  "성대":
+    harborTolerance: 0.35
+    exchangeSensitivity: 0.28
+    turbidityPref: 0.05
+    salinitySensitivity: 0.55
+    pressureDeltaPref: -0.12
+    thermalShockSensitivity: 0.60
+    lureBaitAffinity: { LURE: 0.80, SURF: 0.85, FLOAT: 0.18 }
+    regionMonthPrior:
+      WEST: [0.08, 0.06, 0.12, 0.28, 0.48, 0.58, 0.55, 0.55, 0.65, 0.68, 0.45, 0.18]
+      SOUTH: [0.20, 0.16, 0.22, 0.40, 0.62, 0.72, 0.68, 0.68, 0.75, 0.78, 0.60, 0.35]
+      EAST: [0.18, 0.15, 0.20, 0.35, 0.55, 0.68, 0.65, 0.65, 0.72, 0.75, 0.58, 0.32]
+      JEJU: [0.25, 0.22, 0.28, 0.42, 0.58, 0.65, 0.60, 0.58, 0.65, 0.70, 0.58, 0.38]
+
+  "노랑가오리":
+    harborTolerance: 0.65
+    exchangeSensitivity: -0.10
+    turbidityPref: 0.35
+    salinitySensitivity: 0.38
+    pressureDeltaPref: -0.10
+    thermalShockSensitivity: 0.58
+    lureBaitAffinity: { LURE: 0.18, SURF: 0.96, FLOAT: 0.08 }
+    regionMonthPrior:
+      WEST: [0.04, 0.03, 0.08, 0.22, 0.48, 0.72, 0.82, 0.85, 0.80, 0.62, 0.28, 0.08]
+      SOUTH: [0.08, 0.06, 0.12, 0.28, 0.55, 0.78, 0.88, 0.90, 0.85, 0.68, 0.38, 0.15]
+      EAST: [0.04, 0.03, 0.06, 0.15, 0.35, 0.58, 0.72, 0.75, 0.70, 0.52, 0.25, 0.08]
+      JEJU: [0.15, 0.12, 0.18, 0.32, 0.52, 0.68, 0.75, 0.75, 0.72, 0.58, 0.38, 0.22]

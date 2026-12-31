@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   clearWaterTileCache,
+  enumerateTilesForBounds,
+  fetchWaterFeaturesForBounds,
   latLngToTileXY,
   resolveSeawardCastingArc,
 } from './waterTileLoader';
@@ -33,5 +35,25 @@ describe('waterTileLoader (Single MVT tile seaward casting arc)', () => {
     const res = await resolveSeawardCastingArc(35.115, 129.042);
     expect(res.source).toBe('fallback_default');
     expect(res.primary).toEqual({ startDeg: 300, endDeg: 60, centerDeg: 0, spanDeg: 120 });
+  });
+
+  it('enumerates tiles for bounds capped at maxTiles', () => {
+    const tiles = enumerateTilesForBounds(
+      { swLat: 35.0, swLng: 128.9, neLat: 35.2, neLng: 129.2 },
+      14,
+      6
+    );
+    expect(tiles.length).toBe(6);
+    const uniqueKeys = new Set(tiles.map((t) => `${t.z}/${t.x}/${t.y}`));
+    expect(uniqueKeys.size).toBe(6);
+  });
+
+  it('fetchWaterFeaturesForBounds handles multi-tile fetch gracefully and deduplicates empty cached tiles', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false });
+    vi.stubGlobal('fetch', fetchMock);
+    const bounds = { swLat: 35.11, swLng: 129.04, neLat: 35.112, neLng: 129.042 };
+    const features = await fetchWaterFeaturesForBounds(bounds, 14, 4);
+    expect(Array.isArray(features)).toBe(true);
+    expect(features.length).toBe(0);
   });
 });

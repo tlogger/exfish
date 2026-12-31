@@ -111,6 +111,11 @@ export default defineConfig(({ mode }) => {
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api-openmeteo\/marine/, ''),
       },
+      '/api-openmeteo/flood': {
+        target: 'https://flood-api.open-meteo.com/v1/flood',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api-openmeteo\/flood/, ''),
+      },
     },
   },
 };

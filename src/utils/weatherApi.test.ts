@@ -11,9 +11,13 @@ vi.mock('./nativeBridge', () => ({
 }));
 
 import {
+  computeCumulativePrecip,
+  computeDischargeAnomalyRatio,
+  computePressureDeltas,
   fetchBatchEnvironmentSummaries,
   fetchWeatherData,
   fetchMarineData,
+  fetchRiverDischargeData,
   fetchHistoricalWeatherAndMarine,
   formatWindSpeed,
   getOpenMeteoEndpointUrl,
@@ -383,5 +387,182 @@ describe('weatherApi Open-Meteo 방어 및 CDN 프록시 라우팅', () => {
     expect(res.hourly.windSpeed).toEqual([13.2, 12.6]);
     expect(calledUrls.some((u) => u.startsWith('/api-openmeteo/forecast'))).toBe(true);
     expect(calledUrls.some((u) => u.startsWith('https://api.open-meteo.com/v1/forecast'))).toBe(true);
+  });
+});
+
+describe('weatherApi 기압 변화율·누적 강수·일사량 및 GloFAS 하천 유량 (Phase 0A)', () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    resetOpenMeteoClientState();
+    vi.clearAllMocks();
+    vi.mocked(isNativePlatform).mockReturnValue(false);
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.unstubAllGlobals();
+  });
+
+  it('computePressureDeltas는 정상 하락/상승, 인덱스 경계(idx<3), 결측/NaN을 안전하게 처리한다', () => {
+    const pressures = [1018, 1017, 1016, 1015, 1013.5, 1012, 1011];
+    expect(computePressureDeltas(pressures, 6)).toEqual({ delta3h: -4, delta6h: -7 });
+    expect(computePressureDeltas(pressures, 4)).toEqual({ delta3h: -3.5, delta6h: undefined });
+    expect(computePressureDeltas(pressures, 2)).toEqual({ delta3h: undefined, delta6h: undefined });
+
+    const withNaN = [1015, Number.NaN, 1014, 1012, 1011];
+    expect(computePressureDeltas(withNaN, 4)).toEqual({ delta3h: undefined, delta6h: undefined });
+    expect(computePressureDeltas(withNaN, 3)).toEqual({ delta3h: -3, delta6h: undefined });
+  });
+
+  it('computeCumulativePrecip은 24h/72h 누적 강수량을 정확히 합산하고 결측/음수를 0으로 방어한다', () => {
+    const hourly = Array.from({ length: 80 }, (_, i) => (i >= 56 ? 1.5 : 0.5));
+    // idx=79 기준 24h = 56..79 (24개 * 1.5 = 36.0)
+    expect(computeCumulativePrecip(hourly, 79, 24)).toBeCloseTo(36.0, 2);
+    // idx=79 기준 72h = 8..79 (48*0.5 + 24*1.5 = 24 + 36 = 60.0)
+    expect(computeCumulativePrecip(hourly, 79, 72)).toBeCloseTo(60.0, 2);
+    // 경계: idx=2, 24h -> 0..2 (3*0.5 = 1.5)
+    expect(computeCumulativePrecip(hourly, 2, 24)).toBeCloseTo(1.5, 2);
+    expect(computeCumulativePrecip([1, Number.NaN, -2, 3], 3, 24)).toBeCloseTo(4.0, 2);
+  });
+
+  it('fetchWeatherData는 pressure_msl, precipitation, cloud_cover, shortwave_radiation 및 파생 필드를 채운다', async () => {
+    const hourlyPressure = [1020, 1019, 1018, 1017, 1016, 1014, 1012];
+    const hourlyPrecip = [0, 1.0, 2.0, 0.5, 1.5, 0, 3.0];
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      const u = String(url);
+      expect(u).toContain('pressure_msl');
+      expect(u).toContain('precipitation');
+      expect(u).toContain('cloud_cover');
+      expect(u).toContain('shortwave_radiation');
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            utc_offset_seconds: 32400,
+            current: {
+              temperature_2m: 16.5,
+              relative_humidity_2m: 72,
+              apparent_temperature: 15.8,
+              weather_code: 61,
+              wind_speed_10m: 3.2,
+              wind_direction_10m: 200,
+              wind_gusts_10m: 5.0,
+              surface_pressure: 1012.2,
+              pressure_msl: 1012.4,
+              precipitation: 3.0,
+              cloud_cover: 85,
+              shortwave_radiation: 120.5,
+            },
+            hourly: {
+              time: ['2026-12-31T00:00', '2026-12-31T01:00', '2026-12-31T02:00', '2026-12-31T03:00', '2026-12-31T04:00', '2026-12-31T05:00', '2026-12-31T06:00'],
+              temperature_2m: [16, 16, 16, 16, 16, 16.2, 16.5],
+              apparent_temperature: [15, 15, 15, 15, 15, 15.4, 15.8],
+              precipitation_probability: [20, 40, 60, 70, 80, 60, 90],
+              weather_code: [3, 61, 61, 51, 61, 3, 63],
+              wind_speed_10m: [2, 2.5, 3, 3, 3.2, 3.1, 3.2],
+              wind_direction_10m: [180, 185, 190, 195, 200, 200, 200],
+              wind_gusts_10m: [3, 4, 4.5, 4.5, 5, 4.8, 5],
+              surface_pressure: hourlyPressure,
+              pressure_msl: hourlyPressure,
+              precipitation: hourlyPrecip,
+              cloud_cover: [60, 70, 80, 80, 85, 80, 85],
+              shortwave_radiation: [0, 0, 0, 10, 40, 80, 120.5],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const res = await fetchWeatherData(35.12, 129.05);
+    expect(res.pressureMslHpa).toBeCloseTo(1012.4, 1);
+    expect(res.precip1hMm).toBeCloseTo(3.0, 1);
+    expect(res.precip24hMm).toBeCloseTo(8.0, 1);
+    expect(res.precip72hMm).toBeCloseTo(8.0, 1);
+    expect(res.cloudCoverPct).toBe(85);
+    expect(res.shortwaveRadWm2).toBeCloseTo(120.5, 1);
+    expect(res.hourly.pressureMslHpa).toEqual(hourlyPressure);
+    expect(res.hourly.precipitationMm).toEqual(hourlyPrecip);
+    expect(res.hourly.cloudCoverPct).toHaveLength(7);
+    expect(res.hourly.shortwaveRadWm2).toHaveLength(7);
+    expect(res.pressureDelta3h).toBeDefined();
+    expect(res.pressureDelta6h).toBeDefined();
+  });
+
+  it('fetchRiverDischargeData는 /api-openmeteo/flood를 호출하고 이상 배율 계산, 6h 캐싱, 실패 시 격리 폴백(null)을 보장한다', async () => {
+    expect(computeDischargeAnomalyRatio(150, 50)).toBeCloseTo(3.0, 3);
+    expect(computeDischargeAnomalyRatio(5, 0)).toBeCloseTo(5.0, 3);
+
+    vi.stubGlobal('window', { location: { protocol: 'https:' } });
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      const u = String(url);
+      expect(u).toContain('/api-openmeteo/flood');
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            daily: {
+              time: ['2026-12-30', '2026-12-31'],
+              river_discharge: [80.0, 160.0],
+              river_discharge_median: [40.0, 40.0],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const first = await fetchRiverDischargeData(35.10, 128.95);
+    const second = await fetchRiverDischargeData(35.10, 128.95);
+    expect(fetchMock).toHaveBeenCalledTimes(1); // 6h 캐시 적중
+    expect(first).not.toBeNull();
+    expect(first!.dischargeM3s).toBeCloseTo(160.0, 1);
+    expect(first!.baselineMedianM3s).toBeCloseTo(40.0, 1);
+    expect(first!.anomalyRatio).toBeCloseTo(4.0, 2);
+    expect(second!.anomalyRatio).toBeCloseTo(4.0, 2);
+
+    // 실패 격리 확인: flood 연속 실패가 forecast 서킷 브레이커를 열지 않음
+    resetOpenMeteoClientState();
+    const mixedFetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('flood')) {
+        return Promise.reject(new TypeError('flood down'));
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            current: {
+              temperature_2m: 12,
+              relative_humidity_2m: 50,
+              apparent_temperature: 11,
+              weather_code: 0,
+              wind_speed_10m: 3.0,
+              wind_direction_10m: 180,
+              wind_gusts_10m: 4.0,
+              surface_pressure: 1015,
+            },
+            hourly: {
+              time: ['2026-12-31T00:00'],
+              temperature_2m: [12],
+              precipitation_probability: [0],
+              weather_code: [0],
+              wind_speed_10m: [3.0],
+              wind_direction_10m: [180],
+              wind_gusts_10m: [4.0],
+              surface_pressure: [1015],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    globalThis.fetch = mixedFetch as unknown as typeof fetch;
+
+    expect(await fetchRiverDischargeData(36.0, 126.7)).toBeNull();
+    expect(await fetchRiverDischargeData(36.1, 126.8)).toBeNull();
+    expect(await fetchRiverDischargeData(36.2, 126.9)).toBeNull();
+    expect(await fetchRiverDischargeData(36.3, 127.0)).toBeNull();
+    const w = await fetchWeatherData(36.3, 127.0);
+    expect(w.windSpeed).toBe(3.0);
   });
 });

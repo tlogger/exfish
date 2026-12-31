@@ -162,6 +162,14 @@ export interface WeatherData {
   windDirection: number; // 0-360°
   windGust: number; // m/s
   pressureHpa?: number; // 해면/지표 기압 (hPa) - 역기압 조위 보정용
+  pressureMslHpa?: number; // 해면기압 (hPa) - 기압 변화율 ML 피처
+  pressureDelta3h?: number; // 3시간 기압 변화량 (hPa)
+  pressureDelta6h?: number; // 6시간 기압 변화량 (hPa)
+  precip1hMm?: number; // 최근 1시간 강수량 (mm)
+  precip24hMm?: number; // 최근 24시간 누적 강수량 (mm)
+  precip72hMm?: number; // 최근 72시간 누적 강수량 (mm)
+  cloudCoverPct?: number; // 운량 (%)
+  shortwaveRadWm2?: number; // 단파 일사량 (W/m²)
   isObserved?: boolean; // 국립해양조사원 실측 여부
   observedStationName?: string; // 관측소 명칭 (예: '영흥도')
   observedDistanceKm?: number; // 관측소 거리 (km)
@@ -177,6 +185,24 @@ export interface WeatherData {
     pop: number[]; // 강수확률
     weatherCode?: number[];
     pressureHpa?: number[];
+    pressureMslHpa?: number[];
+    precipitationMm?: number[];
+    cloudCoverPct?: number[];
+    shortwaveRadWm2?: number[];
+  };
+}
+
+export interface RiverDischargeData {
+  lat: number;
+  lng: number;
+  date: string;
+  dischargeM3s: number;
+  baselineMedianM3s: number;
+  anomalyRatio: number;
+  daily?: {
+    time: string[];
+    riverDischarge: number[];
+    riverDischargeMedian: number[];
   };
 }
 

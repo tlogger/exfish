@@ -8,6 +8,7 @@ import { setCorsHeaders } from './_lib/auth.js';
 const UPSTREAM_MAP: Record<string, string> = {
   forecast: 'https://api.open-meteo.com/v1/forecast',
   marine: 'https://marine-api.open-meteo.com/v1/marine',
+  flood: 'https://flood-api.open-meteo.com/v1/flood',
 };
 
 const ALLOWED_QUERY_PARAMS = new Set([
@@ -15,9 +16,11 @@ const ALLOWED_QUERY_PARAMS = new Set([
   'longitude',
   'current',
   'hourly',
+  'daily',
   'models',
   'wind_speed_unit',
   'forecast_days',
+  'past_days',
   'start_date',
   'end_date',
   'timezone',

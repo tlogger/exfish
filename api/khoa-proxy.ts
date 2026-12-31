@@ -2,6 +2,7 @@
 // 웹(Vercel) 및 네이티브 APK(https://localhost) 모두 동일한 CDN 캐시를 공유하여 KHOA 일일 트래픽을 99% 절감합니다.
 
 function getCacheTtlSeconds(apiPath: string): number {
+  if (apiPath.startsWith('1520635/')) return 1800; // NIFS RISA 실시간 어장환경정보 30분
   if (apiPath.includes('waterDepth')) return 86400; // 24시간
   if (apiPath.includes('surveyTideLevel')) return 21600; // 6시간
   if (apiPath.includes('roms')) return 10800; // 3시간
@@ -26,9 +27,9 @@ export default async function handler(req: any, res: any) {
   const rawPath = req.query?.__path;
   const apiPath = Array.isArray(rawPath) ? rawPath.join('/') : String(rawPath || '').replace(/^\/+/, '');
 
-  // Open Relay 차단: KHOA 해양조사원(1192136) 경로만 허용
-  if (!apiPath.startsWith('1192136/')) {
-    return res.status(403).json({ error: 'Forbidden KHOA API path' });
+  // Open Relay 차단: KHOA 해양조사원(1192136) 및 NIFS RISA(1520635) 경로만 허용
+  if (!apiPath.startsWith('1192136/') && !apiPath.startsWith('1520635/')) {
+    return res.status(403).json({ error: 'Forbidden KHOA/NIFS API path' });
   }
 
   const params = new URLSearchParams();
