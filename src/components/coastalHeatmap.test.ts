@@ -7,6 +7,7 @@ import {
   findNearestScoredCell,
   getTopCoastalCells,
   localizeMlFactorLabel,
+  rasterizeCoastalContourGrid,
   scoreCoastalCellsAtTimestep,
   scoreToHeatmapRgba,
 } from './coastalHeatmapModel';
@@ -274,5 +275,29 @@ describe('coastalHeatmapModel (Phase 4B TDD)', () => {
     expect(strongKo).not.toBe(weakKo);
     expect(strongJa).toMatch(/周辺平均/);
     expect(strongEn).toMatch(/avg/i);
+  });
+
+  it('rasterizes continuous contour gradient field without gaps between neighboring cells', () => {
+    const rgba = rasterizeCoastalContourGrid(
+      [
+        { x: 40, y: 40, score: 82, radiusPx: 32 },
+        { x: 64, y: 40, score: 62, radiusPx: 32 },
+        { x: 88, y: 40, score: 42, radiusPx: 32 },
+      ],
+      128,
+      80,
+      4
+    );
+
+    expect(rgba.gw).toBe(32);
+    expect(rgba.gh).toBe(20);
+    expect(rgba.pixels.length).toBe(32 * 20 * 4);
+
+    // Midpoint between (40,40) and (64,40) at grid cell (13, 10) -> x=52, y=40 MUST be filled continuously (alpha > 0)
+    const midIdx = (10 * rgba.gw + 13) * 4;
+    expect(rgba.pixels[midIdx + 3]).toBeGreaterThan(80);
+
+    // Far corner (0, 0) outside kernel radius must remain transparent (alpha === 0)
+    expect(rgba.pixels[3]).toBe(0);
   });
 });

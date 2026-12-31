@@ -1181,6 +1181,7 @@ export const MapView: React.FC<MapViewProps> = ({
       {showCoastalHeatmap && (
         <CoastalHeatmapCanvasOverlay
           bridgeRef={bridgeRef}
+          mapProvider={mapProvider}
           center={center}
           level={level}
           uiLocale={uiLocale}

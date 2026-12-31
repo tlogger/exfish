@@ -21,13 +21,15 @@ import {
   findNearestScoredCell,
   getTopCoastalCells,
   localizeMlFactorLabel,
+  rasterizeCoastalContourGrid,
   scoreCoastalCellsAtTimestep,
-  scoreToHeatmapRgba,
+  type ContourSamplePoint,
   type ScoredCoastalCell,
 } from './coastalHeatmapModel';
 
 interface CoastalHeatmapCanvasOverlayProps {
   bridgeRef: React.MutableRefObject<MapCanvasBridge | null>;
+  mapProvider?: string;
   center: { lat: number; lng: number };
   level: number;
   uiLocale: UiLocale;
@@ -98,6 +100,7 @@ function makeFallbackSpot(center: { lat: number; lng: number }): FishingSpot {
 
 export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayProps> = ({
   bridgeRef,
+  mapProvider,
   center,
   level,
   uiLocale,
@@ -121,6 +124,10 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
   bottomClassName = 'bottom-20 left-3',
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const offscreenCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const rafDrawRef = React.useRef<number | null>(null);
+  const subscribedBridgeRef = React.useRef<MapCanvasBridge | null>(null);
+  const unsubViewportRef = React.useRef<(() => void) | null>(null);
   const clientRef = React.useRef<CoastalHeatmapClient | null>(null);
   const scoredCellsRef = React.useRef<ScoredCoastalCell[]>([]);
   const initSeqRef = React.useRef(0);
@@ -162,39 +169,61 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
     const cells = scoredCellsRef.current;
     if (cells.length === 0) return;
 
-    ctx.save();
+    // bridge.latLngToScreen() already returns coordinates relative to mapContainerRef (canvas origin)!
+    // Do NOT subtract rect.left/rect.top again (previously caused ~100px northward shift onto land).
+    const samplePoints: ContourSamplePoint[] = [];
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i];
       const pt = bridge.latLngToScreen(c.lat, c.lng);
       if (!pt) continue;
-      const sx = pt.x - rect.left;
-      const sy = pt.y - rect.top;
-      if (sx < -60 || sx > w + 60 || sy < -60 || sy > h + 60) continue;
+      const sx = pt.x;
+      const sy = pt.y;
+      if (sx < -90 || sx > w + 90 || sy < -90 || sy > h + 90) continue;
 
-      const pxPerRadius = Math.max(12, Math.min(44, bridge.metersToPixels(c.lat, c.lng, 55)));
-      const grad = ctx.createRadialGradient(sx, sy, 2, sx, sy, pxPerRadius);
-      grad.addColorStop(0, scoreToHeatmapRgba(c.mlBiteScore, 0.72));
-      grad.addColorStop(0.55, scoreToHeatmapRgba(c.mlBiteScore, 0.36));
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      const radiusPx = Math.max(24, Math.min(76, bridge.metersToPixels(c.lat, c.lng, 85)));
+      samplePoints.push({ x: sx, y: sy, score: c.mlBiteScore, radiusPx });
+    }
 
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(sx, sy, pxPerRadius, 0, Math.PI * 2);
-      ctx.fill();
+    if (samplePoints.length > 0) {
+      const gridStep = w > 720 ? 5 : 4;
+      const { gw, gh, pixels } = rasterizeCoastalContourGrid(samplePoints, w, h, gridStep);
+
+      let off = offscreenCanvasRef.current;
+      if (!off) {
+        off = document.createElement('canvas');
+        offscreenCanvasRef.current = off;
+      }
+      if (off.width !== gw || off.height !== gh) {
+        off.width = gw;
+        off.height = gh;
+      }
+      const offCtx = off.getContext('2d');
+      if (offCtx) {
+        const imgData = offCtx.createImageData(gw, gh);
+        imgData.data.set(pixels);
+        offCtx.putImageData(imgData, 0, 0);
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(off, 0, 0, w, h);
+        ctx.restore();
+      }
     }
 
     // Highlight inspected cell with crisp ring
     if (inspectedCell) {
       const pt = bridge.latLngToScreen(inspectedCell.lat, inspectedCell.lng);
       if (pt) {
+        ctx.save();
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(pt.x - rect.left, pt.y - rect.top, 10, 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
       }
     }
-    ctx.restore();
   }, [bridgeRef, inspectedCell]);
 
   // Create Web Worker client once on mount
@@ -355,27 +384,56 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
     return () => clearInterval(id);
   }, [isPlaying, hourOffset, onHourOffsetChange]);
 
-  // Viewport drag/zoom sync
-  React.useEffect(() => {
-    const bridge = bridgeRef.current;
-    if (!bridge) return;
-    let settleTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const unsub = bridge.subscribeViewport(() => {
-      if (settleTimer) clearTimeout(settleTimer);
-      settleTimer = setTimeout(() => {
-        drawCanvas();
-      }, 90);
+  // Viewport drag/zoom sync (60fps RAF-coalesced, mirrors UnifiedMapOverlay bridge swap detection)
+  const scheduleDraw = React.useCallback(() => {
+    if (rafDrawRef.current !== null) return;
+    rafDrawRef.current = requestAnimationFrame(() => {
+      rafDrawRef.current = null;
+      drawCanvas();
     });
-    const onResize = () => drawCanvas();
+  }, [drawCanvas]);
+
+  React.useEffect(() => {
+    let pollTimer: number | null = null;
+
+    const syncSubscription = () => {
+      const currentBridge = bridgeRef.current;
+      if (currentBridge && currentBridge !== subscribedBridgeRef.current) {
+        unsubViewportRef.current?.();
+        subscribedBridgeRef.current = currentBridge;
+        unsubViewportRef.current = currentBridge.subscribeViewport(scheduleDraw);
+        scheduleDraw();
+      } else if (!currentBridge && subscribedBridgeRef.current) {
+        unsubViewportRef.current?.();
+        unsubViewportRef.current = null;
+        subscribedBridgeRef.current = null;
+      }
+      if (!bridgeRef.current) {
+        pollTimer = window.setTimeout(syncSubscription, 40);
+      }
+    };
+
+    syncSubscription();
+    const onResize = () => scheduleDraw();
     window.addEventListener('resize', onResize);
 
     return () => {
-      unsub();
+      if (pollTimer !== null) window.clearTimeout(pollTimer);
       window.removeEventListener('resize', onResize);
-      if (settleTimer) clearTimeout(settleTimer);
     };
-  }, [bridgeRef, drawCanvas]);
+  }, [bridgeRef, mapProvider, center.lat, center.lng, level, scheduleDraw]);
+
+  React.useEffect(() => {
+    return () => {
+      unsubViewportRef.current?.();
+      unsubViewportRef.current = null;
+      subscribedBridgeRef.current = null;
+      if (rafDrawRef.current !== null) {
+        cancelAnimationFrame(rafDrawRef.current);
+        rafDrawRef.current = null;
+      }
+    };
+  }, []);
 
   const handleInspectClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const bridge = bridgeRef.current;

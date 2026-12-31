@@ -377,3 +377,139 @@ export function describeCellRelativeStrength(
   }
   return `주변 평균 대비 ${sSign}${dScore}점 · 소통도 ${fSign}${dFlowPct}%`;
 }
+
+export interface ContourSamplePoint {
+  x: number;
+  y: number;
+  score: number;
+  radiusPx: number;
+}
+
+export interface ContourGridOutput {
+  gw: number;
+  gh: number;
+  pixels: Uint8ClampedArray;
+}
+
+function scoreToContourRgb(score: number): [number, number, number] {
+  const s = clamp(score, 0, 100);
+  if (s < 35) {
+    const t = s / 35;
+    return [
+      Math.round(37 + (56 - 37) * t),
+      Math.round(99 + (142 - 99) * t),
+      Math.round(165 + (175 - 165) * t),
+    ];
+  }
+  if (s < 55) {
+    const t = (s - 35) / 20;
+    return [
+      Math.round(56 + (16 - 56) * t),
+      Math.round(142 + (185 - 142) * t),
+      Math.round(175 + (129 - 175) * t),
+    ];
+  }
+  if (s < 75) {
+    const t = (s - 55) / 20;
+    return [
+      Math.round(16 + (245 - 16) * t),
+      Math.round(185 + (158 - 185) * t),
+      Math.round(129 + (11 - 129) * t),
+    ];
+  }
+  const t = (s - 75) / 25;
+  return [
+    Math.round(245 + (239 - 245) * t),
+    Math.round(158 + (68 - 158) * t),
+    Math.round(11 + (68 - 11) * t),
+  ];
+}
+
+/**
+ * 연안 셀 점수를 4px 해상도 가중 스칼라 필드로 보간해 끊김 없는 등고선 그라데이션 RGBA 버퍼를 생성합니다.
+ * - 가중 평균 보간(scoreSum / weightSum)으로 중첩 포화 왜곡 방지
+ * - 12점 간격 등고선(isoline) 음영 강조로 수역별 우위 구간 직관화
+ */
+export function rasterizeCoastalContourGrid(
+  points: ContourSamplePoint[],
+  widthPx: number,
+  heightPx: number,
+  gridStepPx = 4
+): ContourGridOutput {
+  const step = Math.max(2, Math.round(gridStepPx));
+  const gw = Math.max(1, Math.ceil(widthPx / step));
+  const gh = Math.max(1, Math.ceil(heightPx / step));
+  const len = gw * gh;
+
+  const scoreSum = new Float32Array(len);
+  const weightSum = new Float32Array(len);
+
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    const r = Math.max(12, p.radiusPx);
+    const rSq = r * r;
+
+    const minGx = Math.max(0, Math.floor((p.x - r) / step));
+    const maxGx = Math.min(gw - 1, Math.ceil((p.x + r) / step));
+    const minGy = Math.max(0, Math.floor((p.y - r) / step));
+    const maxGy = Math.min(gh - 1, Math.ceil((p.y + r) / step));
+
+    for (let gy = minGy; gy <= maxGy; gy++) {
+      const py = (gy + 0.5) * step;
+      const dy = py - p.y;
+      const dySq = dy * dy;
+      const rowOff = gy * gw;
+
+      for (let gx = minGx; gx <= maxGx; gx++) {
+        const px = (gx + 0.5) * step;
+        const dx = px - p.x;
+        const dSq = dx * dx + dySq;
+        if (dSq >= rSq) continue;
+
+        const q = 1 - dSq / rSq;
+        const w = q * q; // Smooth quartic kernel
+        const idx = rowOff + gx;
+        scoreSum[idx] += w * p.score;
+        weightSum[idx] += w;
+      }
+    }
+  }
+
+  const pixels = new Uint8ClampedArray(len * 4);
+  const CONTOUR_STEP = 12;
+
+  for (let idx = 0; idx < len; idx++) {
+    const w = weightSum[idx];
+    if (w <= 0.035) continue;
+
+    const avgScore = clamp(scoreSum[idx] / w, 0, 100);
+    // Smoothstep outer edge fade (0.035 -> 0.42)
+    const covT = clamp((w - 0.035) / 0.385, 0, 1);
+    const cov = covT * covT * (3 - 2 * covT);
+
+    let [r, g, b] = scoreToContourRgb(avgScore);
+
+    // Topographic contour isoline accent every 12 score points
+    const mod = avgScore % CONTOUR_STEP;
+    const distToIso = Math.min(mod, CONTOUR_STEP - mod);
+    let isoAlphaBoost = 0;
+    if (distToIso < 0.9 && cov > 0.35) {
+      const lineStrength = (1 - distToIso / 0.9) * 0.26;
+      r = Math.min(255, Math.round(r + (255 - r) * lineStrength));
+      g = Math.min(255, Math.round(g + (255 - g) * lineStrength));
+      b = Math.min(255, Math.round(b + (255 - b) * lineStrength));
+      isoAlphaBoost = 0.14 * (1 - distToIso / 0.9);
+    }
+
+    const baseAlpha = 0.34 + 0.36 * clamp(avgScore / 100, 0, 1);
+    const alpha = Math.round(clamp(cov * (baseAlpha + isoAlphaBoost), 0, 0.78) * 255);
+
+    const pOff = idx * 4;
+    pixels[pOff] = r;
+    pixels[pOff + 1] = g;
+    pixels[pOff + 2] = b;
+    pixels[pOff + 3] = alpha;
+  }
+
+  return { gw, gh, pixels };
+}
