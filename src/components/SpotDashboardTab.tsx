@@ -3,6 +3,7 @@ import { ChevronRight, AlertTriangle } from 'lucide-react';
 import type { MlDisplayMode, UiLocale, UiMode } from '../core/config/countryManifest';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
 import { useMlBundle } from '../core/ml/useMlBundle';
+import { useLiveMlEnvContext } from '../core/ml/liveEnvContext';
 import { inferPointMl } from '../core/ml/mlInference';
 import { resolveForecastAtOffset } from '../utils/forecastPreview';
 import { MlShadowComparisonCard } from './MlShadowComparisonCard';
@@ -107,19 +108,89 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
     onSelectHourIdx?.(0);
   }, [spot.id, onSelectHourIdx]);
 
+  const selectedOffsetHours = forecast[selectedHourIdx]?.offsetHours ?? 0;
+  const liveEnv = useLiveMlEnvContext(
+    spot.lat,
+    spot.lng,
+    weather,
+    marine,
+    mlDisplayMode !== 'off',
+    selectedOffsetHours
+  );
+
+  const slicedAtSelected = React.useMemo(() => {
+    if (!weather || !marine || !tide) return null;
+    return resolveForecastAtOffset(weather, marine, tide, spot, selectedOffsetHours, uiLocale);
+  }, [weather, marine, tide, spot, selectedOffsetHours, uiLocale]);
+
   const mlResult = React.useMemo(() => {
     if (mlDisplayMode === 'off' || !weather || !marine || !tide) return null;
-    const offset = forecast[selectedHourIdx]?.offsetHours ?? 0;
-    const sliced = resolveForecastAtOffset(weather, marine, tide, spot, offset, uiLocale);
+    const sliced = slicedAtSelected;
     return inferPointMl(mlBundle, {
       spot,
-      weather: sliced.weather ?? weather,
-      marine: sliced.marine ?? marine,
-      tide: sliced.tide ?? tide,
-      targetDate: new Date(Date.now() + offset * 3600 * 1000),
+      weather: sliced?.weather ?? weather,
+      marine: sliced?.marine ?? marine,
+      tide: sliced?.tide ?? tide,
+      targetDate: new Date(Date.now() + selectedOffsetHours * 3600 * 1000),
       favoriteSpecies,
+      coldWater: liveEnv.coldWater,
+      hydro: liveEnv.hydroPatch,
     });
-  }, [mlDisplayMode, mlBundle, weather, marine, tide, forecast, selectedHourIdx, spot, uiLocale, favoriteSpecies]);
+  }, [
+    mlDisplayMode,
+    mlBundle,
+    weather,
+    marine,
+    tide,
+    slicedAtSelected,
+    selectedOffsetHours,
+    spot,
+    favoriteSpecies,
+    liveEnv.coldWater,
+    liveEnv.hydroPatch,
+  ]);
+
+  const mlScores24h = React.useMemo<Array<number | null>>(() => {
+    if (
+      uiMode !== 'expert' ||
+      mlDisplayMode === 'off' ||
+      !mlBundle ||
+      !weather ||
+      !marine ||
+      !tide ||
+      forecast.length === 0
+    ) {
+      return [];
+    }
+    const nowMs = Date.now();
+    return forecast.map((pt) => {
+      const sliced = resolveForecastAtOffset(weather, marine, tide, spot, pt.offsetHours, uiLocale);
+      const res = inferPointMl(mlBundle, {
+        spot,
+        weather: sliced.weather ?? weather,
+        marine: sliced.marine ?? marine,
+        tide: sliced.tide ?? tide,
+        targetDate: new Date(nowMs + pt.offsetHours * 3600 * 1000),
+        favoriteSpecies,
+        coldWater: liveEnv.coldWater,
+        hydro: liveEnv.hydroPatch,
+      });
+      return res.mlConditionScore;
+    });
+  }, [
+    uiMode,
+    mlDisplayMode,
+    mlBundle,
+    weather,
+    marine,
+    tide,
+    forecast,
+    spot,
+    uiLocale,
+    favoriteSpecies,
+    liveEnv.coldWater,
+    liveEnv.hydroPatch,
+  ]);
 
   // 1. 기상 데이터 미수신 시 플랫 스켈레톤
   if (weather === null) {
@@ -229,9 +300,25 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
             <span className="text-[11px] font-semibold text-slate-400">
               {uiLocale === 'ja' ? '釣り指数' : uiLocale === 'en' ? 'Fishing Index' : '낚시 여건'}
             </span>
-            <span className={`text-3xl font-black tabular-nums leading-none ${getScoreTextColor(selectedCond.conditionScore)}`}>
-              {selectedCond.conditionScore}
-            </span>
+            {(() => {
+              const useMlPrimary =
+                mlDisplayMode === 'ml_primary' && mlResult !== null && !mlResult.isFallback;
+              const headlineScore = useMlPrimary
+                ? mlResult.mlConditionScore
+                : selectedCond.conditionScore;
+              return (
+                <>
+                  <span className={`text-3xl font-black tabular-nums leading-none ${getScoreTextColor(headlineScore)}`}>
+                    {headlineScore}
+                  </span>
+                  {useMlPrimary && (
+                    <span className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">
+                      {uiLocale === 'ja' ? '従来' : uiLocale === 'en' ? 'Det' : '기존'} {selectedCond.conditionScore}
+                    </span>
+                  )}
+                </>
+              );
+            })()}
             {uiMode === 'basic' ? (
               (() => {
                 const s = selectedCond.conditionScore;
@@ -308,6 +395,11 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
           isLoading={isMlLoading}
           mlDisplayMode={mlDisplayMode}
           uiLocale={uiLocale}
+          uiMode={uiMode}
+          spotId={spot.id}
+          coldWaterContext={liveEnv.coldWater}
+          estuarySummary={liveEnv.estuarySummary}
+          pressureDelta3h={slicedAtSelected?.weather?.pressureDelta3h ?? weather.pressureDelta3h}
         />
       </section>
 
@@ -340,6 +432,7 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
           {forecast.map((pt, idx) => {
             const isSelected = idx === safeSelectedIdx;
             const heightPct = Math.max(10, pt.condition.conditionScore);
+            const mlPtScore = mlScores24h[idx];
             const barColor = pt.isLowEnv
               ? 'bg-amber-500/80'
               : pt.condition.conditionScore >= 75
@@ -353,7 +446,7 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
                 key={pt.offsetHours}
                 type="button"
                 onClick={() => setSelectedHourIdx(idx)}
-                className="flex-1 min-w-0 h-full flex items-end focus:outline-none"
+                className="relative flex-1 min-w-0 h-full flex items-end focus:outline-none"
                 aria-label={pt.inlineSummary}
               >
                 <div
@@ -362,6 +455,13 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
                   }`}
                   style={{ height: `${heightPct}%` }}
                 />
+                {typeof mlPtScore === 'number' && (
+                  <span
+                    className="pointer-events-none absolute left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-indigo-400 border border-slate-950 shadow-sm"
+                    style={{ bottom: `calc(${Math.max(8, Math.min(96, mlPtScore))}% - 3px)` }}
+                    title={`ML ${mlPtScore}`}
+                  />
+                )}
               </button>
             );
           })}
@@ -375,6 +475,18 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
               <span key={idx}>{forecast[idx].hourLabel}</span>
             ))}
         </div>
+        {mlScores24h.length > 0 && (
+          <div className="flex items-center justify-end gap-2 text-[9.5px] text-slate-400">
+            <span className="flex items-center gap-1">
+              <span className="inline-block w-2 h-2 rounded-[2px] bg-sky-500/85" />
+              {uiLocale === 'ja' ? '棒: 決定論' : uiLocale === 'en' ? 'Bar: Det' : '막대: 결정론'}
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-indigo-400" />
+              {uiLocale === 'ja' ? '点: ML' : uiLocale === 'en' ? 'Dot: ML' : '점: ML'}
+            </span>
+          </div>
+        )}
       </section>
 
       {/* 3. 점수 레이더 차트 (Expert 모드 전용; Basic 모드에서는 핵심 요약 유지) */}

@@ -6,6 +6,7 @@ import { UnifiedMapOverlay } from './UnifiedMapOverlay';
 import { MapTacklePopover } from './MapTacklePopover';
 import { WindFlowCanvasOverlay } from './WindFlowCanvasOverlay';
 import { CoastalHeatmapCanvasOverlay } from './CoastalHeatmapCanvasOverlay';
+import { useLiveMlEnvContext } from '../core/ml/liveEnvContext';
 import { normalizeMapHudConfig, resolveHeatmapReachMeters } from '../core/config/appConfigStore';
 import { resolveForecastAtOffset } from '../utils/forecastPreview';
 import type { BaseMapProps, MapCanvasBridge, MapMode, MeasureSegment, SharedMapCanvasProps } from './mapCanvasTypes';
@@ -223,6 +224,21 @@ export const MapView: React.FC<MapViewProps> = ({
     lng: 127.8,
   });
   const [level, setLevel] = React.useState<number>(12);
+  const heatmapInspectRef = React.useRef<((lat: number, lng: number) => boolean) | null>(null);
+  const handleRegisterHeatmapInspect = React.useCallback(
+    (fn: ((lat: number, lng: number) => boolean) | null) => {
+      heatmapInspectRef.current = fn;
+    },
+    []
+  );
+  const heatmapLiveEnv = useLiveMlEnvContext(
+    center.lat,
+    center.lng,
+    weather,
+    marine,
+    showCoastalHeatmap,
+    windForecastOffset
+  );
 
   // 지도 뷰 모드 (일반 로드맵 / 고해상도 스카이뷰 / 야간 다크 모드)
   const [internalMapMode, setInternalMapMode] = React.useState<MapMode>(() => {
@@ -995,6 +1011,9 @@ export const MapView: React.FC<MapViewProps> = ({
             setDraftSweetPos({ lat, lng });
             return;
           }
+          if (showCoastalHeatmap && heatmapInspectRef.current?.(lat, lng)) {
+            return;
+          }
           if (contextMenuSpot) {
             setContextMenuSpot(null);
           }
@@ -1165,18 +1184,22 @@ export const MapView: React.FC<MapViewProps> = ({
           center={center}
           level={level}
           uiLocale={uiLocale}
+          uiMode={uiMode}
           selectedSpot={selectedSpot}
           weather={weather}
           marine={marine}
           tide={tide}
           prohibitedZones={prohibitedZones}
           favoriteSpecies={favoriteSpecies}
+          coldWater={heatmapLiveEnv.coldWater}
+          dischargeByEstuaryId={heatmapLiveEnv.dischargeByEstuaryId}
           reachOption={hudConfig.heatmapReachM}
           resolvedReachM={resolveHeatmapReachMeters(hudConfig.heatmapReachM, landingPoint?.distanceM)}
           hourOffset={windForecastOffset}
           onHourOffsetChange={setWindForecastOffset}
           onChangeReach={onChangeHeatmapReach}
           onRegisterSpot={onMapClickForNewSpot}
+          onRegisterInspectHandler={handleRegisterHeatmapInspect}
           bottomClassName={showWindFlow ? 'bottom-[7.25rem] left-3' : 'bottom-20 left-3'}
           onClose={() => {
             setShowCoastalHeatmap(false);

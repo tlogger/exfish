@@ -346,3 +346,34 @@ export function findNearestScoredCell(
   }
   return best;
 }
+
+/**
+ * 선택된 연안 셀을 현재 뷰포트 내 다른 연안 셀 평균과 비교하는 3개국어 상대 강도 요약
+ */
+export function describeCellRelativeStrength(
+  cell: ScoredCoastalCell,
+  allCells: ScoredCoastalCell[],
+  locale: UiLocale
+): string {
+  if (allCells.length === 0) return '';
+  let scoreSum = 0;
+  let flowSum = 0;
+  for (const c of allCells) {
+    scoreSum += c.mlBiteScore;
+    flowSum += c.waterExchangeIdx;
+  }
+  const avgScore = scoreSum / allCells.length;
+  const avgFlow = flowSum / allCells.length;
+  const dScore = Math.round(cell.mlBiteScore - avgScore);
+  const dFlowPct = Math.round((cell.waterExchangeIdx - avgFlow) * 100);
+  const sSign = dScore > 0 ? '+' : '';
+  const fSign = dFlowPct > 0 ? '+' : '';
+
+  if (locale === 'ja') {
+    return `周辺平均比 ${sSign}${dScore}点 · 潮通し ${fSign}${dFlowPct}%`;
+  }
+  if (locale === 'en') {
+    return `vs avg ${sSign}${dScore}pt · Flow ${fSign}${dFlowPct}%`;
+  }
+  return `주변 평균 대비 ${sSign}${dScore}점 · 소통도 ${fSign}${dFlowPct}%`;
+}

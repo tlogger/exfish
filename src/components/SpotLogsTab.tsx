@@ -4,7 +4,9 @@ import type { BiteScoreBreakdown, CatchLog, CurrentUnit, FishingSpot, MarineData
 import type { MlDisplayMode, UiLocale, UiMode } from '../core/config/countryManifest';
 import { getCachedAppConfig } from '../core/config/appConfigStore';
 import { useMlBundle } from '../core/ml/useMlBundle';
+import { useLiveMlEnvContext } from '../core/ml/liveEnvContext';
 import { inferPointMl } from '../core/ml/mlInference';
+import type { MlSpeciesInferenceResult } from '../core/ml/types';
 import { resolveForecastAtOffset } from '../utils/forecastPreview';
 import type { AuthUser } from './LoginModal';
 import { formatTempSi } from '../core/units/siBoundary';
@@ -78,6 +80,14 @@ export const SpotLogsTab: React.FC<SpotLogsTabProps> = ({
   const mlDisplayMode: MlDisplayMode =
     mlDisplayModeProp ?? getCachedAppConfig().mapHudConfig?.mlDisplayMode ?? 'shadow';
   const { bundle: mlBundle } = useMlBundle(mlDisplayMode !== 'off');
+  const liveEnv = useLiveMlEnvContext(
+    spot.lat,
+    spot.lng,
+    weather,
+    marine,
+    mlDisplayMode !== 'off',
+    timelineOffsetHours
+  );
   const mlResult = React.useMemo(() => {
     if (mlDisplayMode === 'off' || !weather || !marine || !tide) return null;
     const sliced = resolveForecastAtOffset(weather, marine, tide, spot, timelineOffsetHours, uiLocale);
@@ -88,8 +98,30 @@ export const SpotLogsTab: React.FC<SpotLogsTabProps> = ({
       tide: sliced.tide ?? tide,
       targetDate: new Date(Date.now() + timelineOffsetHours * 3600 * 1000),
       favoriteSpecies,
+      coldWater: liveEnv.coldWater,
+      hydro: liveEnv.hydroPatch,
     });
-  }, [mlDisplayMode, mlBundle, weather, marine, tide, spot, timelineOffsetHours, uiLocale, favoriteSpecies]);
+  }, [
+    mlDisplayMode,
+    mlBundle,
+    weather,
+    marine,
+    tide,
+    spot,
+    timelineOffsetHours,
+    uiLocale,
+    favoriteSpecies,
+    liveEnv.coldWater,
+    liveEnv.hydroPatch,
+  ]);
+  const mlSpeciesMap = React.useMemo(() => {
+    const map = new Map<string, MlSpeciesInferenceResult>();
+    if (!mlResult) return map;
+    for (const sp of mlResult.speciesResults) {
+      map.set(sp.speciesName, sp);
+    }
+    return map;
+  }, [mlResult]);
   return (
           <div className="divide-y divide-slate-800/80">
             {uiMode === 'expert' && (
@@ -121,13 +153,13 @@ export const SpotLogsTab: React.FC<SpotLogsTabProps> = ({
                       🎯 {effectiveBiteScore.targetSummaryLabel}
                     </span>
                   )}
-                  {mlResult && mlDisplayMode !== 'off' && (
+                  {uiMode === 'expert' && mlResult && mlDisplayMode !== 'off' && (
                     <span className="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-200 border border-indigo-400/40 font-mono font-bold">
                       {uiLocale === 'ja'
-                        ? `ML ${mlResult.mlBiteScore}点 · ${mlResult.hitProbPct}%`
+                        ? `ML Shadow (Beta) ${mlResult.mlBiteScore}点 · ${mlResult.hitProbPct}%`
                         : uiLocale === 'en'
-                          ? `ML ${mlResult.mlBiteScore}pt · ${mlResult.hitProbPct}%`
-                          : `ML ${mlResult.mlBiteScore}점 · 성공률 ${mlResult.hitProbPct}%`}
+                          ? `ML Shadow (Beta) ${mlResult.mlBiteScore}pt · ${mlResult.hitProbPct}%`
+                          : `ML Shadow (Beta) ${mlResult.mlBiteScore}점 · 성공률 ${mlResult.hitProbPct}%`}
                     </span>
                   )}
                 </div>
@@ -236,9 +268,24 @@ export const SpotLogsTab: React.FC<SpotLogsTabProps> = ({
                               </div>
 
                               {/* 입질 점수 뱃지 (점수는 크게, 평가는 아래에 작게 표기) */}
-                              <div className={`px-2 py-0.5 rounded-lg border font-mono font-bold text-center shrink-0 min-w-[54px] ${scoreBg}`}>
-                                <span className="text-sm font-extrabold block leading-tight">{score}{uiLocale === 'ja' ? '点' : uiLocale === 'en' ? 'pt' : '점'}</span>
-                                <span className="text-[9px] font-sans font-normal opacity-85 block leading-tight">{scoreLabel}</span>
+                              <div className="flex flex-col items-end gap-1 shrink-0">
+                                <div className={`px-2 py-0.5 rounded-lg border font-mono font-bold text-center min-w-[54px] ${scoreBg}`}>
+                                  <span className="text-sm font-extrabold block leading-tight">{score}{uiLocale === 'ja' ? '点' : uiLocale === 'en' ? 'pt' : '점'}</span>
+                                  <span className="text-[9px] font-sans font-normal opacity-85 block leading-tight">{scoreLabel}</span>
+                                </div>
+                                {uiMode === 'expert' && mlDisplayMode !== 'off' && (() => {
+                                  const mlSp = mlSpeciesMap.get(name);
+                                  if (!mlSp) return null;
+                                  const d = mlSp.mlScore - mlSp.detScore;
+                                  return (
+                                    <span className="rounded border border-indigo-400/40 bg-indigo-950/70 px-1.5 py-0.5 font-mono text-[9px] font-bold text-indigo-200">
+                                      ML {mlSp.mlScore}{' '}
+                                      <span className={d > 0 ? 'text-emerald-400' : d < 0 ? 'text-rose-400' : 'text-slate-400'}>
+                                        ({d > 0 ? `+${d}` : d})
+                                      </span>
+                                    </span>
+                                  );
+                                })()}
                               </div>
                             </div>
 

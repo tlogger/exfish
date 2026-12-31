@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import {
+  describeCellRelativeStrength,
   findNearestScoredCell,
   getTopCoastalCells,
   localizeMlFactorLabel,
@@ -246,5 +247,32 @@ describe('coastalHeatmapModel (Phase 4B TDD)', () => {
     );
     expect(lblJa.length).toBeGreaterThan(2);
     expect(lblEn.length).toBeGreaterThan(2);
+  });
+
+  it('describes cell relative strength against viewport peers in ko/ja/en', () => {
+    const bundle = loadRealBundle();
+    const scored = scoreCoastalCellsAtTimestep({
+      bundle,
+      cells: make100Cells(),
+      spot: baseSpot,
+      weather: baseWeather,
+      marine: baseMarine,
+      tide: baseTide,
+      targetDate: new Date(2026, 9, 15, 18, 30, 0),
+    });
+
+    const strongCell = scored[50];
+    const weakCell = scored[5];
+
+    const strongKo = describeCellRelativeStrength(strongCell, scored, 'ko');
+    const weakKo = describeCellRelativeStrength(weakCell, scored, 'ko');
+    const strongJa = describeCellRelativeStrength(strongCell, scored, 'ja');
+    const strongEn = describeCellRelativeStrength(strongCell, scored, 'en');
+
+    expect(strongKo.length).toBeGreaterThan(4);
+    expect(weakKo.length).toBeGreaterThan(4);
+    expect(strongKo).not.toBe(weakKo);
+    expect(strongJa).toMatch(/周辺平均/);
+    expect(strongEn).toMatch(/avg/i);
   });
 });

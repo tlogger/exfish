@@ -1,10 +1,11 @@
 import React from 'react';
 import { Clock, Flame, Pause, Play, PlusCircle, SlidersHorizontal, X } from 'lucide-react';
 import type { MapCanvasBridge } from './mapCanvasTypes';
-import type { HeatmapReachOption, UiLocale } from '../core/config/countryManifest';
+import type { HeatmapReachOption, UiLocale, UiMode } from '../core/config/countryManifest';
 import { useMlBundle } from '../core/ml/useMlBundle';
+import type { MlColdWaterContext } from '../core/ml/types';
 import { fetchWaterFeaturesForBounds } from '../core/geometry/waterTileLoader';
-import type { EstuaryMouth } from '../core/geometry/coastlineHydroEngine';
+import type { EstuaryDischargeMap, EstuaryMouth } from '../core/geometry/coastlineHydroEngine';
 import krEstuariesRaw from '../data/krEstuaries.json';
 import { computeApproxViewportBounds } from '../utils/mapCoordSync';
 import { resolveForecastAtOffset } from '../utils/forecastPreview';
@@ -12,6 +13,7 @@ import { createCoastalHeatmapClient, type CoastalHeatmapClient } from '../worker
 import type { ProhibitedZoneFeature } from '../types/prohibitedZone';
 import type { FishingSpot, MarineData, TideDayInfo, WeatherData } from '../types';
 import {
+  describeCellRelativeStrength,
   findNearestScoredCell,
   getTopCoastalCells,
   localizeMlFactorLabel,
@@ -25,18 +27,22 @@ interface CoastalHeatmapCanvasOverlayProps {
   center: { lat: number; lng: number };
   level: number;
   uiLocale: UiLocale;
+  uiMode?: UiMode;
   selectedSpot: FishingSpot | null;
   weather: WeatherData | null;
   marine: MarineData | null;
   tide: TideDayInfo | null;
   prohibitedZones: ProhibitedZoneFeature[];
   favoriteSpecies?: string[];
+  coldWater?: MlColdWaterContext;
+  dischargeByEstuaryId?: EstuaryDischargeMap;
   reachOption: HeatmapReachOption;
   resolvedReachM: number;
   hourOffset: number;
   onHourOffsetChange: (offset: number) => void;
   onChangeReach?: (reach: HeatmapReachOption) => void;
   onRegisterSpot?: (lat: number, lng: number) => void;
+  onRegisterInspectHandler?: (fn: ((lat: number, lng: number) => boolean) | null) => void;
   onClose?: () => void;
   bottomClassName?: string;
 }
@@ -91,18 +97,22 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
   center,
   level,
   uiLocale,
+  uiMode = 'basic',
   selectedSpot,
   weather,
   marine,
   tide,
   prohibitedZones,
   favoriteSpecies,
+  coldWater,
+  dischargeByEstuaryId,
   reachOption,
   resolvedReachM,
   hourOffset,
   onHourOffsetChange,
   onChangeReach,
   onRegisterSpot,
+  onRegisterInspectHandler,
   onClose,
   bottomClassName = 'bottom-20 left-3',
 }) => {
@@ -277,6 +287,7 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
           currentVelMs: m.currentVelocity ?? 0.25,
           currentDirDeg: m.currentDirection ?? 0,
           precip72hMm: w.precip72hMm ?? 0,
+          dischargeByEstuaryId,
         });
         if (cancelled || mySeq !== evalSeqRef.current) return;
 
@@ -292,6 +303,7 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
           tide: t,
           targetDate: new Date(Date.now() + hourOffset * 3600 * 1000),
           favoriteSpecies: activeFavs,
+          coldWater,
         });
         const elapsed = Math.round((performance.now() - t0) * 10) / 10;
 
@@ -319,6 +331,8 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
     hourOffset,
     targetSpeciesFilter,
     favoriteSpecies,
+    coldWater,
+    dischargeByEstuaryId,
     uiLocale,
     drawCanvas,
   ]);
@@ -363,6 +377,25 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
     setInspectedCell(hit);
   };
 
+  // Register direct map-click inspection handler so parent MapView can route taps through pointer-events-none canvas
+  React.useEffect(() => {
+    if (!onRegisterInspectHandler) return;
+    const inspectAt = (lat: number, lng: number): boolean => {
+      if (scoredCellsRef.current.length === 0) return false;
+      const hit = findNearestScoredCell(scoredCellsRef.current, lat, lng, 180);
+      if (!hit) {
+        setInspectedCell(null);
+        return false;
+      }
+      setInspectedCell(hit);
+      return true;
+    };
+    onRegisterInspectHandler(inspectAt);
+    return () => {
+      onRegisterInspectHandler(null);
+    };
+  }, [onRegisterInspectHandler]);
+
   const speciesChoices = React.useMemo(() => {
     const base = favoriteSpecies && favoriteSpecies.length > 0 ? favoriteSpecies : ['우럭', '광어', '감성돔', '볼락'];
     return ['AUTO', ...Array.from(new Set(base)).slice(0, 5)];
@@ -396,6 +429,26 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
                     ? `Hit ${inspectedCell.hitProbPct}% · Flow ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`
                     : `성공률 ${inspectedCell.hitProbPct}% · 소통도 ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · 수심 ${inspectedCell.depthM.toFixed(1)}m`}
               </div>
+              {scoredCellsRef.current.length > 0 && (
+                <div className="mt-0.5 text-[10px] font-semibold text-sky-300">
+                  {describeCellRelativeStrength(inspectedCell, scoredCellsRef.current, uiLocale)}
+                </div>
+              )}
+              {uiMode === 'expert' && (() => {
+                const delta = inspectedCell.mlBiteScore - inspectedCell.detBiteScore;
+                return (
+                  <div className="mt-0.5 inline-flex items-center gap-1 rounded bg-indigo-950/80 border border-indigo-400/35 px-1.5 py-0.5 font-mono text-[9.5px] text-indigo-200">
+                    <span>
+                      {uiLocale === 'ja' ? '決定論' : uiLocale === 'en' ? 'Det' : '결정론'} {inspectedCell.detBiteScore}
+                    </span>
+                    <span className="text-slate-500">→</span>
+                    <strong className="text-white">ML {inspectedCell.mlBiteScore}</strong>
+                    <span className={delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-rose-400' : 'text-slate-400'}>
+                      ({delta > 0 ? `+${delta}` : delta})
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
             <button
               type="button"
@@ -501,54 +554,57 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
               </div>
             </div>
 
-            {/* Variable reach selector (50..300m or tackle_cast) */}
-            <div>
-              <div className="mb-1 text-[10px] font-semibold text-slate-400">
-                {uiLocale === 'ja' ? '海岸線バンド幅' : uiLocale === 'en' ? 'Nearshore Band Reach' : '해안선 밀착 반경'}{' '}
-                <span className="font-mono text-amber-300">({resolvedReachM}m)</span>
-              </div>
-              <div className="grid grid-cols-6 gap-1">
-                {REACH_CHOICES.map((opt) => (
-                  <button
-                    key={String(opt)}
-                    type="button"
-                    onClick={() => onChangeReach?.(opt)}
-                    className={`rounded-lg py-1 text-[10px] font-bold transition ${
-                      reachOption === opt
-                        ? 'bg-amber-500 text-slate-950'
-                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                    }`}
-                  >
-                    {formatReachLabel(opt, uiLocale)}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* Expert-only controls: variable reach selector & target species filter */}
+            {uiMode === 'expert' && (
+              <>
+                <div>
+                  <div className="mb-1 text-[10px] font-semibold text-slate-400">
+                    {uiLocale === 'ja' ? '海岸線バンド幅' : uiLocale === 'en' ? 'Nearshore Band Reach' : '해안선 밀착 반경'}{' '}
+                    <span className="font-mono text-amber-300">({resolvedReachM}m)</span>
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {REACH_CHOICES.map((opt) => (
+                      <button
+                        key={String(opt)}
+                        type="button"
+                        onClick={() => onChangeReach?.(opt)}
+                        className={`rounded-lg py-1 text-[10px] font-bold transition ${
+                          reachOption === opt
+                            ? 'bg-amber-500 text-slate-950'
+                            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                        }`}
+                      >
+                        {formatReachLabel(opt, uiLocale)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            {/* Target species quick filter */}
-            <div>
-              <div className="mb-1 text-[10px] font-semibold text-slate-400">
-                {uiLocale === 'ja' ? '対象魚フィルター' : uiLocale === 'en' ? 'Target Species' : '대상 어종 필터'}
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {speciesChoices.map((sp) => (
-                  <button
-                    key={sp}
-                    type="button"
-                    onClick={() => setTargetSpeciesFilter(sp)}
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
-                      targetSpeciesFilter === sp
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                    }`}
-                  >
-                    {sp === 'AUTO'
-                      ? uiLocale === 'ja' ? '自動Top5' : uiLocale === 'en' ? 'Auto Top 5' : '자동 Top 5'
-                      : sp}
-                  </button>
-                ))}
-              </div>
-            </div>
+                <div>
+                  <div className="mb-1 text-[10px] font-semibold text-slate-400">
+                    {uiLocale === 'ja' ? '対象魚フィルター' : uiLocale === 'en' ? 'Target Species' : '대상 어종 필터'}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {speciesChoices.map((sp) => (
+                      <button
+                        key={sp}
+                        type="button"
+                        onClick={() => setTargetSpeciesFilter(sp)}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+                          targetSpeciesFilter === sp
+                            ? 'bg-emerald-500 text-slate-950'
+                            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                        }`}
+                      >
+                        {sp === 'AUTO'
+                          ? uiLocale === 'ja' ? '自動Top5' : uiLocale === 'en' ? 'Auto Top 5' : '자동 Top 5'
+                          : sp}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
 
             {/* Top 3 hotspot chips */}
             {topCells.length > 0 && (
@@ -572,10 +628,12 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
               </div>
             )}
 
-            <div className="flex items-center justify-between text-[9px] text-slate-500 pt-0.5 border-t border-slate-800">
-              <span>{cellCount} cells</span>
-              {lastEvalMs !== null && <span>{lastEvalMs.toFixed(1)}ms</span>}
-            </div>
+            {uiMode === 'expert' && (
+              <div className="flex items-center justify-between text-[9px] text-slate-500 pt-0.5 border-t border-slate-800">
+                <span>{cellCount} cells</span>
+                {lastEvalMs !== null && <span>{lastEvalMs.toFixed(1)}ms</span>}
+              </div>
+            )}
           </div>
         )}
 
