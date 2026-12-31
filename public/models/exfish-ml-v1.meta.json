@@ -1,0 +1,19 @@
+{
+  "version": "exfish-ml-v1.0.0",
+  "schemaVersion": 1,
+  "fileName": "exfish-ml-v1.json.gz",
+  "sha256": "59006e1f2435ad90c3c4c4c5ffe6b40f629ee280f89f9e61f4e784dc7bad8ba9",
+  "rawBytes": 75204,
+  "gzipBytes": 20406,
+  "selectedStrategy": "lgbm_only",
+  "featureCount": 45,
+  "metrics": {
+    "rmse": 3.0978,
+    "brier": 0.07578,
+    "auc": 0.93738,
+    "ece": 0.00336,
+    "oracleBrier": 0.07543,
+    "brierDelta": 0.00035
+  },
+  "trainedAt": "2026-12-31T06:48:37Z"
+}

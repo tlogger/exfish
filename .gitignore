@@ -51,3 +51,8 @@ photo_migration_backup_*.json
 # Python cache
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Large generated ML datasets
+ml/data/*.npz
+ml/data/*.parquet

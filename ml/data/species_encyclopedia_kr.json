@@ -1,0 +1,1954 @@
+{
+  "우럭": {
+    "name": "우럭",
+    "category": "ROCKFISH",
+    "categoryName": "락피시(암초성)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "여밭/테트라포드/암초",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "야행성 (밤낚시 최적)",
+    "tempRange": {
+      "min": 6,
+      "optMin": 11,
+      "optMax": 17,
+      "max": 22
+    },
+    "peakMonths": [
+      4,
+      5,
+      9,
+      10,
+      11,
+      12
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류",
+    "description": "대표적 야행성 락피시로 어두워진 후 은신처를 나와 왕성한 먹이활동을 합니다. 찬물에 강하며 수온 11~17°C에서 최상의 입질을 보입니다.",
+    "scientificName": "Sebastes schlegelii",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "바닥 밀착~바닥 1m 위",
+    "regions": [
+      "WEST",
+      "SOUTH",
+      "EAST"
+    ],
+    "regionNames": "서해 전역(태안/격포/영흥), 남해, 동해남부",
+    "tastiestMonths": [
+      11,
+      12,
+      1,
+      2
+    ],
+    "tastiestDesc": "늦가을~겨울철 살이 차지고 기름기가 올라 매운탕·회 최상품",
+    "minLengthCm": 23,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "전장 23cm 이하 포획 금지. 전국 금어기는 없음 (연중 포획 가능).",
+    "recommendedBait": "지그헤드 1/4~1/2oz + 그럽웜, 청갯지렁이, 미꾸라지"
+  },
+  "풀치(갈치)": {
+    "name": "풀치(갈치)",
+    "category": "PELAGIC",
+    "categoryName": "회유성(표·중층)",
+    "bottomType": "OPEN_WATER",
+    "bottomName": "외해/선착장 집어등 구역",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "야행성 (집어등/밤 피딩)",
+    "tempRange": {
+      "min": 14,
+      "optMin": 18,
+      "optMax": 24,
+      "max": 28
+    },
+    "peakMonths": [
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "완만~적당한 조류",
+    "description": "여름~가을밤 방파제 가로등이나 집어등 불빛 아래 베이트피시를 쫓아 부상하는 전형적인 야행성 회유어종입니다.",
+    "scientificName": "Trichiurus lepturus",
+    "waterLayer": "SURFACE",
+    "waterLayerName": "표층~중층 (야간 집어등 아래)",
+    "regions": [
+      "SOUTH",
+      "WEST",
+      "JEJU"
+    ],
+    "regionNames": "남해안 전역(여수/통영/목포), 군산/격포, 제주",
+    "tastiestMonths": [
+      9,
+      10,
+      11
+    ],
+    "tastiestDesc": "가을철 은빛 비늘이 곱고 기름진 갈치구이 및 조림 진미",
+    "minLengthCm": 18,
+    "lengthStandard": "ANAL_LENGTH",
+    "prohibitedPeriod": "7월 1일 ~ 7월 31일 (연근해어업 기준)",
+    "prohibitedNote": "항문장(머리~항문) 18cm 이하 포획 금지. 7월 한 달간 산란기 금어기 운영.",
+    "recommendedBait": "갈치용 물방개 지그헤드 5~10g + 축광 웜, 꽁치 생미끼",
+    "dailyProfile": {
+      "activeHours": [
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "peakHours": [
+        19,
+        20,
+        21,
+        22,
+        23,
+        0,
+        1
+      ],
+      "restriction": "STRICT_NIGHT",
+      "timeNote": "일몰 후 가로등/집어등 불빛 아래 상층 먹이 사냥, 낮에는 심해 하강하여 주간 연안 낚시 불가"
+    }
+  },
+  "갈치": {
+    "name": "갈치",
+    "category": "PELAGIC",
+    "categoryName": "회유성(표·중층)",
+    "bottomType": "OPEN_WATER",
+    "bottomName": "외해 수로/물골",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "야행성 (야간 집중)",
+    "tempRange": {
+      "min": 14,
+      "optMin": 18,
+      "optMax": 24,
+      "max": 28
+    },
+    "peakMonths": [
+      8,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류",
+    "description": "야간에 깊은 수심에서 표층으로 수직 상승하여 먹이활동을 전개하는 대형 은빛 회유어종입니다.",
+    "scientificName": "Trichiurus lepturus",
+    "waterLayer": "MID",
+    "waterLayerName": "중층~표층 (밤), 깊은 바닥 (낮)",
+    "regions": [
+      "SOUTH",
+      "JEJU",
+      "WEST"
+    ],
+    "regionNames": "제주 전역, 여수, 거제, 통영, 서해 외해",
+    "tastiestMonths": [
+      9,
+      10,
+      11
+    ],
+    "tastiestDesc": "가을철 대갈치 뱃살 구이와 싱싱한 갈치회 백미",
+    "minLengthCm": 18,
+    "lengthStandard": "ANAL_LENGTH",
+    "prohibitedPeriod": "7월 1일 ~ 7월 31일",
+    "prohibitedNote": "항문장(머리~항문) 18cm 이하 방생 필수.",
+    "recommendedBait": "메탈지그 20~40g 텐야, 꽁치 생미끼 채비",
+    "dailyProfile": {
+      "activeHours": [
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "peakHours": [
+        19,
+        20,
+        21,
+        22,
+        23,
+        0,
+        1
+      ],
+      "restriction": "STRICT_NIGHT",
+      "timeNote": "일몰 후 가로등/집어등 불빛 아래 상층 먹이 사냥, 낮에는 심해 하강하여 주간 연안 낚시 불가"
+    }
+  },
+  "광어": {
+    "name": "광어",
+    "category": "BENTHIC",
+    "categoryName": "저서성(바닥 매복)",
+    "bottomType": "SAND_FLAT",
+    "bottomName": "모래 바닥 & 여 경계선",
+    "activityPeriod": "CREPUSCULAR",
+    "activityName": "피딩형 (새벽/해질녘/낮)",
+    "tempRange": {
+      "min": 8,
+      "optMin": 13,
+      "optMax": 19,
+      "max": 24
+    },
+    "peakMonths": [
+      5,
+      6,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류 (베이트 유입)",
+    "description": "모래 바닥에 은신하다가 베이트피시가 지나갈 때 솟구쳐 공격합니다. 일출/일몰 전후 활성도가 최고조에 달합니다.",
+    "scientificName": "Paralichthys olivaceus",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "완전 바닥층 (모래/자갈 바닥 매복)",
+    "regions": [
+      "WEST",
+      "SOUTH",
+      "EAST",
+      "JEJU"
+    ],
+    "regionNames": "서해(보령/군산/태안), 남해, 동해, 제주",
+    "tastiestMonths": [
+      11,
+      12,
+      1,
+      2
+    ],
+    "tastiestDesc": "겨울철 대광어는 단단한 육질과 엔가와(지느러미살) 지방이 절정",
+    "minLengthCm": 35,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "전장 35cm 이하 연중 포획 금지. 전국 공통 금어기는 없음.",
+    "recommendedBait": "다운샷 리그 (싱커 3/4~1oz + 4인치 쉐드웜), 메탈지그 20~30g"
+  },
+  "감성돔": {
+    "name": "감성돔",
+    "category": "SEA_BREAM",
+    "categoryName": "도미류(도미과)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "수중여/갯바위 조경지대",
+    "activityPeriod": "CREPUSCULAR",
+    "activityName": "피딩형 (새벽/해질녘/야간)",
+    "tempRange": {
+      "min": 11,
+      "optMin": 15,
+      "optMax": 21,
+      "max": 25
+    },
+    "peakMonths": [
+      4,
+      5,
+      9,
+      10,
+      11,
+      12
+    ],
+    "currentPref": "STRONG",
+    "currentPrefName": "사리 본류대/조경지대",
+    "description": "도미목 도미과(Sparidae)의 대표 어종으로, 조류 소통이 빠르고 물색이 적당히 탁해지는 사리 물때에 경계심을 풀고 수중여 바닥층에 바짝 붙어 먹이를 찾는 최고급 대상어입니다.",
+    "scientificName": "Acanthopagrus schlegelii",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "바닥층~바닥 50cm 위",
+    "regions": [
+      "SOUTH",
+      "WEST",
+      "EAST"
+    ],
+    "regionNames": "남해안(여수/통영/완도), 서해남부(격포/가거도), 동해남부",
+    "tastiestMonths": [
+      10,
+      11,
+      12,
+      1
+    ],
+    "tastiestDesc": "늦가을~초겨울 찬바람 불 때 단단한 살결과 은은한 단맛 일품",
+    "minLengthCm": 25,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": "5월 1일 ~ 5월 31일",
+    "prohibitedNote": "전장 25cm 이하 연중 포획 금지. 5월 한 달간 전국 공통 산란기 금어기.",
+    "recommendedBait": "반유동/전유동 찌낚시 (크릴, 옥수수, 혼무시), 치닝 루어",
+    "dailyProfile": {
+      "activeHours": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "peakHours": [
+        5,
+        6,
+        7,
+        17,
+        18,
+        19
+      ],
+      "restriction": "CREPUSCULAR_PEAK",
+      "timeNote": "동틀 무렵(여명)과 해질녘(해창) 골든타임에 70% 이상 입질 집중, 한낮에는 깊은 수중여 은신"
+    }
+  },
+  "참돔": {
+    "name": "참돔",
+    "category": "SEA_BREAM",
+    "categoryName": "도미류(도미과)",
+    "bottomType": "OPEN_WATER",
+    "bottomName": "깊은 수심 굵은 본류대",
+    "activityPeriod": "CREPUSCULAR",
+    "activityName": "새벽/일몰 피딩형",
+    "tempRange": {
+      "min": 13,
+      "optMin": 16,
+      "optMax": 22,
+      "max": 26
+    },
+    "peakMonths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "currentPref": "STRONG",
+    "currentPrefName": "강한 본류대 (사리 권장)",
+    "description": "도미목 도미과(Sparidae)의 바다의 여왕이라 불리는 어종으로, 외해 깊은 수심(20~60m) 물골에서 강한 본류대를 타고 회유하며 시원한 손맛을 자랑합니다.",
+    "scientificName": "Pagrus major",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "바닥층~중하층 (수심 20~60m 본류대)",
+    "regions": [
+      "SOUTH",
+      "JEJU",
+      "WEST"
+    ],
+    "regionNames": "남해(거제/통영/여수), 제주도 전역, 격렬비열도/외연도",
+    "tastiestMonths": [
+      3,
+      4,
+      5
+    ],
+    "tastiestDesc": "봄철 산란 전 보리참돔이 가장 차지고 담백하며 감칠맛 풍부",
+    "minLengthCm": 24,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "전장 24cm 이하 연중 포획 금지. 전국 공통 법정 금어기는 없음.",
+    "recommendedBait": "타이라바 45~80g, 갯바위 참돔 찌낚시(크릴)"
+  },
+  "돌돔": {
+    "name": "돌돔",
+    "category": "SEA_BREAM",
+    "categoryName": "도미류(돌돔과)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "외해 험준한 수중암벽/여밭",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (맑은 한낮 피딩)",
+    "tempRange": {
+      "min": 15,
+      "optMin": 18,
+      "optMax": 24,
+      "max": 27
+    },
+    "peakMonths": [
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "currentPref": "STRONG",
+    "currentPrefName": "거센 파도와 강한 조류",
+    "description": "농어목 돌돔과(Oplegnathidae)의 바다의 폭군이라 불리는 최고급 어종입니다. 단단한 부리형 이빨로 성게, 소라, 게 등 저서성 갑각류를 깨먹는 갯바위 낚시의 제왕입니다.",
+    "scientificName": "Oplegnathus fasciatus",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "험준한 수중 암벽/여밭 바닥 밀착",
+    "regions": [
+      "SOUTH",
+      "JEJU",
+      "EAST"
+    ],
+    "regionNames": "남해 원도권(추자도/거문도/여서도), 제주도, 동해남부",
+    "tastiestMonths": [
+      7,
+      8,
+      9,
+      10
+    ],
+    "tastiestDesc": "여름~가을철 차진 껍질숙회와 담백하면서도 씹을수록 단맛의 최고봉",
+    "minLengthCm": 24,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "전장 24cm 이하 연중 포획 금지 (일명 뺀찌 방생 규격). 전국 금어기 없음.",
+    "recommendedBait": "성게, 참갯지렁이(혼무시), 오분자기, 소라 생미끼"
+  },
+  "벵에돔": {
+    "name": "벵에돔",
+    "category": "SEA_BREAM",
+    "categoryName": "도미류(황줄깜정이과)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "외해 갯바위/수중벽",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주간 (한낮 피딩)",
+    "tempRange": {
+      "min": 15,
+      "optMin": 18,
+      "optMax": 23,
+      "max": 26
+    },
+    "peakMonths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "포말 주변 지류대",
+    "description": "농어목 황줄깜정이과(Kyphosidae) 어종으로, 시력이 매우 예민하여 한낮 맑은 물에서도 0찌/00찌 채비로 수면 가까이 띄워 낚는 대표적인 테크니컬 찌낚시 대상어입니다.",
+    "scientificName": "Girella punctata",
+    "waterLayer": "SURFACE",
+    "waterLayerName": "표층~중층 (밑밥에 떠오름)",
+    "regions": [
+      "JEJU",
+      "SOUTH",
+      "EAST"
+    ],
+    "regionNames": "제주도 전역, 남해 원도권(여서도/추자도/거문도), 동해남부",
+    "tastiestMonths": [
+      12,
+      1,
+      2
+    ],
+    "tastiestDesc": "겨울철 잡초 냄새가 사라지고 단단한 지방이 찬 한겨울 벵에 회",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "국가 법정 금지체장 및 금어기 없음. 낚시계 자율 방생 권장 기준 20cm.",
+    "recommendedBait": "0찌/00찌 제로 찌낚시 (크릴, 빵가루 경단, 홍개비)",
+    "dailyProfile": {
+      "activeHours": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "peakHours": [
+        7,
+        8,
+        9,
+        15,
+        16,
+        17
+      ],
+      "restriction": "STRICT_DAY",
+      "timeNote": "철저한 주간 시각 찌낚시 어종, 밤에는 테트라/갯바위 틈으로 수면 들어가 입질 전무"
+    }
+  },
+  "볼락": {
+    "name": "볼락",
+    "category": "ROCKFISH",
+    "categoryName": "락피시(암초성)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "몰밭/해초대/테트라포드",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "야행성 (집어등/밤볼락)",
+    "tempRange": {
+      "min": 5,
+      "optMin": 8,
+      "optMax": 12,
+      "max": 15
+    },
+    "peakMonths": [
+      11,
+      12,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "조류 소통지대",
+    "description": "겨울~봄을 대표하는 야행성 루어 대상어로, 밤에 몰(해초) 상단으로 부상하여 플랑크톤과 치어를 사냥합니다.",
+    "scientificName": "Sebastes inermis",
+    "waterLayer": "MID",
+    "waterLayerName": "중층~상층 (몰밭 위 부상)",
+    "regions": [
+      "SOUTH",
+      "EAST",
+      "WEST"
+    ],
+    "regionNames": "남해안 전역(통영/거제/여수/남해), 동해, 서해남부",
+    "tastiestMonths": [
+      12,
+      1,
+      2,
+      3,
+      4
+    ],
+    "tastiestDesc": "겨울~봄철 볼락구이, 볼락 회, 볼락 김치는 남해안 제일의 미식",
+    "minLengthCm": 15,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "전장 15cm 이하 연중 포획 금지. 전국 금어기는 없음.",
+    "recommendedBait": "볼락 지그헤드 1~2.5g + 1.5~2인치 웜, 청갯지렁이",
+    "dailyProfile": {
+      "activeHours": [
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "peakHours": [
+        19,
+        20,
+        21,
+        22,
+        23,
+        0,
+        1
+      ],
+      "restriction": "STRICT_NIGHT",
+      "timeNote": "야행성 락피시, 해진 후 테트라포드나 몰밭 위로 피어올라 집어등/루어에 반응 (주간 바닥 은신)"
+    }
+  },
+  "쥐노래미": {
+    "name": "쥐노래미",
+    "category": "ROCKFISH",
+    "categoryName": "락피시(쥐노래미과)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "암초/자갈/여밭 바닥",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (낮 시간대)",
+    "tempRange": {
+      "min": 6,
+      "optMin": 10,
+      "optMax": 16,
+      "max": 21
+    },
+    "peakMonths": [
+      4,
+      5,
+      10,
+      11
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류",
+    "description": "쏨뱅이목 쥐노래미과(Hexagrammidae)의 대표적 암초 정착성 주행성 락피시입니다. 옆줄이 5개로 뚜렷하며, 낮에 암초 바닥과 여밭 돌 틈 사이를 누비며 먹이를 찾는 앙탈진 손맛의 인기 대상어입니다.",
+    "scientificName": "Hexagrammos otakii",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "바닥 밀착 (돌 틈/여밭 굴)",
+    "regions": [
+      "EAST",
+      "WEST",
+      "SOUTH"
+    ],
+    "regionNames": "동해 전역, 서해 전역(태안/영흥), 남해안 방파제/갯바위",
+    "tastiestMonths": [
+      9,
+      10,
+      11
+    ],
+    "tastiestDesc": "가을철 산란 전 영양을 비축하여 찰진 흰살 회의 단맛 절정",
+    "minLengthCm": 20,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": "11월 1일 ~ 12월 31일",
+    "prohibitedNote": "전장 20cm 이하 포획 금지. 11~12월 산란기 전국 공통 금어기 (백령·소청도는 11/15~12/14).",
+    "recommendedBait": "원투 묶음추 16~25호 + 청갯지렁이, 텍사스 리그 웜",
+    "dailyProfile": {
+      "activeHours": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "peakHours": [
+        8,
+        9,
+        10,
+        14,
+        15,
+        16
+      ],
+      "restriction": "STRICT_DAY",
+      "timeNote": "주간 시각 탐색 어종, 야간에는 암초 틈에 엎드려 취침하므로 밤 낚시 입질 극히 드묾"
+    }
+  },
+  "노래미": {
+    "name": "노래미",
+    "category": "ROCKFISH",
+    "categoryName": "락피시(쥐노래미과)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "암초/자갈/모래 복합 바닥",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (낮 낚시)",
+    "tempRange": {
+      "min": 6,
+      "optMin": 11,
+      "optMax": 17,
+      "max": 22
+    },
+    "peakMonths": [
+      4,
+      5,
+      6,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류",
+    "description": "쏨뱅이목 쥐노래미과(Hexagrammidae)에 속하는 연안 정착성 소형 락피시입니다. 쥐노래미와 외형과 습성이 매우 유사하나 옆줄이 1줄인 점에서 구별되며, 방파제 테트라포드와 석축 틈새에서 낮에 활발히 입질합니다.",
+    "scientificName": "Hexagrammos agrammus",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "바닥 밀착 (석축/자갈/수중여)",
+    "regions": [
+      "WEST",
+      "SOUTH",
+      "EAST"
+    ],
+    "regionNames": "서해, 남해, 동해 연안 방파제 및 석축",
+    "tastiestMonths": [
+      9,
+      10,
+      11
+    ],
+    "tastiestDesc": "가을철 담백하고 쫄깃한 잔잔한 손맛의 흰살 생선",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "시행령상 노래미 본종은 규정 없으나, 현장에서 쥐노래미(20cm이하/11~12월 금어기)와 혼동하기 쉬우므로 주의 필요.",
+    "recommendedBait": "구멍치기/원투 채비 + 청갯지렁이"
+  },
+  "전갱이": {
+    "name": "전갱이",
+    "category": "PELAGIC",
+    "categoryName": "회유성(아징)",
+    "bottomType": "OPEN_WATER",
+    "bottomName": "방파제 내외항 조류길",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "일몰 후 야간 피딩",
+    "tempRange": {
+      "min": 13,
+      "optMin": 17,
+      "optMax": 23,
+      "max": 27
+    },
+    "peakMonths": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "원활한 조류대",
+    "description": "아징(Aji) 루어의 인기 대상어로 해질녘부터 집어등 주변 조류 경계면에 군집하여 입질합니다.",
+    "scientificName": "Trachurus japonicus",
+    "waterLayer": "MID",
+    "waterLayerName": "중층~중하층 (조류 소통 물골)",
+    "regions": [
+      "SOUTH",
+      "EAST",
+      "JEJU"
+    ],
+    "regionNames": "남해안(거제/통영/여수/부산), 동해남부, 제주도",
+    "tastiestMonths": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "tastiestDesc": "여름~초가을 전갱이 회, 구이, 시메사바(초절임)는 최고급 풍미",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "총허용어획량(TAC) 관리 대상 어종이나, 낚시인 대상 법정 금지체장/금어기 규정 없음.",
+    "recommendedBait": "아징 전용 0.8~1.5g 지그헤드 + 1.5~2인치 스트레이트 웜"
+  },
+  "고등어": {
+    "name": "고등어",
+    "category": "PELAGIC",
+    "categoryName": "회유성(표·중층)",
+    "bottomType": "OPEN_WATER",
+    "bottomName": "외해 연안 회유로",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주간/아침 피딩",
+    "tempRange": {
+      "min": 13,
+      "optMin": 17,
+      "optMax": 22,
+      "max": 26
+    },
+    "peakMonths": [
+      8,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "STRONG",
+    "currentPrefName": "빠른 조류",
+    "description": "낮 시간대 빠른 유속을 타고 대규모 군집으로 들어와 폭발적인 손맛을 선사하는 국민 생선입니다.",
+    "scientificName": "Scomber japonicus",
+    "waterLayer": "SURFACE",
+    "waterLayerName": "표층~중층 (빠른 유영)",
+    "regions": [
+      "SOUTH",
+      "JEJU",
+      "EAST"
+    ],
+    "regionNames": "부산, 남해안 전역, 제주도, 동해남부",
+    "tastiestMonths": [
+      9,
+      10,
+      11
+    ],
+    "tastiestDesc": "가을철 참기름을 바른 듯 고소한 기름기와 살이 꽉 찬 고등어구이·조림",
+    "minLengthCm": 21,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": "4~6월 중 1개월 (해수부 고시)",
+    "prohibitedNote": "전장 21cm 이하 포획 금지. 4~6월 중 정부가 고시하는 1개월간 금어기.",
+    "recommendedBait": "카드채비, 메탈지그 15~25g, 크릴 찌낚시"
+  },
+  "삼치": {
+    "name": "삼치",
+    "category": "PELAGIC",
+    "categoryName": "회유성(표층 포식)",
+    "bottomType": "OPEN_WATER",
+    "bottomName": "연안 표층 물골",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (낮 보일링)",
+    "tempRange": {
+      "min": 14,
+      "optMin": 18,
+      "optMax": 24,
+      "max": 28
+    },
+    "peakMonths": [
+      8,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "STRONG",
+    "currentPrefName": "사리 조류/너울",
+    "description": "시각 포식자로 낮에 멸치 떼를 수면으로 몰아붙여 보일링을 일으키며 맹렬히 사냥합니다.",
+    "scientificName": "Scomberomorus niphonius",
+    "waterLayer": "SURFACE",
+    "waterLayerName": "최상 표층 (수면 점프 및 베이트 몰이)",
+    "regions": [
+      "WEST",
+      "SOUTH",
+      "EAST"
+    ],
+    "regionNames": "서해(태안/보령/군산), 남해, 동해 연안 방파제",
+    "tastiestMonths": [
+      10,
+      11,
+      12,
+      1,
+      2
+    ],
+    "tastiestDesc": "늦가을~겨울철 대삼치는 참치 뱃살 부럽지 않은 극상의 부드러운 지방질",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": "5월 1일 ~ 5월 31일",
+    "prohibitedNote": "5월 한 달간 전국 공통 산란기 금어기. 금지체장 규정은 없음.",
+    "recommendedBait": "스푼 20~30g, 메탈지그 30~40g, 표층 고속 릴링"
+  },
+  "방어": {
+    "name": "방어",
+    "category": "PELAGIC",
+    "categoryName": "회유성(대형 포식)",
+    "bottomType": "OPEN_WATER",
+    "bottomName": "외해 급조류 물골/곶부리",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (낮 시간)",
+    "tempRange": {
+      "min": 12,
+      "optMin": 15,
+      "optMax": 20,
+      "max": 24
+    },
+    "peakMonths": [
+      10,
+      11,
+      12,
+      1,
+      2
+    ],
+    "currentPref": "STRONG",
+    "currentPrefName": "강한 본류대",
+    "description": "겨울 바다의 제왕으로 수온이 내려가면 남하하여 기름기를 가득 채우는 대표 회유어입니다.",
+    "scientificName": "Seriola quinqueradiata",
+    "waterLayer": "MID",
+    "waterLayerName": "표층~중층 (빠른 속도로 회유)",
+    "regions": [
+      "JEJU",
+      "SOUTH",
+      "EAST"
+    ],
+    "regionNames": "제주 모슬포/마라도, 완도, 동해남부(포항/울산)",
+    "tastiestMonths": [
+      11,
+      12,
+      1,
+      2
+    ],
+    "tastiestDesc": "한겨울 대방어는 붉은 살과 새하얀 뱃살의 기름진 감칠맛이 최고조",
+    "minLengthCm": 30,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "전장 30cm 이하 연중 포획 금지. 전국 금어기는 없음.",
+    "recommendedBait": "쇼어지깅 메탈 40~80g, 펜슬베이트, 생미끼"
+  },
+  "부시리 (히라마사)": {
+    "name": "부시리 (히라마사)",
+    "category": "PELAGIC",
+    "categoryName": "회유성(대형 포식)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "곶부리 여밭/외해 물골",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주간 (한낮 사냥)",
+    "tempRange": {
+      "min": 14,
+      "optMin": 18,
+      "optMax": 24,
+      "max": 27
+    },
+    "peakMonths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "STRONG",
+    "currentPrefName": "거센 본류대",
+    "description": "방어와 닮았으나 주상악골 모서리가 둥글고, 여름에도 살이 무르지 않고 단단하며 압도적인 힘을 씁니다.",
+    "scientificName": "Seriola lalandi",
+    "waterLayer": "MID",
+    "waterLayerName": "표층~중층 및 수중여 주변",
+    "regions": [
+      "JEJU",
+      "SOUTH",
+      "EAST"
+    ],
+    "regionNames": "제주도 전역, 가거도, 완도 여서도, 홍도/오륙도, 왕돌초",
+    "tastiestMonths": [
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "tastiestDesc": "여름~가을철 방어보다 살이 훨씬 쫄깃하고 단단하여 횟감으로 최상",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "부시리는 법정 금지체장/금어기 없음. (※ 단, 방어 30cm 이하 규정과 혼동 주의)",
+    "recommendedBait": "포퍼, 펜슬베이트, 메탈지그 60~100g, 부시리 찌낚시"
+  },
+  "농어": {
+    "name": "농어",
+    "category": "PELAGIC",
+    "categoryName": "회유성(연안 표·중층 포식어)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "갯바위 포말/여밭 파도",
+    "activityPeriod": "CREPUSCULAR",
+    "activityName": "새벽/일몰 및 야간 피딩",
+    "tempRange": {
+      "min": 10,
+      "optMin": 14,
+      "optMax": 21,
+      "max": 26
+    },
+    "peakMonths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "STRONG",
+    "currentPrefName": "파도/포말/강한 조류",
+    "description": "농어목 농어과(Lateolabracidae)의 대표적 연안 표·중층 회유성 포식어종입니다. 봄철 연안으로 유입되어 가을까지 파도가 부서지는 갯바위 포말과 조경지대를 회유하며 멸치·학꽁치 등 베이트피시를 맹렬히 사냥하는 루어낚시의 황태자입니다.",
+    "scientificName": "Lateolabrax japonicus",
+    "waterLayer": "SURFACE",
+    "waterLayerName": "표층~중층 (포말 및 조경지대)",
+    "regions": [
+      "WEST",
+      "SOUTH",
+      "JEJU"
+    ],
+    "regionNames": "서해 전역(태안/영흥/안면도), 남해안 갯바위, 제주",
+    "tastiestMonths": [
+      6,
+      7,
+      8
+    ],
+    "tastiestDesc": "여름 농어는 바라보기만 해도 보약이라는 말이 있을 정도로 담백한 감칠맛",
+    "minLengthCm": 30,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "전장 30cm 이하 연중 포획 금지 (어린 깔따구 방생 규격). 전국 공통 금어기는 없음.",
+    "recommendedBait": "플로팅 미노우 120~140mm, 싱킹 펜슬 20~28g, 바이브레이션"
+  },
+  "도다리": {
+    "name": "도다리",
+    "category": "BENTHIC",
+    "categoryName": "저서성(원투)",
+    "bottomType": "SAND_FLAT",
+    "bottomName": "모래/모래자갈 바닥",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (낮 낚시)",
+    "tempRange": {
+      "min": 7,
+      "optMin": 10,
+      "optMax": 16,
+      "max": 21
+    },
+    "peakMonths": [
+      3,
+      4,
+      5
+    ],
+    "currentPref": "SLACK_GENTLE",
+    "currentPrefName": "완류/중들물",
+    "description": "봄철 모래 바닥을 긁어 갯지렁이로 노리는 대표적인 주간 원투 어종입니다 (표준명 문치가자미 등).",
+    "scientificName": "Pseudopleuronectes yokohamae",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "모래/자갈 바닥 밀착",
+    "regions": [
+      "SOUTH",
+      "WEST",
+      "EAST"
+    ],
+    "regionNames": "진해만, 남해안 만곡부, 서해 연안",
+    "tastiestMonths": [
+      9,
+      10,
+      11
+    ],
+    "tastiestDesc": "가을철 살이 단단해져 회로 맛있으며, 봄철에는 쑥과 함께 끓인 도다리쑥국 진미",
+    "minLengthCm": 20,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": "12월 1일 ~ 다음 해 1월 31일",
+    "prohibitedNote": "전장 20cm 이하 연중 포획 금지. 12월~1월 산란기 두 달간 전국 금어기.",
+    "recommendedBait": "도다리 편대 채비 + 청갯지렁이"
+  },
+  "보리멸": {
+    "name": "보리멸",
+    "category": "BENTHIC",
+    "categoryName": "저서성(백사장 원투)",
+    "bottomType": "SAND_FLAT",
+    "bottomName": "깨끗한 백사장/모래",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (맑은 한낮)",
+    "tempRange": {
+      "min": 16,
+      "optMin": 20,
+      "optMax": 26,
+      "max": 29
+    },
+    "peakMonths": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "currentPref": "SLACK_GENTLE",
+    "currentPrefName": "잔잔한 파도",
+    "description": "여름철 맑은 날 백사장에서 원투로 마릿수 조과를 거둘 수 있는 모래밭의 요정입니다.",
+    "scientificName": "Sillago japonica",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "모래 바닥 밀착",
+    "regions": [
+      "EAST",
+      "SOUTH",
+      "JEJU"
+    ],
+    "regionNames": "동해안 백사장(포항/영덕/울진), 남해, 제주",
+    "tastiestMonths": [
+      6,
+      7,
+      8
+    ],
+    "tastiestDesc": "여름철 투명하고 단단한 흰살로 뼈째 썬 세꼬시 회와 튀김의 여왕",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "법정 금지체장 및 금어기 없음.",
+    "recommendedBait": "보리멸 전용 3~5단 바늘 채비 + 모래지렁이/청갯지렁이 토막",
+    "dailyProfile": {
+      "activeHours": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "peakHours": [
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "restriction": "STRICT_DAY",
+      "timeNote": "맑은 한낮에만 모래밭 시각 사냥, 밤에는 모래 속에 파묻혀 휴면하므로 야간 입질 전무"
+    }
+  },
+  "붕장어": {
+    "name": "붕장어",
+    "category": "BENTHIC",
+    "categoryName": "저서성(원투)",
+    "bottomType": "MIXED",
+    "bottomName": "모래/자갈/뻘 바닥",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "철저한 야행성 (밤원투)",
+    "tempRange": {
+      "min": 10,
+      "optMin": 14,
+      "optMax": 22,
+      "max": 26
+    },
+    "peakMonths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "SLACK_GENTLE",
+    "currentPrefName": "전 물때 무난",
+    "description": "낮에는 돌 틈이나 모래 속에 완전히 몸을 숨기며, 해가 완전히 진 깜깜한 밤에만 후각으로 미끼를 찾습니다.",
+    "scientificName": "Conger myriaster",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "바닥 밀착 뻘/자갈층",
+    "regions": [
+      "WEST",
+      "SOUTH",
+      "EAST"
+    ],
+    "regionNames": "서해/남해/동해 전역 (방파제, 갯바위 원투)",
+    "tastiestMonths": [
+      7,
+      8,
+      9,
+      10
+    ],
+    "tastiestDesc": "여름~가을 기름기 가득 찬 장어구이 및 탕",
+    "minLengthCm": 35,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "전장 35cm 이하 포획 금지.",
+    "recommendedBait": "꽁치 토막, 청갯지렁이 뭉치, 오징어 살 원투 채비",
+    "dailyProfile": {
+      "activeHours": [
+        19,
+        20,
+        21,
+        22,
+        23,
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "peakHours": [
+        20,
+        21,
+        22,
+        23,
+        0,
+        1,
+        2
+      ],
+      "restriction": "STRICT_NIGHT",
+      "timeNote": "철저한 야행성 어종, 낮에는 굴/돌 틈 은신, 밤에만 왕성한 후각 탐식 (낮 입질 불가)"
+    }
+  },
+  "주꾸미": {
+    "name": "주꾸미",
+    "category": "CEPHALOPOD",
+    "categoryName": "두족류",
+    "bottomType": "SAND_FLAT",
+    "bottomName": "모래/모래뻘 바닥",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (낮 낚시)",
+    "tempRange": {
+      "min": 13,
+      "optMin": 16,
+      "optMax": 21,
+      "max": 24
+    },
+    "peakMonths": [
+      9,
+      10,
+      11
+    ],
+    "currentPref": "SLACK_GENTLE",
+    "currentPrefName": "조금~약류 (에기 바닥 안착)",
+    "description": "시각 의존도가 높아 낮에 에자를 보고 공격하는 대표적 주행성 어종으로 가을철 생활낚시 최고 인기종입니다.",
+    "scientificName": "Amphioctopus fangsiao",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "모래/모래뻘 바닥 밀착",
+    "regions": [
+      "WEST",
+      "SOUTH"
+    ],
+    "regionNames": "서해 천수만/오천/무창포/대천/홍원, 남해안 내만",
+    "tastiestMonths": [
+      3,
+      4,
+      9,
+      10
+    ],
+    "tastiestDesc": "봄철 밥알 모양 알배기 데침과 가을철 부드럽고 연한 샤브샤브·숙회",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": "5월 11일 ~ 8월 31일",
+    "prohibitedNote": "5/11~8/31 전국 공통 산란기 금어기 (9월 1일 자정 해제). 금지체장은 없음.",
+    "recommendedBait": "소형 왕눈이 에기 + 봉돌 4~6호 직결 채비"
+  },
+  "갑오징어": {
+    "name": "갑오징어",
+    "category": "CEPHALOPOD",
+    "categoryName": "두족류",
+    "bottomType": "MIXED",
+    "bottomName": "모래자갈/뻘 경계선",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주간 및 일몰 전후",
+    "tempRange": {
+      "min": 14,
+      "optMin": 17,
+      "optMax": 22,
+      "max": 25
+    },
+    "peakMonths": [
+      9,
+      10,
+      11
+    ],
+    "currentPref": "SLACK_GENTLE",
+    "currentPrefName": "완류 (조금~3물)",
+    "description": "바닥층에 밀착하여 새우와 작은 물고기를 사냥하며 쫀득하고 달콤한 식감이 일품인 두족류입니다.",
+    "scientificName": "Sepia esculenta",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "바닥에서 10~20cm 위 수평 유영",
+    "regions": [
+      "WEST",
+      "SOUTH"
+    ],
+    "regionNames": "서해(태안/보령/군산), 남해(여수/고흥/통영)",
+    "tastiestMonths": [
+      10,
+      11
+    ],
+    "tastiestDesc": "늦가을 살이 두껍고 찰진 회와 통찜은 두족류 중 최고의 식감",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "전국 공통 법정 금어기/금지체장 없음. (일부 지자체 산란기 권고 확인)",
+    "recommendedBait": "수평 에기 2.2~2.5호 + 봉돌 3~6호 (단차 15~25cm 가짓줄 다운샷)"
+  },
+  "무늬오징어": {
+    "name": "무늬오징어",
+    "category": "CEPHALOPOD",
+    "categoryName": "두족류(에깅)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "잘피밭/수중여/갯바위",
+    "activityPeriod": "CREPUSCULAR",
+    "activityName": "해질녘~야간 피딩",
+    "tempRange": {
+      "min": 16,
+      "optMin": 20,
+      "optMax": 25,
+      "max": 28
+    },
+    "peakMonths": [
+      5,
+      6,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류",
+    "description": "에깅의 꽃으로 고수온을 선호하며 일몰 후 조류가 수중여를 감아 도는 포인트를 집중 공략해야 합니다.",
+    "scientificName": "Sepioteuthis lessoniana",
+    "waterLayer": "MID",
+    "waterLayerName": "중하층~바닥권 (수중여/잘피밭 주변)",
+    "regions": [
+      "JEJU",
+      "SOUTH",
+      "EAST"
+    ],
+    "regionNames": "제주도 전역, 남해안 원도권, 동해남부(포항/영덕/울진)",
+    "tastiestMonths": [
+      9,
+      10,
+      11
+    ],
+    "tastiestDesc": "가을철 감칠맛을 내는 글리신과 아미노산이 풍부하여 녹진한 단맛의 제왕",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "법정 금어기/금지체장 없음. 낚시계 자율 15cm 이하 방생 캠페인.",
+    "recommendedBait": "에기 3.0~3.5호 (샤크리 액션 후 폴링)"
+  },
+  "낙지": {
+    "name": "낙지",
+    "category": "CEPHALOPOD",
+    "categoryName": "두족류",
+    "bottomType": "MUD_FLAT",
+    "bottomName": "뻘/모래뻘/돌뻘",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "야행성 (야간 갯벌/해루질)",
+    "tempRange": {
+      "min": 8,
+      "optMin": 13,
+      "optMax": 19,
+      "max": 24
+    },
+    "peakMonths": [
+      9,
+      10,
+      11,
+      12
+    ],
+    "currentPref": "SLACK_GENTLE",
+    "currentPrefName": "간조/완류",
+    "description": "낮에는 뻘 속에 숨어있다가 해가 진 후 뻘 밖으로 나와 게와 작은 물고기를 사냥하는 철저한 야행성 두족류입니다.",
+    "scientificName": "Octopus minor",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "뻘/돌밭 바닥 기어다님",
+    "regions": [
+      "WEST",
+      "SOUTH"
+    ],
+    "regionNames": "무안, 신안, 목포, 보령, 태안 가로림만",
+    "tastiestMonths": [
+      10,
+      11,
+      12,
+      1,
+      2
+    ],
+    "tastiestDesc": "가을~겨울철 세발낙지와 연포탕은 부드러운 육질과 보양의 상징",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": "6월 21일 ~ 7월 20일 (전남/경기/인천), 경남(6/16~7/31), 충남 가로림만·근소만(4/1~5/31)",
+    "prohibitedNote": "시행령 별표1에 따라 시·도지사 고시로 지정. 지역별 금어기 확인 필수.",
+    "recommendedBait": "야간 갯벌 해루질, 지렁이 바닥 채비"
+  },
+  "문어 (참문어/돌문어)": {
+    "name": "문어 (참문어/돌문어)",
+    "category": "CEPHALOPOD",
+    "categoryName": "두족류",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "여밭/테트라포드/수중벽",
+    "activityPeriod": "CREPUSCULAR",
+    "activityName": "새벽/오전 피딩형",
+    "tempRange": {
+      "min": 12,
+      "optMin": 16,
+      "optMax": 22,
+      "max": 25
+    },
+    "peakMonths": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "SLACK_GENTLE",
+    "currentPrefName": "조금~약류 (바닥 탐색)",
+    "description": "바닥 암초 틈에 숨어 게와 조개를 사냥하며 강력한 빨판 힘으로 묵직한 손맛을 안겨줍니다.",
+    "scientificName": "Octopus vulgaris",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "바닥 암초 틈새 밀착",
+    "regions": [
+      "SOUTH",
+      "JEJU",
+      "EAST"
+    ],
+    "regionNames": "여수, 통영, 남해, 고흥, 완도, 제주도",
+    "tastiestMonths": [
+      9,
+      10,
+      11
+    ],
+    "tastiestDesc": "가을철 달큰하고 쫄깃한 문어숙회와 문어 볶음",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": "5월 16일 ~ 6월 30일 (기본) / 전남·경남(5/24~7/8) / 제주(8/1~9/15)",
+    "prohibitedNote": "시행령 별표 1에 따라 지자체별 46일 이상 금어기 고시. 체중 규정은 없음.",
+    "recommendedBait": "문어용 왕눈이 에기 3개 결합 + 색동 봉돌 25~35호"
+  },
+  "대문어 (피문어)": {
+    "name": "대문어 (피문어)",
+    "category": "CEPHALOPOD",
+    "categoryName": "두족류",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "저수온 깊은 암초/모래 바닥",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "야행/주간 복합",
+    "tempRange": {
+      "min": 4,
+      "optMin": 7,
+      "optMax": 13,
+      "max": 17
+    },
+    "peakMonths": [
+      11,
+      12,
+      1,
+      2,
+      3,
+      4
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류",
+    "description": "동해의 차가운 깊은 바다에 서식하며 수십 kg까지 자라는 거대 문어입니다.",
+    "scientificName": "Enteroctopus dofleini",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "깊은 수심 30~100m 암초 및 모래 바닥",
+    "regions": [
+      "EAST"
+    ],
+    "regionNames": "동해 북부(고성/속초/양양/강릉/포항)",
+    "tastiestMonths": [
+      12,
+      1,
+      2,
+      3
+    ],
+    "tastiestDesc": "겨울철 참문어보다 부드럽고 씹을수록 감칠맛이 도는 동해 최고의 별미",
+    "minWeightG": 600,
+    "lengthStandard": "WEIGHT",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "체중 600g 이하 포획·채취 연중 전면 금지 (시행령 별표 2). 전국 금어기는 없음.",
+    "recommendedBait": "동해 문어 지깅 전용 채비, 대형 반짝이 봉돌"
+  },
+  "한치 (창꼴뚜기)": {
+    "name": "한치 (창꼴뚜기)",
+    "category": "CEPHALOPOD",
+    "categoryName": "두족류",
+    "bottomType": "OPEN_WATER",
+    "bottomName": "외해 조류 소통로",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "야행성 (집어등 유영층)",
+    "tempRange": {
+      "min": 16,
+      "optMin": 19,
+      "optMax": 25,
+      "max": 28
+    },
+    "peakMonths": [
+      6,
+      7,
+      8
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류",
+    "description": "다리가 한 치(약 3cm)밖에 되지 않는다고 하여 한치라 불리며 살이 부드럽고 달콤합니다.",
+    "scientificName": "Uroteuthis chinensis",
+    "waterLayer": "MID",
+    "waterLayerName": "야간 표층~중층 (수심 10~30m)",
+    "regions": [
+      "JEJU",
+      "SOUTH"
+    ],
+    "regionNames": "제주도 전역, 남해 원도권 먼바다",
+    "tastiestMonths": [
+      6,
+      7,
+      8
+    ],
+    "tastiestDesc": "여름철 시원한 한치물회와 입에서 사르르 녹는 한치회 백미",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "국가 법정 금어기/금지체장 없음. (살오징어 금어기/체장 15cm 규정과 혼동 주의)",
+    "recommendedBait": "이카메탈 60~100g + 슷테 2~3단 오모리그 채비"
+  },
+  "학꽁치": {
+    "name": "학꽁치",
+    "category": "PELAGIC",
+    "categoryName": "회유성(표층)",
+    "bottomType": "OPEN_WATER",
+    "bottomName": "방파제/석축 표층",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (맑은 한낮)",
+    "tempRange": {
+      "min": 9,
+      "optMin": 12,
+      "optMax": 17,
+      "max": 22
+    },
+    "peakMonths": [
+      11,
+      12,
+      1,
+      2,
+      3,
+      4
+    ],
+    "currentPref": "SLACK_GENTLE",
+    "currentPrefName": "잔잔한 조류/완류",
+    "description": "아래턱이 학의 부리처럼 길게 튀어나온 어종으로 겨울철 방파제에서 찌낚시로 쉽게 잡힙니다.",
+    "scientificName": "Hyporhamphus sajori",
+    "waterLayer": "SURFACE",
+    "waterLayerName": "표층 30cm~1m (물 위에 떠다님)",
+    "regions": [
+      "EAST",
+      "SOUTH",
+      "WEST"
+    ],
+    "regionNames": "동해 전역, 남해안 방파제, 서해남부",
+    "tastiestMonths": [
+      12,
+      1,
+      2,
+      3
+    ],
+    "tastiestDesc": "겨울철 뼈가 연하고 은은한 단맛이 도는 횟감 및 튀김 진미",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "법정 금지체장 및 금어기 없음.",
+    "recommendedBait": "학꽁치 2단 발포찌 채비 + 곤쟁이, 작은 각크릴"
+  },
+  "숭어 (가숭어/밀치)": {
+    "name": "숭어 (가숭어/밀치)",
+    "category": "PELAGIC",
+    "categoryName": "회유성(내만·기수역)",
+    "bottomType": "MIXED",
+    "bottomName": "하구/내만/기수역 모래뻘",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (낮 시간)",
+    "tempRange": {
+      "min": 6,
+      "optMin": 12,
+      "optMax": 20,
+      "max": 26
+    },
+    "peakMonths": [
+      3,
+      4,
+      5,
+      11,
+      12,
+      1,
+      2
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류 흐름",
+    "description": "민물과 바닷물이 만나는 기수역과 내만을 회유하며 강한 점프력과 지구력 있는 손맛을 제공합니다.",
+    "scientificName": "Chelon haematocheilus",
+    "waterLayer": "ALL",
+    "waterLayerName": "표층~바닥 전층 (바닥 개흙 섭식)",
+    "regions": [
+      "WEST",
+      "SOUTH",
+      "EAST"
+    ],
+    "regionNames": "서해 하구, 남해(거제/진도), 동해 연안",
+    "tastiestMonths": [
+      11,
+      12,
+      1,
+      2
+    ],
+    "tastiestDesc": "겨울철 참숭어(가숭어/밀치)는 기름기가 꽉 차서 서걱거리는 차진 식감의 백미",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "법정 금지체장 및 금어기 없음.",
+    "recommendedBait": "숭어 스프링 떡밥 채비, 크릴 찌낚시"
+  },
+  "문절망둑 (망둥어)": {
+    "name": "문절망둑 (망둥어)",
+    "category": "BENTHIC",
+    "categoryName": "저서성(갯벌 바닥)",
+    "bottomType": "MUD_FLAT",
+    "bottomName": "갯벌/모래뻘/하구",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (낮 들물 시간)",
+    "tempRange": {
+      "min": 10,
+      "optMin": 15,
+      "optMax": 22,
+      "max": 26
+    },
+    "peakMonths": [
+      9,
+      10,
+      11
+    ],
+    "currentPref": "SLACK_GENTLE",
+    "currentPrefName": "완만한 들물",
+    "description": "가을철 서해와 남해 갯벌에서 남녀노소 누구나 쉽게 낚을 수 있는 국민 생활낚시 어종입니다.",
+    "scientificName": "Acanthogobius flavimanus",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "갯벌 및 모래뻘 바닥 밀착",
+    "regions": [
+      "WEST",
+      "SOUTH"
+    ],
+    "regionNames": "서해 갯벌 전역(강화/인천/태안), 순천만/강진만",
+    "tastiestMonths": [
+      10,
+      11
+    ],
+    "tastiestDesc": "가을철 뼈가 연하고 씹을수록 고소하고 달착지근한 꼬시래기 세꼬시 회 및 탕",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "법정 금지체장 및 금어기 없음.",
+    "recommendedBait": "편대 망둥어 채비 + 청갯지렁이 토막"
+  },
+  "전어": {
+    "name": "전어",
+    "category": "PELAGIC",
+    "categoryName": "회유성(연안 내만 군집)",
+    "bottomType": "SAND_FLAT",
+    "bottomName": "연안 얕은 모래자갈/내만",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (낮/일몰 피딩)",
+    "tempRange": {
+      "min": 14,
+      "optMin": 17,
+      "optMax": 22,
+      "max": 26
+    },
+    "peakMonths": [
+      8,
+      9,
+      10
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류",
+    "description": "청어목 청어과(Clupeidae)의 대표적인 연안 표·중층 군집 회유어종입니다. 늦여름부터 가을철까지 산란과 월동을 앞두고 연안 내만, 항포구, 기수역으로 대규모 떼를 지어 들어오며 식물성·동물성 플랑크톤을 섭식합니다.",
+    "scientificName": "Konosirus punctatus",
+    "waterLayer": "MID",
+    "waterLayerName": "표층~중층 (수심 0~13m 내외)",
+    "regions": [
+      "SOUTH",
+      "WEST"
+    ],
+    "regionNames": "남해안(삼천포/광양/마산), 서해(서천/보령)",
+    "tastiestMonths": [
+      9,
+      10
+    ],
+    "tastiestDesc": "가을철 뼈째 썬 전어 세꼬시와 고소한 냄새가 진동하는 전어 구이",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": "5월 1일 ~ 7월 15일 (강원·경북은 제외)",
+    "prohibitedNote": "산란기 전국 금어기 운영 (강원·경북 제외). 법정 금지체장은 없음.",
+    "recommendedBait": "전어 전용 카드채비(은빛 어피), 곤쟁이 밑밥"
+  },
+  "쥐치 (말쥐치)": {
+    "name": "쥐치 (말쥐치)",
+    "category": "ROCKFISH",
+    "categoryName": "암초성(테트라포드)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "테트라포드/암초벽",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (맑은 낮 바닥 입질)",
+    "tempRange": {
+      "min": 13,
+      "optMin": 16,
+      "optMax": 22,
+      "max": 26
+    },
+    "peakMonths": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "SLACK_GENTLE",
+    "currentPrefName": "완류/잔잔한 바다",
+    "description": "작은 입으로 미끼를 갉아먹는 도둑놈이라는 별명이 있으며 쥐치포와 쥐치 간(애)으로 유명합니다.",
+    "scientificName": "Thamnaconus modestus",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "테트라포드 벽면 및 바닥층",
+    "regions": [
+      "SOUTH",
+      "EAST",
+      "JEJU"
+    ],
+    "regionNames": "남해안(통영/여수/거제), 동해남부, 제주도",
+    "tastiestMonths": [
+      10,
+      11,
+      12,
+      1
+    ],
+    "tastiestDesc": "가을~초겨울 녹진하고 크리미한 쥐치 간(애)과 쫄깃하고 담백한 회",
+    "minLengthCm": 18,
+    "lengthStandard": "TOTAL_LENGTH",
+    "prohibitedPeriod": "5월 1일 ~ 7월 31일 (말쥐치)",
+    "prohibitedNote": "전장 18cm 이하 포획 금지. 5~7월 산란기 금어기 (정치망/연안어업은 6/1~7/31).",
+    "recommendedBait": "쥐치 전용 작은 바늘 편대 채비 + 청갯지렁이 작게 꿴 것"
+  },
+  "쏨뱅이": {
+    "name": "쏨뱅이",
+    "category": "ROCKFISH",
+    "categoryName": "락피시(암초성)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "바닥 암초/자갈/수중여 틈",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "야간/주간 바닥 사냥",
+    "tempRange": {
+      "min": 12,
+      "optMin": 15,
+      "optMax": 21,
+      "max": 25
+    },
+    "peakMonths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류",
+    "description": "붉은빛을 띠는 바닥 락피시로 \"죽어도 쏨뱅이\"라는 말이 있을 만큼 국물 맛이 뛰어납니다.",
+    "scientificName": "Sebastiscus marmoratus",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "바닥 암초 틈새 완전 밀착",
+    "regions": [
+      "SOUTH",
+      "JEJU"
+    ],
+    "regionNames": "남해 먼바다, 제주도 전역, 완도 여서도/거문도",
+    "tastiestMonths": [
+      12,
+      1,
+      2,
+      3,
+      4
+    ],
+    "tastiestDesc": "겨울~봄철 시원하고 뽀얀 국물의 쏨뱅이 맑은탕(지리)과 찰진 회",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "법정 금지체장 및 금어기 없음. 낚시계 자율 15cm 이하 방생 권장.",
+    "recommendedBait": "다운샷 리그, 타이라바, 청갯지렁이, 생새우"
+  },
+  "벤자리": {
+    "name": "벤자리",
+    "category": "PELAGIC",
+    "categoryName": "회유성(난류)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "외해 깊은 암초/여밭",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "야행성 (밤 찌낚시/선상)",
+    "tempRange": {
+      "min": 18,
+      "optMin": 21,
+      "optMax": 26,
+      "max": 29
+    },
+    "peakMonths": [
+      6,
+      7,
+      8
+    ],
+    "currentPref": "STRONG",
+    "currentPrefName": "따뜻한 난류 본류대",
+    "description": "초여름 제주도와 남해 원도권 먼바다에서 밤에 떼로 들어와 폭발적인 입질을 주는 최고급 여름 횟감입니다.",
+    "scientificName": "Parapristipoma trilineatum",
+    "waterLayer": "MID",
+    "waterLayerName": "낮에는 바닥 30~50m 암초, 밤에는 표·중층 부상",
+    "regions": [
+      "JEJU",
+      "SOUTH"
+    ],
+    "regionNames": "제주도 전역, 추자도, 여서도, 남해 원도권",
+    "tastiestMonths": [
+      6,
+      7
+    ],
+    "tastiestDesc": "초여름 산란 직전 돗벤자리는 참돔을 능가하는 고소한 기름기와 감칠맛",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "법정 금지체장 및 금어기 없음. 낚시계 자율 20cm 이하 방생 권장.",
+    "recommendedBait": "야간 찌낚시 (크릴 미끼 + 곤쟁이 집어)"
+  },
+  "붉바리": {
+    "name": "붉바리",
+    "category": "ROCKFISH",
+    "categoryName": "바리과(최고급 락피시)",
+    "bottomType": "ROCK_REEF",
+    "bottomName": "외해 암초/수중여 틈새",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "야행/주간 바닥 매복",
+    "tempRange": {
+      "min": 18,
+      "optMin": 22,
+      "optMax": 26,
+      "max": 29
+    },
+    "peakMonths": [
+      5,
+      6,
+      7,
+      8
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "원활한 조류 소통지대",
+    "description": "다금바리 사촌 격인 바리과 최고급 어종으로 여름철 고수온기 암초 틈새에 서식하며 활새우 외수질 낚시의 최고 대상어입니다.",
+    "scientificName": "Epinephelus akaara",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "암반 및 수중여 틈새 완전 밀착",
+    "regions": [
+      "SOUTH",
+      "JEJU"
+    ],
+    "regionNames": "남해안(고흥/여수/완도), 제주도 전역",
+    "tastiestMonths": [
+      5,
+      6,
+      7,
+      8
+    ],
+    "tastiestDesc": "여름철 산란 전 두터운 지방층과 쫄깃하고 달착지근한 최고급 회",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "법정 금어기/금지체장 없음. 낚시계 자율 24cm 이하 방생 권장.",
+    "recommendedBait": "산새우(보리새우/대하) 외수질 채비, 바닥 타이라바"
+  },
+  "양태": {
+    "name": "양태",
+    "category": "BENTHIC",
+    "categoryName": "저서성(모래 매복)",
+    "bottomType": "SAND_FLAT",
+    "bottomName": "모래/모래뻘 바닥",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (낮 피딩)",
+    "tempRange": {
+      "min": 14,
+      "optMin": 17,
+      "optMax": 23,
+      "max": 27
+    },
+    "peakMonths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "적당한 조류 흐름",
+    "description": "일명 장대로 불리며 모래나 뻘 바닥에 몸을 파묻고 눈만 내놓은 채 지나가는 작은 물고기와 새우를 덮치는 저서성 포식자입니다.",
+    "scientificName": "Platycephalus indicus",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "완전 모래바닥 밀착 매복",
+    "regions": [
+      "SOUTH",
+      "WEST",
+      "JEJU"
+    ],
+    "regionNames": "남해안(여수/통영/순천만), 서해남부, 제주",
+    "tastiestMonths": [
+      5,
+      6,
+      7
+    ],
+    "tastiestDesc": "늦봄~초여름 살이 차오르고 담백하며 쫄깃한 식감의 횟감 및 양태 맑은탕·찜",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "법정 금지체장 및 금어기 없음.",
+    "recommendedBait": "지그헤드 1/2~3/4oz + 3~4인치 웜(바닥 호핑), 미꾸라지 생미끼"
+  },
+  "성대": {
+    "name": "성대",
+    "category": "BENTHIC",
+    "categoryName": "저서성(모래밭 군집)",
+    "bottomType": "SAND_FLAT",
+    "bottomName": "연안 깨끗한 모래밭",
+    "activityPeriod": "DIURNAL",
+    "activityName": "주행성 (맑은 낮)",
+    "tempRange": {
+      "min": 14,
+      "optMin": 18,
+      "optMax": 23,
+      "max": 26
+    },
+    "peakMonths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "currentPref": "SLACK_GENTLE",
+    "currentPrefName": "완만한 조류",
+    "description": "화려한 가슴지느러미를 나비처럼 펼치며 \"꾸욱꾸욱\" 소리를 내는 어종으로 모래밭 바닥을 긁어주면 마릿수로 낚입니다.",
+    "scientificName": "Chelidonichthys kumu",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "수심 5~20m 모래바닥 군집",
+    "regions": [
+      "EAST",
+      "SOUTH",
+      "JEJU"
+    ],
+    "regionNames": "동해남부(포항/경주/울산), 남해안 모래밭, 제주",
+    "tastiestMonths": [
+      6,
+      7,
+      8
+    ],
+    "tastiestDesc": "여름철 단단한 육질과 비린내 없는 담백함으로 매운탕 및 회 진미",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "법정 금지체장 및 금어기 없음.",
+    "recommendedBait": "메탈지그 15~25g, 지그헤드 1/2oz + 웜, 청갯지렁이 바닥 채비"
+  },
+  "노랑가오리": {
+    "name": "노랑가오리",
+    "category": "BENTHIC",
+    "categoryName": "저서성(서해·남해 대물 원투)",
+    "bottomType": "MUD_FLAT",
+    "bottomName": "갯벌/모래뻘 갯골",
+    "activityPeriod": "NOCTURNAL",
+    "activityName": "야행/초들물~만조 유입",
+    "tempRange": {
+      "min": 14,
+      "optMin": 18,
+      "optMax": 24,
+      "max": 28
+    },
+    "peakMonths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "currentPref": "MODERATE",
+    "currentPrefName": "들물 시 갯골 조류 유입 지대",
+    "description": "매가오리목 색기가오리과(Dasyatidae)의 전형적인 바닥 저서성 어종으로, 여름철 들물 때 연안 얕은 갯골과 모래뻘 바닥으로 먹이활동을 위해 유입되는 초대형 파워의 대상어입니다. 꼬리에 치명적인 독가시가 있으므로 랜딩 및 바늘 제거 시 신발이나 장갑으로 안전을 확보하는 등 각별한 주의가 필수적입니다.",
+    "scientificName": "Hemitrygon akajei",
+    "waterLayer": "BOTTOM",
+    "waterLayerName": "뻘·모래 바닥 밀착",
+    "regions": [
+      "WEST",
+      "SOUTH"
+    ],
+    "regionNames": "서해안 갯골(안면도/서천/군산/영광/신안), 남해안",
+    "tastiestMonths": [
+      6,
+      7,
+      8
+    ],
+    "tastiestDesc": "여름철 보양식으로 유명한 노랑가오리 애(간), 회, 찜 및 가오리탕",
+    "minLengthCm": null,
+    "lengthStandard": "NONE",
+    "prohibitedPeriod": null,
+    "prohibitedNote": "법정 금지체장 및 금어기 없음. 꼬리 독가시 주의 요망.",
+    "recommendedBait": "통오징어, 참갯지렁이(혼무시), 산낙지/개불 + 대물 원투 와이어 채비",
+    "dailyProfile": {
+      "activeHours": [
+        20,
+        21,
+        22,
+        23,
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "peakHours": [
+        21,
+        22,
+        23,
+        0,
+        1,
+        2
+      ],
+      "restriction": "STRICT_NIGHT",
+      "timeNote": "서해 갯골 야간 먹이 유입 대물 어종, 낮에는 모래/뻘 속에 매몰되어 야간(20~04시)에만 입질 집중"
+    }
+  }
+}
