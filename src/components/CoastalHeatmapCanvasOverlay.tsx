@@ -181,7 +181,7 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
       if (sx < -90 || sx > w + 90 || sy < -90 || sy > h + 90) continue;
 
       const radiusPx = Math.max(24, Math.min(76, bridge.metersToPixels(c.lat, c.lng, 85)));
-      samplePoints.push({ x: sx, y: sy, score: c.mlBiteScore, radiusPx });
+      samplePoints.push({ x: sx, y: sy, score: c.mlConditionScore, radiusPx });
     }
 
     if (samplePoints.length > 0) {
@@ -485,16 +485,16 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
               <div className="text-xs font-bold text-amber-300 flex items-center gap-1">
                 <Flame size={13} />
                 <span>
-                  {uiLocale === 'ja' ? '沿岸スコア' : uiLocale === 'en' ? 'Nearshore Score' : '연안 히트맵 지수'}{' '}
-                  <strong className="font-mono text-sm text-white">{inspectedCell.mlBiteScore}</strong>
+                  {uiLocale === 'ja' ? '沿岸釣り指数' : uiLocale === 'en' ? 'Nearshore Index' : '연안 낚시 여건'}{' '}
+                  <strong className="font-mono text-sm text-white">{inspectedCell.mlConditionScore}</strong>
                 </span>
               </div>
               <div className="text-[10px] text-slate-400">
                 {uiLocale === 'ja'
-                  ? `ヒット率 ${inspectedCell.hitProbPct}% · 潮通し ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · 水深 ${inspectedCell.depthM.toFixed(1)}m`
+                  ? `活性 ${inspectedCell.mlBiteScore} · 成功率 ${inspectedCell.hitProbPct}% · 潮通し ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`
                   : uiLocale === 'en'
-                    ? `Hit ${inspectedCell.hitProbPct}% · Flow ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`
-                    : `성공률 ${inspectedCell.hitProbPct}% · 소통도 ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · 수심 ${inspectedCell.depthM.toFixed(1)}m`}
+                    ? `Bite ${inspectedCell.mlBiteScore} · Hit ${inspectedCell.hitProbPct}% · Flow ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`
+                    : `입질 ${inspectedCell.mlBiteScore} · 성공률 ${inspectedCell.hitProbPct}% · 소통도 ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`}
               </div>
               {scoredCellsRef.current.length > 0 && (
                 <div className="mt-0.5 text-[10px] font-semibold text-sky-300">
@@ -687,7 +687,7 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
                       onClick={() => setInspectedCell(tc)}
                       className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-[10px] hover:border-amber-400"
                     >
-                      <div className="font-mono font-bold text-amber-300">#{i + 1} · {tc.mlBiteScore}</div>
+                      <div className="font-mono font-bold text-amber-300">#{i + 1} · {tc.mlConditionScore}</div>
                       <div className="truncate text-[9px] text-slate-400">{tc.topSpeciesName}</div>
                     </button>
                   ))}

@@ -318,7 +318,7 @@ export function getTopCoastalCells(
   limit = 3,
   minSeparationM = 100
 ): ScoredCoastalCell[] {
-  const sorted = [...cells].sort((a, b) => b.mlBiteScore - a.mlBiteScore);
+  const sorted = [...cells].sort((a, b) => b.mlConditionScore - a.mlConditionScore);
   const picked: ScoredCoastalCell[] = [];
   for (const c of sorted) {
     if (picked.every((p) => haversineDistanceMeters(p.lat, p.lng, c.lat, c.lng) >= minSeparationM)) {
@@ -359,12 +359,12 @@ export function describeCellRelativeStrength(
   let scoreSum = 0;
   let flowSum = 0;
   for (const c of allCells) {
-    scoreSum += c.mlBiteScore;
+    scoreSum += c.mlConditionScore;
     flowSum += c.waterExchangeIdx;
   }
   const avgScore = scoreSum / allCells.length;
   const avgFlow = flowSum / allCells.length;
-  const dScore = Math.round(cell.mlBiteScore - avgScore);
+  const dScore = Math.round(cell.mlConditionScore - avgScore);
   const dFlowPct = Math.round((cell.waterExchangeIdx - avgFlow) * 100);
   const sSign = dScore > 0 ? '+' : '';
   const fSign = dFlowPct > 0 ? '+' : '';

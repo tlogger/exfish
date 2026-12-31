@@ -300,4 +300,25 @@ describe('coastalHeatmapModel (Phase 4B TDD)', () => {
     // Far corner (0, 0) outside kernel radius must remain transparent (alpha === 0)
     expect(rgba.pixels[3]).toBe(0);
   });
+
+  it('caps coastal heatmap mlConditionScore and Top 3 ranking under gale wind / high swell despite high nocturnal bite score', () => {
+    const bundle = loadRealBundle();
+    const galeCells = scoreCoastalCellsAtTimestep({
+      bundle,
+      cells: make100Cells().slice(0, 10),
+      spot: { ...baseSpot, lat: 33.52, lng: 126.53, target_species: ['풀치(갈치)', '갈치'] },
+      weather: { ...baseWeather, windSpeed: 12.5, windGust: 17.5, pressureMslHpa: 1002 },
+      marine: { ...baseMarine, seaSurfaceTemp: 18.4, waveHeight: 2.3, wavePeriod: 8.0 },
+      tide: baseTide,
+      targetDate: new Date(2026, 11, 31, 0, 0, 0), // Midnight nocturnal peak for hairtail
+    });
+
+    // Even if nocturnal bite score is high, condition score must stay safety-capped under gale wind & 2.3m swell
+    expect(galeCells[0].mlBiteScore).toBeGreaterThan(galeCells[0].mlConditionScore);
+    expect(galeCells[0].mlConditionScore).toBeLessThanOrEqual(45);
+
+    const top3 = getTopCoastalCells(galeCells, 3, 100);
+    expect(top3[0].mlConditionScore).toBeGreaterThanOrEqual(top3[1].mlConditionScore);
+    expect(top3[1].mlConditionScore).toBeGreaterThanOrEqual(top3[2].mlConditionScore);
+  });
 });
