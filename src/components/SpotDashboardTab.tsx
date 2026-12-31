@@ -1,6 +1,11 @@
 import React from 'react';
 import { ChevronRight, AlertTriangle } from 'lucide-react';
-import type { UiLocale, UiMode } from '../core/config/countryManifest';
+import type { MlDisplayMode, UiLocale, UiMode } from '../core/config/countryManifest';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import { useMlBundle } from '../core/ml/useMlBundle';
+import { inferPointMl } from '../core/ml/mlInference';
+import { resolveForecastAtOffset } from '../utils/forecastPreview';
+import { MlShadowComparisonCard } from './MlShadowComparisonCard';
 import { t } from '../i18n';
 import type {
   FishingSpot,
@@ -24,6 +29,8 @@ export interface SpotDashboardTabProps {
   windUnit: WindUnit;
   uiMode?: UiMode;
   uiLocale?: UiLocale;
+  favoriteSpecies?: string[];
+  mlDisplayMode?: MlDisplayMode;
   selectedHourIdx?: number;
   onSelectHourIdx?: (idx: number) => void;
   onSelectSpot?: (spot: FishingSpot) => void;
@@ -71,6 +78,8 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
   windUnit,
   uiMode = 'basic',
   uiLocale = 'ko',
+  favoriteSpecies,
+  mlDisplayMode: mlDisplayModeProp,
   selectedHourIdx: controlledHourIdx,
   onSelectHourIdx,
   onSelectSpot,
@@ -78,6 +87,9 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
   onNavigateTab,
 }) => {
   const RADAR_AXES = RADAR_AXIS_KEYS.map((k) => t(k, undefined, uiLocale));
+  const mlDisplayMode: MlDisplayMode =
+    mlDisplayModeProp ?? getCachedAppConfig().mapHudConfig?.mlDisplayMode ?? 'shadow';
+  const { bundle: mlBundle, isLoading: isMlLoading } = useMlBundle(mlDisplayMode !== 'off');
   const [internalHourIdx, setInternalHourIdx] = React.useState(0);
   const selectedHourIdx = controlledHourIdx ?? internalHourIdx;
   const setSelectedHourIdx = React.useCallback(
@@ -94,6 +106,20 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
     setInternalHourIdx(0);
     onSelectHourIdx?.(0);
   }, [spot.id, onSelectHourIdx]);
+
+  const mlResult = React.useMemo(() => {
+    if (mlDisplayMode === 'off' || !weather || !marine || !tide) return null;
+    const offset = forecast[selectedHourIdx]?.offsetHours ?? 0;
+    const sliced = resolveForecastAtOffset(weather, marine, tide, spot, offset, uiLocale);
+    return inferPointMl(mlBundle, {
+      spot,
+      weather: sliced.weather ?? weather,
+      marine: sliced.marine ?? marine,
+      tide: sliced.tide ?? tide,
+      targetDate: new Date(Date.now() + offset * 3600 * 1000),
+      favoriteSpecies,
+    });
+  }, [mlDisplayMode, mlBundle, weather, marine, tide, forecast, selectedHourIdx, spot, uiLocale, favoriteSpecies]);
 
   // 1. 기상 데이터 미수신 시 플랫 스켈레톤
   if (weather === null) {
@@ -276,6 +302,13 @@ export const SpotDashboardTab: React.FC<SpotDashboardTabProps> = ({
             </button>
           )}
         </div>
+
+        <MlShadowComparisonCard
+          result={mlResult}
+          isLoading={isMlLoading}
+          mlDisplayMode={mlDisplayMode}
+          uiLocale={uiLocale}
+        />
       </section>
 
       {/* 2. 향후 24시간(1시간 단위) 여건 막대 그래프 */}

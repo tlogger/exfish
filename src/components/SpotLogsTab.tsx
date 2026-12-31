@@ -1,7 +1,11 @@
 import React from 'react';
 import { ChevronDown, Clock, Edit, Fish, PlusCircle, Star, Trash2 } from 'lucide-react';
-import type { BiteScoreBreakdown, CatchLog, CurrentUnit, FishingSpot, TideDayInfo, WindUnit } from '../types';
-import type { UiLocale, UiMode } from '../core/config/countryManifest';
+import type { BiteScoreBreakdown, CatchLog, CurrentUnit, FishingSpot, MarineData, TideDayInfo, WeatherData, WindUnit } from '../types';
+import type { MlDisplayMode, UiLocale, UiMode } from '../core/config/countryManifest';
+import { getCachedAppConfig } from '../core/config/appConfigStore';
+import { useMlBundle } from '../core/ml/useMlBundle';
+import { inferPointMl } from '../core/ml/mlInference';
+import { resolveForecastAtOffset } from '../utils/forecastPreview';
 import type { AuthUser } from './LoginModal';
 import { formatTempSi } from '../core/units/siBoundary';
 import { localizeSpeciesName } from '../core/ecology/speciesRegistry';
@@ -12,7 +16,11 @@ import { generatePostMortemReport } from '../utils/postMortemEngine';
 
 export interface SpotLogsTabProps {
   spot: FishingSpot;
+  weather?: WeatherData | null;
+  marine?: MarineData | null;
   tide: TideDayInfo | null;
+  favoriteSpecies?: string[];
+  mlDisplayMode?: MlDisplayMode;
   catchLogs: CatchLog[];
   windUnit: WindUnit;
   currentUnit: CurrentUnit;
@@ -39,7 +47,11 @@ export interface SpotLogsTabProps {
 
 export const SpotLogsTab: React.FC<SpotLogsTabProps> = ({
   spot,
+  weather = null,
+  marine = null,
   tide,
+  favoriteSpecies,
+  mlDisplayMode: mlDisplayModeProp,
   catchLogs,
   windUnit,
   currentUnit,
@@ -63,6 +75,21 @@ export const SpotLogsTab: React.FC<SpotLogsTabProps> = ({
   openExternalUrl,
   renderTimelineSimulator,
 }) => {
+  const mlDisplayMode: MlDisplayMode =
+    mlDisplayModeProp ?? getCachedAppConfig().mapHudConfig?.mlDisplayMode ?? 'shadow';
+  const { bundle: mlBundle } = useMlBundle(mlDisplayMode !== 'off');
+  const mlResult = React.useMemo(() => {
+    if (mlDisplayMode === 'off' || !weather || !marine || !tide) return null;
+    const sliced = resolveForecastAtOffset(weather, marine, tide, spot, timelineOffsetHours, uiLocale);
+    return inferPointMl(mlBundle, {
+      spot,
+      weather: sliced.weather ?? weather,
+      marine: sliced.marine ?? marine,
+      tide: sliced.tide ?? tide,
+      targetDate: new Date(Date.now() + timelineOffsetHours * 3600 * 1000),
+      favoriteSpecies,
+    });
+  }, [mlDisplayMode, mlBundle, weather, marine, tide, spot, timelineOffsetHours, uiLocale, favoriteSpecies]);
   return (
           <div className="divide-y divide-slate-800/80">
             {uiMode === 'expert' && (
@@ -92,6 +119,15 @@ export const SpotLogsTab: React.FC<SpotLogsTabProps> = ({
                   {effectiveBiteScore.targetSummaryLabel && (
                     <span className="px-1.5 py-0.5 rounded text-[10px] bg-[#0F172A] text-slate-300 border border-slate-700/60 break-words">
                       🎯 {effectiveBiteScore.targetSummaryLabel}
+                    </span>
+                  )}
+                  {mlResult && mlDisplayMode !== 'off' && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-200 border border-indigo-400/40 font-mono font-bold">
+                      {uiLocale === 'ja'
+                        ? `ML ${mlResult.mlBiteScore}点 · ${mlResult.hitProbPct}%`
+                        : uiLocale === 'en'
+                          ? `ML ${mlResult.mlBiteScore}pt · ${mlResult.hitProbPct}%`
+                          : `ML ${mlResult.mlBiteScore}점 · 성공률 ${mlResult.hitProbPct}%`}
                     </span>
                   )}
                 </div>

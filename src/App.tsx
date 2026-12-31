@@ -1624,6 +1624,28 @@ export function App() {
             uiMode={appConfig.uiMode}
             uiLocale={appConfig.uiLocale}
             homeRegion={appConfig.homeRegion}
+            mapHudConfig={appConfig.mapHudConfig}
+            favoriteSpecies={activeFavoriteSpecies}
+            onChangeHeatmapReach={(reach) =>
+              handleUpdateAppConfig({
+                ...appConfig,
+                mapHudConfig: {
+                  ...(appConfig.mapHudConfig ?? {
+                    visibleButtons: {
+                      coastalHeatmap: true,
+                      windFlow: true,
+                      distanceMeasure: true,
+                      prohibitedZones: true,
+                      haeroadEnc: true,
+                      othersPrivateSpots: true,
+                    },
+                    heatmapReachM: 200,
+                    mlDisplayMode: 'shadow',
+                  }),
+                  heatmapReachM: reach,
+                },
+              })
+            }
             onUpdateSpotCalibration={(spotId, calib) => {
               setSpots((prev) =>
                 prev.map((s) => (s.id === spotId ? { ...s, depth_calibration: calib } : s))
@@ -1669,6 +1691,7 @@ export function App() {
               onOpenCompare={handleOpenCompareWithSpots}
               uiMode={appConfig.uiMode}
               uiLocale={appConfig.uiLocale}
+              mlDisplayMode={appConfig.mapHudConfig?.mlDisplayMode ?? 'shadow'}
               onUpdateSpotCalibration={(spotId, calib) => {
                 setSpots((prev) =>
                   prev.map((s) => (s.id === spotId ? { ...s, depth_calibration: calib } : s))
@@ -1732,6 +1755,7 @@ export function App() {
               onOpenCompare={handleOpenCompareWithSpots}
               uiMode={appConfig.uiMode}
               uiLocale={appConfig.uiLocale}
+              mlDisplayMode={appConfig.mapHudConfig?.mlDisplayMode ?? 'shadow'}
               onUpdateSpotCalibration={(spotId, calib) => {
                 setSpots((prev) =>
                   prev.map((s) => (s.id === spotId ? { ...s, depth_calibration: calib } : s))

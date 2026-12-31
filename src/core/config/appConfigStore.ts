@@ -2,11 +2,51 @@ import type { MapProvider, MapSecondaryLang } from '../../types';
 import {
   type AppConfigV2,
   DEFAULT_FAVORITE_SPECIES_BY_REGION,
+  DEFAULT_MAP_HUD_CONFIG,
+  type HeatmapReachOption,
+  type MapHudConfig,
+  type MlDisplayMode,
   type RegionCode,
   enforceMapProviderForRegion,
 } from './countryManifest';
 
 export const APP_CONFIG_STORAGE_KEY = 'exfish_app_config_v2';
+
+const VALID_REACH_VALUES = new Set<HeatmapReachOption>([50, 100, 150, 200, 300, 'tackle_cast']);
+const VALID_ML_MODES = new Set<MlDisplayMode>(['shadow', 'ml_primary', 'off']);
+
+export function normalizeMapHudConfig(raw?: Partial<MapHudConfig>): MapHudConfig {
+  const rb = raw?.visibleButtons;
+  const reach = raw?.heatmapReachM;
+  const mode = raw?.mlDisplayMode;
+
+  return {
+    visibleButtons: {
+      coastalHeatmap: rb?.coastalHeatmap ?? DEFAULT_MAP_HUD_CONFIG.visibleButtons.coastalHeatmap,
+      windFlow: rb?.windFlow ?? DEFAULT_MAP_HUD_CONFIG.visibleButtons.windFlow,
+      distanceMeasure: rb?.distanceMeasure ?? DEFAULT_MAP_HUD_CONFIG.visibleButtons.distanceMeasure,
+      prohibitedZones: rb?.prohibitedZones ?? DEFAULT_MAP_HUD_CONFIG.visibleButtons.prohibitedZones,
+      haeroadEnc: rb?.haeroadEnc ?? DEFAULT_MAP_HUD_CONFIG.visibleButtons.haeroadEnc,
+      othersPrivateSpots: rb?.othersPrivateSpots ?? DEFAULT_MAP_HUD_CONFIG.visibleButtons.othersPrivateSpots,
+    },
+    heatmapReachM: reach !== undefined && VALID_REACH_VALUES.has(reach) ? reach : DEFAULT_MAP_HUD_CONFIG.heatmapReachM,
+    mlDisplayMode: mode !== undefined && VALID_ML_MODES.has(mode) ? mode : DEFAULT_MAP_HUD_CONFIG.mlDisplayMode,
+  };
+}
+
+export function resolveHeatmapReachMeters(
+  option: HeatmapReachOption | undefined,
+  tackleCastMeters?: number
+): number {
+  const resolved = option ?? DEFAULT_MAP_HUD_CONFIG.heatmapReachM;
+  if (resolved === 'tackle_cast') {
+    if (typeof tackleCastMeters === 'number' && Number.isFinite(tackleCastMeters) && tackleCastMeters > 0) {
+      return Math.max(50, Math.min(300, Math.round(tackleCastMeters)));
+    }
+    return 200;
+  }
+  return resolved;
+}
 
 const LEGACY_KR_KEYS = [
   'exfish_map_provider',
@@ -78,6 +118,7 @@ export function createDefaultAppConfig(homeRegion: RegionCode = 'KR'): AppConfig
       KR: [...DEFAULT_FAVORITE_SPECIES_BY_REGION.KR],
       JP: [...DEFAULT_FAVORITE_SPECIES_BY_REGION.JP],
     },
+    mapHudConfig: normalizeMapHudConfig(),
   };
 }
 
@@ -106,6 +147,7 @@ export function loadAppConfig(storageArg?: Storage | null): AppConfigV2 {
           KR: [...DEFAULT_FAVORITE_SPECIES_BY_REGION.KR],
           JP: [...DEFAULT_FAVORITE_SPECIES_BY_REGION.JP],
         },
+        mapHudConfig: normalizeMapHudConfig(parsed.mapHudConfig),
       };
       cachedConfig = normalized;
       return normalized;
@@ -123,6 +165,7 @@ export function loadAppConfig(storageArg?: Storage | null): AppConfigV2 {
         startupLocationMode: 'last_viewed',
         mapProvider: parseMapProvider(storage.getItem('exfish_map_provider')),
         mapSecondaryLang: parseSecondaryLang(storage.getItem('exfish_map_secondary_lang')),
+        mapHudConfig: normalizeMapHudConfig(),
       };
       storage.setItem(APP_CONFIG_STORAGE_KEY, JSON.stringify(migrated));
       cachedConfig = migrated;
@@ -141,6 +184,7 @@ export function saveAppConfig(next: AppConfigV2, storageArg?: Storage | null): A
   const normalized: AppConfigV2 = {
     ...next,
     mapProvider: enforceMapProviderForRegion(next.mapProvider, next.homeRegion),
+    mapHudConfig: normalizeMapHudConfig(next.mapHudConfig),
   };
   const storage = storageArg !== undefined ? storageArg : getDefaultStorage();
   if (storage) {

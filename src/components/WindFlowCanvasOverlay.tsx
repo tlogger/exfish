@@ -20,8 +20,10 @@ interface WindFlowCanvasOverlayProps {
   windUnit: WindUnit;
   uiLocale: UiLocale;
   localAnchor?: LocalWindAnchor | null;
+  hourOffset?: number;
   onHourOffsetChange?: (hourOffset: number) => void;
   onClose?: () => void;
+  bottomClassName?: string;
 }
 
 /** 풍속(m/s) -> Windy 직관 색상 램프 */
@@ -69,8 +71,10 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
   windUnit,
   uiLocale,
   localAnchor,
+  hourOffset: controlledHourOffset,
   onHourOffsetChange,
   onClose,
+  bottomClassName = 'bottom-20 left-3',
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const fieldRef = React.useRef<WindGridField | null>(null);
@@ -78,7 +82,16 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
   const pausedUntilRef = React.useRef<number>(0);
 
   const [isLoading, setIsLoading] = React.useState(true);
-  const [hourOffset, setHourOffset] = React.useState(0);
+  const [internalHourOffset, setInternalHourOffset] = React.useState(0);
+  const hourOffset = controlledHourOffset ?? internalHourOffset;
+  const setHourOffset = React.useCallback(
+    (next: number | ((prev: number) => number)) => {
+      const resolved = typeof next === 'function' ? next(controlledHourOffset ?? internalHourOffset) : next;
+      setInternalHourOffset(resolved);
+      onHourOffsetChange?.(resolved);
+    },
+    [controlledHourOffset, internalHourOffset, onHourOffsetChange]
+  );
   const [isSliderOpen, setIsSliderOpen] = React.useState(false);
   const [isPlaying, setIsPlaying] = React.useState(false);
 
@@ -151,16 +164,15 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
     };
   }, [center.lat, center.lng, level, rebuildScreenField]);
 
-  // 2. 시간 슬라이더(+0h ~ +24h) 변경 시 추가 API 없이 즉시 화면 벡터 필드 갱신 + 부모 지도(캐스팅 아크·수심 HUD) 동기화
+  // 2. 시간 슬라이더(+0h ~ +24h) 변경 시 추가 API 없이 즉시 화면 벡터 필드 갱신
   React.useEffect(() => {
-    onHourOffsetChange?.(hourOffset);
     rebuildScreenField();
     const canvas = canvasRef.current;
     if (canvas) {
       const ctx = canvas.getContext('2d');
       ctx?.clearRect(0, 0, canvas.width, canvas.height);
     }
-  }, [hourOffset, onHourOffsetChange, rebuildScreenField]);
+  }, [hourOffset, rebuildScreenField]);
 
   // 3. 자동 재생(+0h -> +24h 루프, 700ms/step)
   React.useEffect(() => {
@@ -325,7 +337,7 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
       />
 
       {/* 하단 좌측 경량 풍속 범례 + 클릭 시 펼쳐지는 +0h~+24h 시간 슬라이더 (축척 바·안내 칩 상단에 배치하여 겹침 방지) */}
-      <div className="pointer-events-auto absolute bottom-20 left-3 z-[45] flex flex-col items-start gap-1.5">
+      <div className={`pointer-events-auto absolute ${bottomClassName} z-[45] flex flex-col items-start gap-1.5`}>
         {isSliderOpen && (
           <div className="w-60 rounded-2xl border border-slate-700/80 bg-slate-950/90 px-3 py-2.5 text-slate-100 shadow-2xl backdrop-blur-md">
             <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold">

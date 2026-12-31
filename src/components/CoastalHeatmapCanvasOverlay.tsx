@@ -1,0 +1,626 @@
+import React from 'react';
+import { Clock, Flame, Pause, Play, PlusCircle, SlidersHorizontal, X } from 'lucide-react';
+import type { MapCanvasBridge } from './mapCanvasTypes';
+import type { HeatmapReachOption, UiLocale } from '../core/config/countryManifest';
+import { useMlBundle } from '../core/ml/useMlBundle';
+import { fetchWaterFeaturesForBounds } from '../core/geometry/waterTileLoader';
+import type { EstuaryMouth } from '../core/geometry/coastlineHydroEngine';
+import krEstuariesRaw from '../data/krEstuaries.json';
+import { computeApproxViewportBounds } from '../utils/mapCoordSync';
+import { resolveForecastAtOffset } from '../utils/forecastPreview';
+import { createCoastalHeatmapClient, type CoastalHeatmapClient } from '../workers/coastalHeatmapClient';
+import type { ProhibitedZoneFeature } from '../types/prohibitedZone';
+import type { FishingSpot, MarineData, TideDayInfo, WeatherData } from '../types';
+import {
+  findNearestScoredCell,
+  getTopCoastalCells,
+  localizeMlFactorLabel,
+  scoreCoastalCellsAtTimestep,
+  scoreToHeatmapRgba,
+  type ScoredCoastalCell,
+} from './coastalHeatmapModel';
+
+interface CoastalHeatmapCanvasOverlayProps {
+  bridgeRef: React.MutableRefObject<MapCanvasBridge | null>;
+  center: { lat: number; lng: number };
+  level: number;
+  uiLocale: UiLocale;
+  selectedSpot: FishingSpot | null;
+  weather: WeatherData | null;
+  marine: MarineData | null;
+  tide: TideDayInfo | null;
+  prohibitedZones: ProhibitedZoneFeature[];
+  favoriteSpecies?: string[];
+  reachOption: HeatmapReachOption;
+  resolvedReachM: number;
+  hourOffset: number;
+  onHourOffsetChange: (offset: number) => void;
+  onChangeReach?: (reach: HeatmapReachOption) => void;
+  onRegisterSpot?: (lat: number, lng: number) => void;
+  onClose?: () => void;
+  bottomClassName?: string;
+}
+
+const KR_ESTUARIES: EstuaryMouth[] = (krEstuariesRaw as Array<Record<string, unknown>>).map((e) => ({
+  id: String(e.id ?? e.name ?? ''),
+  name: String(e.name ?? ''),
+  lat: Number(e.lat),
+  lng: Number(e.lng),
+  basinAreaKm2: typeof e.basinAreaKm2 === 'number' ? e.basinAreaKm2 : undefined,
+  baselineDischargeM3s: typeof e.baselineDischargeM3s === 'number' ? e.baselineDischargeM3s : 15,
+  hasEstuaryDam: Boolean(e.hasEstuaryDam),
+  source: 'kr_master',
+}));
+
+const REACH_CHOICES: HeatmapReachOption[] = [50, 100, 150, 200, 300, 'tackle_cast'];
+
+function formatReachLabel(r: HeatmapReachOption, locale: UiLocale): string {
+  if (r === 'tackle_cast') {
+    return locale === 'ja' ? '飛距離' : locale === 'en' ? 'Cast' : '채비';
+  }
+  return `${r}m`;
+}
+
+function formatOffsetLabel(offset: number, locale: UiLocale): string {
+  if (offset === 0) return locale === 'ja' ? '現在' : locale === 'en' ? 'Now' : '현재';
+  const dt = new Date(Date.now() + offset * 3600 * 1000);
+  const hh = String(dt.getHours()).padStart(2, '0');
+  return `+${offset}h (${hh}:00)`;
+}
+
+function makeFallbackSpot(center: { lat: number; lng: number }): FishingSpot {
+  return {
+    id: 'heatmap-center',
+    user_id: 'system',
+    author_name: 'system',
+    is_public: true,
+    name: '연안 지점',
+    spot_type: 'BREAKWATER',
+    lat: center.lat,
+    lng: center.lng,
+    directions: '',
+    photo_urls: [],
+    fishing_methods: ['LURE'],
+    target_species: [],
+    created_at: '2026-12-31T00:00:00Z',
+  };
+}
+
+export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayProps> = ({
+  bridgeRef,
+  center,
+  level,
+  uiLocale,
+  selectedSpot,
+  weather,
+  marine,
+  tide,
+  prohibitedZones,
+  favoriteSpecies,
+  reachOption,
+  resolvedReachM,
+  hourOffset,
+  onHourOffsetChange,
+  onChangeReach,
+  onRegisterSpot,
+  onClose,
+  bottomClassName = 'bottom-20 left-3',
+}) => {
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const clientRef = React.useRef<CoastalHeatmapClient | null>(null);
+  const scoredCellsRef = React.useRef<ScoredCoastalCell[]>([]);
+  const initSeqRef = React.useRef(0);
+  const evalSeqRef = React.useRef(0);
+
+  const { bundle } = useMlBundle(true);
+
+  const [isStaticReady, setIsStaticReady] = React.useState(false);
+  const [isScanning, setIsScanning] = React.useState(false);
+  const [cellCount, setCellCount] = React.useState(0);
+  const [lastEvalMs, setLastEvalMs] = React.useState<number | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
+  const [isPlaying, setIsPlaying] = React.useState(false);
+  const [targetSpeciesFilter, setTargetSpeciesFilter] = React.useState<string>('AUTO');
+  const [topCells, setTopCells] = React.useState<ScoredCoastalCell[]>([]);
+  const [inspectedCell, setInspectedCell] = React.useState<ScoredCoastalCell | null>(null);
+
+  const drawCanvas = React.useCallback(() => {
+    const canvas = canvasRef.current;
+    const bridge = bridgeRef.current;
+    if (!canvas || !bridge) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width));
+    const h = Math.max(1, Math.round(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const cells = scoredCellsRef.current;
+    if (cells.length === 0) return;
+
+    ctx.save();
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      const pt = bridge.latLngToScreen(c.lat, c.lng);
+      if (!pt) continue;
+      const sx = pt.x - rect.left;
+      const sy = pt.y - rect.top;
+      if (sx < -60 || sx > w + 60 || sy < -60 || sy > h + 60) continue;
+
+      const pxPerRadius = Math.max(12, Math.min(44, bridge.metersToPixels(c.lat, c.lng, 55)));
+      const grad = ctx.createRadialGradient(sx, sy, 2, sx, sy, pxPerRadius);
+      grad.addColorStop(0, scoreToHeatmapRgba(c.mlBiteScore, 0.72));
+      grad.addColorStop(0.55, scoreToHeatmapRgba(c.mlBiteScore, 0.36));
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(sx, sy, pxPerRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Highlight inspected cell with crisp ring
+    if (inspectedCell) {
+      const pt = bridge.latLngToScreen(inspectedCell.lat, inspectedCell.lng);
+      if (pt) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pt.x - rect.left, pt.y - rect.top, 10, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }, [bridgeRef, inspectedCell]);
+
+  // Create Web Worker client once on mount
+  React.useEffect(() => {
+    const client = createCoastalHeatmapClient();
+    clientRef.current = client;
+    return () => {
+      client.dispose();
+      clientRef.current = null;
+    };
+  }, []);
+
+  // Pass 1: Static nearshore coastal ribbon scan (debounced 320ms on viewport / reach change)
+  React.useEffect(() => {
+    let cancelled = false;
+    const mySeq = ++initSeqRef.current;
+
+    const timer = setTimeout(async () => {
+      const client = clientRef.current;
+      if (!client) return;
+
+      setIsScanning(true);
+      try {
+        const rawBounds = computeApproxViewportBounds(center, level);
+        const bounds = {
+          swLat: rawBounds.minLat,
+          swLng: rawBounds.minLng,
+          neLat: rawBounds.maxLat,
+          neLng: rawBounds.maxLng,
+        };
+        const waterFeatures = await fetchWaterFeaturesForBounds(bounds, 14, 6);
+        if (cancelled || mySeq !== initSeqRef.current) return;
+
+        if (waterFeatures.length === 0) {
+          scoredCellsRef.current = [];
+          setCellCount(0);
+          setTopCells([]);
+          setIsStaticReady(false);
+          drawCanvas();
+          return;
+        }
+
+        const res = await client.initViewport({
+          waterFeatures,
+          bounds,
+          maxReachM: resolvedReachM,
+          alongSpacingM: level <= 4 ? 50 : 75,
+          offshoreSteps: 3,
+          maxCells: 180,
+          prohibitedZones,
+          excludeProhibited: true,
+          estuaries: KR_ESTUARIES,
+        });
+        if (cancelled || mySeq !== initSeqRef.current) return;
+
+        setCellCount(res.cellCount);
+        setIsStaticReady(res.cellCount > 0);
+      } catch {
+        if (!cancelled && mySeq === initSeqRef.current) {
+          setIsStaticReady(false);
+          setCellCount(0);
+        }
+      } finally {
+        if (!cancelled && mySeq === initSeqRef.current) {
+          setIsScanning(false);
+        }
+      }
+    }, 320);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [center.lat, center.lng, level, resolvedReachM, prohibitedZones, drawCanvas]);
+
+  // Pass 2: Dynamic timestep re-inference (< 20ms on slider drag / Play / species change)
+  React.useEffect(() => {
+    if (!isStaticReady || !clientRef.current) return;
+    if (!weather || !marine || !tide) return;
+
+    let cancelled = false;
+    const mySeq = ++evalSeqRef.current;
+
+    (async () => {
+      try {
+        const spotForEval = selectedSpot ?? makeFallbackSpot(center);
+        const resolved = resolveForecastAtOffset(weather, marine, tide, selectedSpot, hourOffset, uiLocale);
+        const w = resolved.weather ?? weather;
+        const m = resolved.marine ?? marine;
+        const t = resolved.tide ?? tide;
+
+        const dyn = await clientRef.current!.evalTimestep({
+          offsetHours: hourOffset,
+          currentVelMs: m.currentVelocity ?? 0.25,
+          currentDirDeg: m.currentDirection ?? 0,
+          precip72hMm: w.precip72hMm ?? 0,
+        });
+        if (cancelled || mySeq !== evalSeqRef.current) return;
+
+        const t0 = performance.now();
+        const activeFavs =
+          targetSpeciesFilter === 'AUTO' ? favoriteSpecies : [targetSpeciesFilter];
+        const scored = scoreCoastalCellsAtTimestep({
+          bundle,
+          cells: dyn.cells,
+          spot: spotForEval,
+          weather: w,
+          marine: m,
+          tide: t,
+          targetDate: new Date(Date.now() + hourOffset * 3600 * 1000),
+          favoriteSpecies: activeFavs,
+        });
+        const elapsed = Math.round((performance.now() - t0) * 10) / 10;
+
+        scoredCellsRef.current = scored;
+        setLastEvalMs(elapsed);
+        setTopCells(getTopCoastalCells(scored, 3, 100));
+        drawCanvas();
+      } catch {
+        // graceful no-op on aborted worker eval
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isStaticReady,
+    bundle,
+    weather,
+    marine,
+    tide,
+    selectedSpot,
+    center.lat,
+    center.lng,
+    hourOffset,
+    targetSpeciesFilter,
+    favoriteSpecies,
+    uiLocale,
+    drawCanvas,
+  ]);
+
+  // Auto-play (+0h -> +24h loop)
+  React.useEffect(() => {
+    if (!isPlaying) return;
+    const id = setInterval(() => {
+      onHourOffsetChange(hourOffset >= 24 ? 0 : hourOffset + 1);
+    }, 750);
+    return () => clearInterval(id);
+  }, [isPlaying, hourOffset, onHourOffsetChange]);
+
+  // Viewport drag/zoom sync
+  React.useEffect(() => {
+    const bridge = bridgeRef.current;
+    if (!bridge) return;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const unsub = bridge.subscribeViewport(() => {
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        drawCanvas();
+      }, 90);
+    });
+    const onResize = () => drawCanvas();
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      unsub();
+      window.removeEventListener('resize', onResize);
+      if (settleTimer) clearTimeout(settleTimer);
+    };
+  }, [bridgeRef, drawCanvas]);
+
+  const handleInspectClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const bridge = bridgeRef.current;
+    if (!bridge || scoredCellsRef.current.length === 0) return;
+    const pos = bridge.screenToLatLng(e.clientX, e.clientY);
+    if (!pos) return;
+    const hit = findNearestScoredCell(scoredCellsRef.current, pos.lat, pos.lng, 180);
+    setInspectedCell(hit);
+  };
+
+  const speciesChoices = React.useMemo(() => {
+    const base = favoriteSpecies && favoriteSpecies.length > 0 ? favoriteSpecies : ['우럭', '광어', '감성돔', '볼락'];
+    return ['AUTO', ...Array.from(new Set(base)).slice(0, 5)];
+  }, [favoriteSpecies]);
+
+  return (
+    <>
+      <canvas
+        ref={canvasRef}
+        onClick={handleInspectClick}
+        className="pointer-events-none absolute inset-0 z-[14] h-full w-full"
+        aria-hidden="true"
+      />
+
+      {/* Tap popup for inspected hotspot cell */}
+      {inspectedCell && (
+        <div className="pointer-events-auto absolute top-24 left-3 z-[46] w-64 max-w-[85vw] rounded-2xl border border-amber-500/50 bg-slate-950/92 p-3 text-slate-100 shadow-2xl backdrop-blur-md">
+          <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-slate-800">
+            <div>
+              <div className="text-xs font-bold text-amber-300 flex items-center gap-1">
+                <Flame size={13} />
+                <span>
+                  {uiLocale === 'ja' ? '沿岸スコア' : uiLocale === 'en' ? 'Nearshore Score' : '연안 히트맵 지수'}{' '}
+                  <strong className="font-mono text-sm text-white">{inspectedCell.mlBiteScore}</strong>
+                </span>
+              </div>
+              <div className="text-[10px] text-slate-400">
+                {uiLocale === 'ja'
+                  ? `ヒット率 ${inspectedCell.hitProbPct}% · 潮通し ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · 水深 ${inspectedCell.depthM.toFixed(1)}m`
+                  : uiLocale === 'en'
+                    ? `Hit ${inspectedCell.hitProbPct}% · Flow ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`
+                    : `성공률 ${inspectedCell.hitProbPct}% · 소통도 ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · 수심 ${inspectedCell.depthM.toFixed(1)}m`}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setInspectedCell(null)}
+              className="rounded-md p-0.5 text-slate-400 hover:text-white"
+              aria-label="Close cell popup"
+            >
+              <X size={13} />
+            </button>
+          </div>
+
+          <div className="mt-2 flex flex-wrap gap-1">
+            {inspectedCell.speciesBreakdown.slice(0, 5).map((sp) => (
+              <span
+                key={sp.name}
+                className="rounded-md border border-slate-700/80 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-200"
+              >
+                {sp.name} <strong className="font-mono text-emerald-300">{sp.score}</strong>
+              </span>
+            ))}
+          </div>
+
+          {inspectedCell.topFactors.length > 0 && (
+            <ul className="mt-2 space-y-0.5 text-[10px] text-slate-300">
+              {inspectedCell.topFactors.map((f) => (
+                <li key={f.code} className={f.direction === 'up' ? 'text-emerald-300' : 'text-amber-300'}>
+                  {f.direction === 'up' ? '▲' : '▼'} {localizeMlFactorLabel(f, uiLocale)}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {onRegisterSpot && (
+            <button
+              type="button"
+              onClick={() => {
+                onRegisterSpot(inspectedCell.lat, inspectedCell.lng);
+                setInspectedCell(null);
+              }}
+              className="mt-2.5 flex w-full items-center justify-center gap-1 rounded-xl bg-amber-500 py-1.5 text-[11px] font-bold text-slate-950 hover:bg-amber-400 active:scale-95 transition"
+            >
+              <PlusCircle size={12} />
+              {uiLocale === 'ja' ? 'この地点をポイント登録' : uiLocale === 'en' ? 'Register Spot Here' : '이 위치 포인트 등록'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Compact bottom-left heatmap legend + expandable slider/reach/species drawer */}
+      <div className={`pointer-events-auto absolute ${bottomClassName} z-[45] flex flex-col items-start gap-1.5`}>
+        {isDrawerOpen && (
+          <div className="w-64 max-w-[90vw] rounded-2xl border border-amber-500/40 bg-slate-950/92 px-3 py-2.5 text-slate-100 shadow-2xl backdrop-blur-md space-y-2.5">
+            {/* Unified +0h~+24h time slider */}
+            <div>
+              <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
+                <span className="flex items-center gap-1 text-amber-300">
+                  <Clock size={12} />
+                  {formatOffsetLabel(hourOffset, uiLocale)}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsPlaying((p) => !p)}
+                    className="flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-0.5 text-[10px] text-slate-200 hover:bg-slate-700"
+                  >
+                    {isPlaying ? <Pause size={10} /> : <Play size={10} />}
+                    {isPlaying
+                      ? uiLocale === 'ja' ? '停止' : uiLocale === 'en' ? 'Pause' : '정지'
+                      : uiLocale === 'ja' ? '再生' : uiLocale === 'en' ? 'Play' : '재생'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPlaying(false);
+                      setIsDrawerOpen(false);
+                    }}
+                    className="rounded-md p-0.5 text-slate-400 hover:text-white"
+                    aria-label="Close heatmap panel"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={24}
+                step={1}
+                value={hourOffset}
+                onChange={(e) => {
+                  setIsPlaying(false);
+                  onHourOffsetChange(Number(e.target.value));
+                }}
+                className="h-1.5 w-full cursor-pointer accent-amber-400"
+                aria-label="Coastal heatmap forecast hour offset"
+              />
+              <div className="mt-0.5 flex justify-between text-[9px] text-slate-400">
+                <span>{uiLocale === 'ja' ? '現在' : uiLocale === 'en' ? 'Now' : '현재'}</span>
+                <span>+6h</span>
+                <span>+12h</span>
+                <span>+18h</span>
+                <span>+24h</span>
+              </div>
+            </div>
+
+            {/* Variable reach selector (50..300m or tackle_cast) */}
+            <div>
+              <div className="mb-1 text-[10px] font-semibold text-slate-400">
+                {uiLocale === 'ja' ? '海岸線バンド幅' : uiLocale === 'en' ? 'Nearshore Band Reach' : '해안선 밀착 반경'}{' '}
+                <span className="font-mono text-amber-300">({resolvedReachM}m)</span>
+              </div>
+              <div className="grid grid-cols-6 gap-1">
+                {REACH_CHOICES.map((opt) => (
+                  <button
+                    key={String(opt)}
+                    type="button"
+                    onClick={() => onChangeReach?.(opt)}
+                    className={`rounded-lg py-1 text-[10px] font-bold transition ${
+                      reachOption === opt
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    {formatReachLabel(opt, uiLocale)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Target species quick filter */}
+            <div>
+              <div className="mb-1 text-[10px] font-semibold text-slate-400">
+                {uiLocale === 'ja' ? '対象魚フィルター' : uiLocale === 'en' ? 'Target Species' : '대상 어종 필터'}
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {speciesChoices.map((sp) => (
+                  <button
+                    key={sp}
+                    type="button"
+                    onClick={() => setTargetSpeciesFilter(sp)}
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+                      targetSpeciesFilter === sp
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    {sp === 'AUTO'
+                      ? uiLocale === 'ja' ? '自動Top5' : uiLocale === 'en' ? 'Auto Top 5' : '자동 Top 5'
+                      : sp}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Top 3 hotspot chips */}
+            {topCells.length > 0 && (
+              <div>
+                <div className="mb-1 text-[10px] font-semibold text-slate-400">
+                  {uiLocale === 'ja' ? '沿岸注目スポット Top 3' : uiLocale === 'en' ? 'Top 3 Nearshore Spots' : '추천 연안 구간 Top 3'}
+                </div>
+                <div className="flex gap-1">
+                  {topCells.map((tc, i) => (
+                    <button
+                      key={tc.id}
+                      type="button"
+                      onClick={() => setInspectedCell(tc)}
+                      className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-[10px] hover:border-amber-400"
+                    >
+                      <div className="font-mono font-bold text-amber-300">#{i + 1} · {tc.mlBiteScore}</div>
+                      <div className="truncate text-[9px] text-slate-400">{tc.topSpeciesName}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-[9px] text-slate-500 pt-0.5 border-t border-slate-800">
+              <span>{cellCount} cells</span>
+              {lastEvalMs !== null && <span>{lastEvalMs.toFixed(1)}ms</span>}
+            </div>
+          </div>
+        )}
+
+        {/* Always-visible mini legend pill */}
+        <div className="flex items-center gap-2 rounded-full border border-amber-500/40 bg-slate-950/88 px-2.5 py-1 text-[10px] text-slate-200 shadow-lg backdrop-blur-md">
+          <span className="flex items-center gap-1 font-bold text-amber-300">
+            <Flame size={12} className={isScanning ? 'animate-pulse' : ''} />
+            {uiLocale === 'ja' ? '沿岸' : uiLocale === 'en' ? 'Coast' : '연안'} {resolvedReachM}m
+          </span>
+
+          <div
+            className="h-1.5 w-16 rounded-full"
+            style={{
+              background: 'linear-gradient(90deg, #38729e 0%, #10b981 40%, #f59e0b 75%, #ef4444 100%)',
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setIsDrawerOpen((v) => !v)}
+            className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+              isDrawerOpen || hourOffset > 0
+                ? 'bg-amber-500 text-slate-950'
+                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+            }`}
+            aria-label="Toggle coastal heatmap controls"
+          >
+            <SlidersHorizontal size={10} />
+            {hourOffset === 0
+              ? uiLocale === 'ja' ? '設定' : uiLocale === 'en' ? 'Time' : '시간'
+              : `+${hourOffset}h`}
+          </button>
+
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full p-0.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+              aria-label="Hide coastal heatmap"
+            >
+              <X size={11} />
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  );
+};

@@ -1,10 +1,12 @@
 import React from 'react';
 import { pickLocaleText } from '../utils/i18nDialog';
-import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Ruler, Wind, Eye, EyeOff } from 'lucide-react';
+import { Check, LocateFixed, Plus, Minus, Layers, ShieldAlert, PenTool, Ruler, Wind, Eye, EyeOff, Flame } from 'lucide-react';
 import { isSpotOwnedByUser } from '../utils/spotMarkerStyle';
 import { UnifiedMapOverlay } from './UnifiedMapOverlay';
 import { MapTacklePopover } from './MapTacklePopover';
 import { WindFlowCanvasOverlay } from './WindFlowCanvasOverlay';
+import { CoastalHeatmapCanvasOverlay } from './CoastalHeatmapCanvasOverlay';
+import { normalizeMapHudConfig, resolveHeatmapReachMeters } from '../core/config/appConfigStore';
 import { resolveForecastAtOffset } from '../utils/forecastPreview';
 import type { BaseMapProps, MapCanvasBridge, MapMode, MeasureSegment, SharedMapCanvasProps } from './mapCanvasTypes';
 import { clampLevelForProvider, computeApproxViewportBounds, normalizeWgs84Center } from '../utils/mapCoordSync';
@@ -32,7 +34,7 @@ import {
 } from '../utils/tacklePresets';
 import { resolveRigPhysicsParams } from '../utils/physicsEngine';
 import { DepthCalibratorModal } from './DepthCalibratorModal';
-import type { RegionCode, UiLocale, UiMode } from '../core/config/countryManifest';
+import type { HeatmapReachOption, MapHudConfig, RegionCode, UiLocale, UiMode } from '../core/config/countryManifest';
 import {
   formatDistanceSi,
   formatTempSi,
@@ -125,6 +127,9 @@ interface MapViewProps {
   uiMode?: UiMode;
   uiLocale?: UiLocale;
   homeRegion?: RegionCode;
+  mapHudConfig?: MapHudConfig;
+  favoriteSpecies?: string[];
+  onChangeHeatmapReach?: (reach: HeatmapReachOption) => void;
   onUpdateSpotCalibration?: (spotId: string, calib: DepthCalibrationRecord | undefined) => void;
 }
 
@@ -170,8 +175,12 @@ export const MapView: React.FC<MapViewProps> = ({
   uiMode = 'basic',
   uiLocale = 'ko',
   homeRegion = 'KR',
+  mapHudConfig,
+  favoriteSpecies,
+  onChangeHeatmapReach,
   onUpdateSpotCalibration,
 }) => {
+  const hudConfig = React.useMemo(() => normalizeMapHudConfig(mapHudConfig), [mapHudConfig]);
   const [presetStore, setPresetStore] = React.useState<TacklePresetStore>(() => loadTacklePresetStore());
   const [isDepthCalibratorOpen, setIsDepthCalibratorOpen] = React.useState<boolean>(false);
   const isAdmin = isUserAdmin(currentUser);
@@ -179,11 +188,12 @@ export const MapView: React.FC<MapViewProps> = ({
   const [showHaeroadEnc, setShowHaeroadEnc] = React.useState(false);
   const [showOthersPrivateSpots, setShowOthersPrivateSpots] = React.useState(true);
   const [showWindFlow, setShowWindFlow] = React.useState(false);
+  const [showCoastalHeatmap, setShowCoastalHeatmap] = React.useState(false);
   const [windForecastOffset, setWindForecastOffset] = React.useState(0);
 
   React.useEffect(() => {
-    if (!showWindFlow) setWindForecastOffset(0);
-  }, [showWindFlow]);
+    if (!showWindFlow && !showCoastalHeatmap) setWindForecastOffset(0);
+  }, [showWindFlow, showCoastalHeatmap]);
 
   const {
     weather: effectiveWeather,
@@ -196,10 +206,10 @@ export const MapView: React.FC<MapViewProps> = ({
         marine,
         tide,
         selectedSpot,
-        showWindFlow ? windForecastOffset : 0,
+        showWindFlow || showCoastalHeatmap ? windForecastOffset : 0,
         uiLocale
       ),
-    [weather, marine, tide, selectedSpot, showWindFlow, windForecastOffset, uiLocale]
+    [weather, marine, tide, selectedSpot, showWindFlow, showCoastalHeatmap, windForecastOffset, uiLocale]
   );
   const [prohibitedZones, setProhibitedZones] = React.useState<ProhibitedZoneFeature[]>([]);
   const [zoneReloadTick, setZoneReloadTick] = React.useState(0);
@@ -1148,6 +1158,33 @@ export const MapView: React.FC<MapViewProps> = ({
         );
       })()}
 
+      {/* 해안선 밀착 시계열 ML 히트맵 오버레이 (토글 ON 시에만 마운트, 4개 지도 공통 지원) */}
+      {showCoastalHeatmap && (
+        <CoastalHeatmapCanvasOverlay
+          bridgeRef={bridgeRef}
+          center={center}
+          level={level}
+          uiLocale={uiLocale}
+          selectedSpot={selectedSpot}
+          weather={weather}
+          marine={marine}
+          tide={tide}
+          prohibitedZones={prohibitedZones}
+          favoriteSpecies={favoriteSpecies}
+          reachOption={hudConfig.heatmapReachM}
+          resolvedReachM={resolveHeatmapReachMeters(hudConfig.heatmapReachM, landingPoint?.distanceM)}
+          hourOffset={windForecastOffset}
+          onHourOffsetChange={setWindForecastOffset}
+          onChangeReach={onChangeHeatmapReach}
+          onRegisterSpot={onMapClickForNewSpot}
+          bottomClassName={showWindFlow ? 'bottom-[7.25rem] left-3' : 'bottom-20 left-3'}
+          onClose={() => {
+            setShowCoastalHeatmap(false);
+            if (!showWindFlow) setWindForecastOffset(0);
+          }}
+        />
+      )}
+
       {/* Windy.com 스타일 전역 바람 흐름 오버레이 (토글 ON 시에만 마운트, 4개 지도 공통 지원) */}
       {showWindFlow && (
         <WindFlowCanvasOverlay
@@ -1166,10 +1203,12 @@ export const MapView: React.FC<MapViewProps> = ({
                 }
               : null
           }
+          hourOffset={windForecastOffset}
           onHourOffsetChange={setWindForecastOffset}
+          bottomClassName="bottom-20 left-3"
           onClose={() => {
             setShowWindFlow(false);
-            setWindForecastOffset(0);
+            if (!showCoastalHeatmap) setWindForecastOffset(0);
           }}
         />
       )}
@@ -1372,46 +1411,71 @@ export const MapView: React.FC<MapViewProps> = ({
         {/* 보조 액션 단일 머티리얼 툴바 패널 (순수 지도 관련 아이콘만 유지) */}
         <div className="flex items-center bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-0.5 shadow-2xl divide-x divide-slate-800/80">
           <div className="flex items-center gap-0 pr-0.5">
+            {/* 해안선 밀착 시계열 ML 히트맵 토글 (기본 OFF) */}
+            {hudConfig.visibleButtons.coastalHeatmap && (
+              <button
+                onClick={() => setShowCoastalHeatmap((v) => !v)}
+                className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
+                  showCoastalHeatmap
+                    ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/30'
+                    : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+                title={
+                  showCoastalHeatmap
+                    ? (uiLocale === 'ja' ? '沿岸ヒートマップをオフ' : uiLocale === 'en' ? 'Hide Coastal Heatmap' : '해안선 히트맵 끄기')
+                    : (uiLocale === 'ja' ? '沿岸ヒートマップを表示 (ML補正)' : uiLocale === 'en' ? 'Show Coastal ML Heatmap' : '해안선 밀착 ML 히트맵 보기')
+                }
+                aria-label={uiLocale === 'ja' ? '沿岸ヒートマップ' : uiLocale === 'en' ? 'Coastal Heatmap' : '해안선 히트맵'}
+                aria-pressed={showCoastalHeatmap}
+              >
+                <Flame size={15} />
+              </button>
+            )}
+
             {/* 바람 흐름 오버레이 토글 (Windy 스타일 유선 파티클, 기본 OFF) */}
-            <button
-              onClick={() => setShowWindFlow((v) => !v)}
-              className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
-                showWindFlow
-                  ? 'bg-sky-500 text-slate-950 shadow-md shadow-sky-500/30'
-                  : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
-              }`}
-              title={
-                showWindFlow
-                  ? (uiLocale === 'ja' ? '風の流れオーバーレイをオフ' : uiLocale === 'en' ? 'Hide Wind Flow Overlay' : '바람 흐름 오버레이 끄기')
-                  : (uiLocale === 'ja' ? '風の流れオーバーレイを表示 (Windy風)' : uiLocale === 'en' ? 'Show Wind Flow Overlay' : '전역 바람 흐름 보기 (Windy 스타일)')
-              }
-              aria-label={uiLocale === 'ja' ? '風の流れ' : uiLocale === 'en' ? 'Wind Flow' : '바람 흐름'}
-              aria-pressed={showWindFlow}
-            >
-              <Wind size={15} />
-            </button>
+            {hudConfig.visibleButtons.windFlow && (
+              <button
+                onClick={() => setShowWindFlow((v) => !v)}
+                className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
+                  showWindFlow
+                    ? 'bg-sky-500 text-slate-950 shadow-md shadow-sky-500/30'
+                    : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+                title={
+                  showWindFlow
+                    ? (uiLocale === 'ja' ? '風の流れオーバーレイをオフ' : uiLocale === 'en' ? 'Hide Wind Flow Overlay' : '바람 흐름 오버레이 끄기')
+                    : (uiLocale === 'ja' ? '風の流れオーバーレイを表示 (Windy風)' : uiLocale === 'en' ? 'Show Wind Flow Overlay' : '전역 바람 흐름 보기 (Windy 스타일)')
+                }
+                aria-label={uiLocale === 'ja' ? '風の流れ' : uiLocale === 'en' ? 'Wind Flow' : '바람 흐름'}
+                aria-pressed={showWindFlow}
+              >
+                <Wind size={15} />
+              </button>
+            )}
 
             {/* 거리 측정 (자 아이콘: 두 지점 연결 다중 측정, 재클릭 시 전체 제거) */}
-            <button
-              onClick={handleToggleMeasureDistance}
-              className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
-                isMeasuringDistance
-                  ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/30'
-                  : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
-              }`}
-              title={
-                isMeasuringDistance
-                  ? (uiLocale === 'ja' ? '距離測定を終了 (線をすべて消去)' : uiLocale === 'en' ? 'Stop Distance Measure (Clear lines)' : '거리 측정 종료 (모든 측정선 제거)')
-                  : (uiLocale === 'ja' ? '距離測定 (2点タップで計測)' : uiLocale === 'en' ? 'Measure Distance (Tap two points)' : '거리 측정 (두 지점 클릭으로 다중 측정)')
-              }
-              aria-label={uiLocale === 'ja' ? '距離測定' : uiLocale === 'en' ? 'Measure Distance' : '거리 측정'}
-              aria-pressed={isMeasuringDistance}
-            >
-              <Ruler size={15} />
-            </button>
+            {hudConfig.visibleButtons.distanceMeasure && (
+              <button
+                onClick={handleToggleMeasureDistance}
+                className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
+                  isMeasuringDistance
+                    ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/30'
+                    : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+                title={
+                  isMeasuringDistance
+                    ? (uiLocale === 'ja' ? '距離測定を終了 (線をすべて消去)' : uiLocale === 'en' ? 'Stop Distance Measure (Clear lines)' : '거리 측정 종료 (모든 측정선 제거)')
+                    : (uiLocale === 'ja' ? '距離測定 (2点タップで計測)' : uiLocale === 'en' ? 'Measure Distance (Tap two points)' : '거리 측정 (두 지점 클릭으로 다중 측정)')
+                }
+                aria-label={uiLocale === 'ja' ? '距離測定' : uiLocale === 'en' ? 'Measure Distance' : '거리 측정'}
+                aria-pressed={isMeasuringDistance}
+              >
+                <Ruler size={15} />
+              </button>
+            )}
 
             {/* 연안 낚시금지구역 작도 (한국 전용) */}
-            {homeRegion === 'KR' && (
+            {homeRegion === 'KR' && hudConfig.visibleButtons.prohibitedZones && (
               <button
                 onClick={() => (isDigitizingZones ? exitZoneDigitizing() : startZoneDigitizing())}
                 className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
@@ -1427,7 +1491,7 @@ export const MapView: React.FC<MapViewProps> = ({
             )}
 
             {/* paedros@gmail.com 개인 실험용 해로드 ENC 오버레이 토글 */}
-            {isStrictAdmin && (
+            {isStrictAdmin && hudConfig.visibleButtons.haeroadEnc && (
               <button
                 onClick={() => setShowHaeroadEnc((v) => !v)}
                 className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
@@ -1442,7 +1506,7 @@ export const MapView: React.FC<MapViewProps> = ({
             )}
 
             {/* paedros@gmail.com 관리자 전용: 타인 비공개 포인트 표시 토글 (기본 ON) */}
-            {isStrictAdmin && (
+            {isStrictAdmin && hudConfig.visibleButtons.othersPrivateSpots && (
               <button
                 onClick={() => setShowOthersPrivateSpots((v) => !v)}
                 className={`p-1.5 rounded-xl flex items-center justify-center transition active:scale-95 ${
@@ -1852,7 +1916,7 @@ export const MapView: React.FC<MapViewProps> = ({
           {/* 1행: 날씨 아이콘 + 기온 + 풍향/풍속 */}
           {effectiveWeather && (
             <div className="flex items-center gap-1.5 leading-none font-bold">
-              {showWindFlow && windForecastOffset > 0 && (
+              {(showWindFlow || showCoastalHeatmap) && windForecastOffset > 0 && (
                 <span className="rounded bg-cyan-500/90 px-1 py-0.5 text-[9px] font-black text-slate-950 [text-shadow:none]">
                   +{windForecastOffset}h
                 </span>

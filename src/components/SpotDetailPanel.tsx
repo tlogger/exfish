@@ -109,6 +109,7 @@ interface SpotDetailPanelProps {
   onOpenCompare?: (spotIds: string[]) => void;
   uiMode?: UiMode;
   uiLocale?: UiLocale;
+  mlDisplayMode?: 'shadow' | 'ml_primary' | 'off';
   onUpdateSpotCalibration?: (spotId: string, calib: DepthCalibrationRecord | undefined) => void;
 }
 
@@ -138,6 +139,7 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
   onOpenCompare,
   uiMode = 'basic',
   uiLocale = 'ko',
+  mlDisplayMode,
   onUpdateSpotCalibration: _onUpdateSpotCalibration,
 }) => {
   const [activeTab, setActiveTab] = React.useState<'DASHBOARD' | 'WEATHER_TIDE' | 'LOGS' | 'DIRECTIONS' | 'MEMOS'>('DASHBOARD');
@@ -1248,6 +1250,8 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
             windUnit={windUnit}
             uiMode={uiMode}
             uiLocale={uiLocale}
+            favoriteSpecies={favoriteSpecies}
+            mlDisplayMode={mlDisplayMode}
             onSelectSpot={onSelectSpot}
             onOpenCompare={onOpenCompare}
             onNavigateTab={(tab) => setActiveTab(tab)}
@@ -1289,7 +1293,11 @@ export const SpotDetailPanel: React.FC<SpotDetailPanelProps> = ({
         {activeTab === 'LOGS' && (
           <SpotLogsTab
             spot={spot}
+            weather={weather}
+            marine={marine}
             tide={tide}
+            favoriteSpecies={favoriteSpecies}
+            mlDisplayMode={mlDisplayMode}
             catchLogs={catchLogs}
             windUnit={windUnit}
             currentUnit={currentUnit}

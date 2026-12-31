@@ -337,6 +337,55 @@ export const BiteScoreHelpModal: React.FC<BiteScoreHelpModalProps> = ({ isOpen, 
               </li>
             </ul>
           </section>
+
+          <section className="pt-5 pb-1 space-y-2">
+            <h3 className="text-[15.5px] font-bold text-indigo-300">
+              {isJa
+                ? 'ステップ5 · ハイブリッドML残差補正 (Shadow検証) & 沿岸ヒートマップ'
+                : isEn
+                  ? 'Step 5 · Hybrid ML Residual Correction (Shadow Mode) & Coastal Heatmap'
+                  : '단계 5 · 하이브리드 ML 잔차 보정 (Shadow 비교) & 해안선 히트맵'}
+            </h3>
+            <p className="text-slate-300">
+              {isJa
+                ? '従来の決定論スコアを物理・生態プリオールとして保持しつつ、45特徴量の軽量LightGBM残差モデル(約41KB gzip)が「港内停滞・東海岸冷水帯・河口濁り・台風・高水温貧酸素・冬期寒波・気圧低下とマズメの相乗効果」などの非線形相互作用を補正します。'
+                : isEn
+                  ? 'Deterministic physics/ecology scores are preserved as the prior, while a compact 45-feature LightGBM residual bundle (~41 KB gzip) corrects multivariate nonlinear interactions (inner-harbor stagnation, East Sea upwelling cold shock, estuary plumes, storm core, heatwave hypoxia, winter cold snaps, and pre-frontal golden-hour synergy).'
+                  : '기존 결정론 점수를 물리·생태 Prior로 보존한 채, 45피처 경량 LightGBM 잔차 모델(약 41KB gzip)이 내항 정체·동해 냉수대 열충격·하구 탁수/홍수 방류·태풍 중심·고수온 빈산소·겨울 한파·기압하강+해창 시너지 등 비선형 교호작용을 보정합니다.'}
+            </p>
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-300 marker:text-indigo-400">
+              <li>
+                <strong className="text-slate-100">
+                  {isJa ? '上位4~6魚種への圧縮' : isEn ? 'Top 4–6 Active Species Compression' : '상위 4~6개 활성 어종 압축'}
+                </strong>:{' '}
+                {isJa
+                  ? '非対象・休眠・シーズン外魚種によるスコア希釈を防ぎ、その海域と月に最も活性の高い上位4~6種のみを集計します。'
+                  : isEn
+                    ? 'Prevents off-season or inactive species from diluting the score by scoring only the top 4–6 active species for the region and month.'
+                    : '비대상·비시즌·휴면 어종이 점수를 희석하지 않도록 해당 해역·월의 상위 4~6개 활성 어종만 추론·집계합니다.'}
+              </li>
+              <li>
+                <strong className="text-slate-100">
+                  {isJa ? '安全・生態不変ガード' : isEn ? 'Ecological & Safety Invariant Guards' : '생태·냉수대·안전 불변식 가드'}
+                </strong>:{' '}
+                {isJa
+                  ? '生存限界水温(≤10点)・非活性時間帯(≤15点)・東海岸冷水帯急低下・悪天候安全キャップをML出力にも強制適用します。'
+                  : isEn
+                    ? 'Thermal survival limits (≤10), strict inactive windows (≤15), East Sea cold-water damping, and the hazard safety cap are strictly enforced on ML outputs.'
+                    : '생존 한계 수온(≤10점)·엄격 비활성 시간대(≤15점)·동해 냉수대 급락 감쇠·위험 기상 안전 캡은 ML 보정 이후에도 항상 강제됩니다.'}
+              </li>
+              <li>
+                <strong className="text-slate-100">
+                  {isJa ? '沿岸密着連続ヒートマップ (50~300m)' : isEn ? 'Nearshore Coastal Heatmap (50–300m)' : '해안선 밀착 연속 히트맵 (기본 200m 가변)'}
+                </strong>:{' '}
+                {isJa
+                  ? '仕掛けの届かない沖合を省き、海岸線から50~300m(または飛距離連動)の海域のみを時間スライダー(+0h~+24h)連動で高速描画します。'
+                  : isEn
+                    ? 'Computes only the reachable 50–300m nearshore band (or cast-distance linked) synchronized with the +0h~+24h time slider.'
+                    : '채비가 닿지 않는 먼바다를 제외하고 해안선 50~300m(또는 채비 비거리 연동) 수역만 +0h~+24h 시간 슬라이더에 연동해 고속 렌더링합니다.'}
+              </li>
+            </ul>
+          </section>
         </div>
       </article>
     </div>,

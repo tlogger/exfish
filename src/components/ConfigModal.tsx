@@ -8,6 +8,9 @@ import {
   type AppConfigV2,
   type DepthUnit,
   type DirectionConvention,
+  type HeatmapReachOption,
+  type MapHudButtonId,
+  type MlDisplayMode,
   type RegionCode,
   type StartupLocationMode,
   type StorageMode,
@@ -16,7 +19,7 @@ import {
   type UiMode,
   type WeightUnit,
 } from '../core/config/countryManifest';
-import { getActiveFavoriteSpecies } from '../core/config/appConfigStore';
+import { getActiveFavoriteSpecies, normalizeMapHudConfig } from '../core/config/appConfigStore';
 import {
   clearAllLocalPrivateData,
   exportExFishBackup,
@@ -886,6 +889,128 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
             )}
           </p>
         </div>
+
+        {/* 지도 HUD 버튼 · 해안선 히트맵 · ML 보정 표시 설정 */}
+        {(() => {
+          const hud = normalizeMapHudConfig(config.mapHudConfig);
+          const toggleHudBtn = (id: MapHudButtonId) => {
+            update({
+              mapHudConfig: {
+                ...hud,
+                visibleButtons: {
+                  ...hud.visibleButtons,
+                  [id]: !hud.visibleButtons[id],
+                },
+              },
+            });
+          };
+          const hudBtnItems: Array<{ id: MapHudButtonId; label: string }> = [
+            {
+              id: 'coastalHeatmap',
+              label: pickLocaleText('해안선 히트맵', '沿岸ヒートマップ', 'Coastal Heatmap'),
+            },
+            {
+              id: 'windFlow',
+              label: pickLocaleText('바람 흐름', '風の流れ', 'Wind Flow'),
+            },
+            {
+              id: 'distanceMeasure',
+              label: pickLocaleText('거리 측정', '距離測定', 'Distance Measure'),
+            },
+            ...(config.homeRegion === 'KR'
+              ? [{ id: 'prohibitedZones' as MapHudButtonId, label: pickLocaleText('금지구역 작도', '禁止区域作図', 'Zone Draw') }]
+              : []),
+            ...(isStrictAdmin
+              ? [
+                  { id: 'haeroadEnc' as MapHudButtonId, label: pickLocaleText('해로드 ENC (Admin)', 'ENC海図 (Admin)', 'ENC Chart (Admin)') },
+                  { id: 'othersPrivateSpots' as MapHudButtonId, label: pickLocaleText('타인 비공개 (Admin)', '他非公開 (Admin)', 'Private Spots (Admin)') },
+                ]
+              : []),
+          ];
+          const reachChoices: HeatmapReachOption[] = [50, 100, 150, 200, 300, 'tackle_cast'];
+          const mlModes: Array<{ id: MlDisplayMode; label: string }> = [
+            { id: 'shadow', label: pickLocaleText('Shadow 비교', 'Shadow比較', 'Shadow Compare') },
+            { id: 'ml_primary', label: pickLocaleText('ML 우선', 'ML優先', 'ML Primary') },
+            { id: 'off', label: pickLocaleText('끄기', 'オフ', 'Off') },
+          ];
+          return (
+            <div className="space-y-3 rounded-xl border border-indigo-500/35 bg-indigo-950/15 p-3.5">
+              <div className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
+                <Sliders className="w-3.5 h-3.5" />
+                {pickLocaleText('지도 HUD · 해안선 히트맵 · ML 보정', '地図HUD・沿岸ヒートマップ・ML補正', 'Map HUD · Coastal Heatmap · ML')}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-slate-300">
+                  {pickLocaleText('지도 우상단 표시 버튼', '地図右上の表示ボタン', 'Visible Map Toolbar Buttons')}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {hudBtnItems.map((item) => {
+                    const active = hud.visibleButtons[item.id];
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => toggleHudBtn(item.id)}
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          active
+                            ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200'
+                            : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {active ? '✓ ' : ''}{item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-slate-300">
+                  {pickLocaleText('해안선 히트맵 기본 도달 반경', '沿岸ヒートマップ基本到達幅', 'Default Coastal Heatmap Reach')}
+                </div>
+                <div className="grid grid-cols-6 gap-1">
+                  {reachChoices.map((opt) => (
+                    <button
+                      key={String(opt)}
+                      type="button"
+                      onClick={() => update({ mapHudConfig: { ...hud, heatmapReachM: opt } })}
+                      className={`rounded-lg py-1 text-[11px] font-bold transition ${
+                        hud.heatmapReachM === opt
+                          ? 'bg-amber-500 text-slate-950'
+                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      {opt === 'tackle_cast' ? pickLocaleText('채비', '飛距離', 'Cast') : `${opt}m`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-slate-300">
+                  {pickLocaleText('ML 보정 표시 모드', 'ML補正表示モード', 'ML Residual Display Mode')}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {mlModes.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => update({ mapHudConfig: { ...hud, mlDisplayMode: m.id } })}
+                      className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
+                        hud.mlDisplayMode === m.id
+                          ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100'
+                          : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* 관리자(paedros@gmail.com) 전용 원격 디버그 도구 (Eruda + Tailscale/Webhook 로그 전송) */}
         {isStrictAdmin && (

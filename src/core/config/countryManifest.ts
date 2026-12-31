@@ -19,6 +19,36 @@ export type DepthUnit = 'm' | 'ft';
 export type TempUnit = 'C' | 'F';
 export type DirectionConvention = 'from' | 'to';
 
+export type MapHudButtonId =
+  | 'coastalHeatmap'
+  | 'windFlow'
+  | 'distanceMeasure'
+  | 'prohibitedZones'
+  | 'haeroadEnc'
+  | 'othersPrivateSpots';
+
+export type HeatmapReachOption = 50 | 100 | 150 | 200 | 300 | 'tackle_cast';
+export type MlDisplayMode = 'shadow' | 'ml_primary' | 'off';
+
+export interface MapHudConfig {
+  visibleButtons: Record<MapHudButtonId, boolean>;
+  heatmapReachM: HeatmapReachOption;
+  mlDisplayMode: MlDisplayMode;
+}
+
+export const DEFAULT_MAP_HUD_CONFIG: MapHudConfig = {
+  visibleButtons: {
+    coastalHeatmap: true,
+    windFlow: true,
+    distanceMeasure: true,
+    prohibitedZones: true,
+    haeroadEnc: true,
+    othersPrivateSpots: true,
+  },
+  heatmapReachM: 200,
+  mlDisplayMode: 'shadow',
+};
+
 export interface UnitPreset {
   windUnit: WindUnit;
   currentUnit: CurrentUnit;
@@ -54,6 +84,8 @@ export interface AppConfigV2 {
   homeRegion: RegionCode;
   /** 국가별 관심 대상어종 (국가 전환 시 해당 국가 선택 목록 자동 복원) */
   favoriteSpeciesByRegion?: Partial<Record<RegionCode, string[]>>;
+  /** 지도 HUD 버튼 표시 · 해안선 히트맵 도달 범위 · ML Shadow 표시 설정 */
+  mapHudConfig?: MapHudConfig;
 }
 
 export interface SpotGeoContext {
