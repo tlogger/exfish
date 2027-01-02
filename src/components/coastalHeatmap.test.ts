@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import {
+  computeViewportScoreRange,
   describeCellRelativeStrength,
+  extractEddySeamSegments,
   findNearestScoredCell,
   getTopCoastalCells,
   localizeMlFactorLabel,
@@ -125,6 +127,23 @@ function make100Cells(): CoastalEvaluatedCell[] {
     flowCoastAlignment: i < 30 ? 0.25 : 0.85,
     waterExchangeIdx: i < 30 ? 0.22 : 0.82,
     effectiveLocalCurrentMs: i < 30 ? 0.1 : 0.35,
+    currentShadowIdx: i < 30 ? 0.65 : 0.1,
+    windExposure: i < 30 ? 0.45 : 0.85,
+    waveExposure: i < 30 ? 0.35 : 0.8,
+    localWindSpeedMs: 3.0,
+    localSwellH: 0.4,
+    localChopH: 0.05,
+    effectiveWaveH: 0.45,
+    surfaceTurbulenceIdx: 0.05,
+    shallowOrbitalIdx: 0.05,
+    eddySeamIdx: i % 10 === 5 ? 0.65 : 0.1,
+    seaNormalDeg: i < 30 ? 90 : 0,
+    alongSpacingUsedM: 50,
+    cornerConvexity: i % 10 === 5 ? 0.75 : 0.1,
+    reefCue: i < 30 ? 0.2 : 0.75,
+    substrate: i < 30
+      ? { rock: 0.15, sand: 0.35, mud: 0.4, mixed: 0.1 }
+      : { rock: 0.7, sand: 0.15, mud: 0.05, mixed: 0.1 },
     nearestEstuaryId: null,
     estuaryProximityM: 5000,
     dischargeAnomalyRatio: 1.0,
@@ -320,5 +339,118 @@ describe('coastalHeatmapModel (Phase 4B TDD)', () => {
     const top3 = getTopCoastalCells(galeCells, 3, 100);
     expect(top3[0].mlConditionScore).toBeGreaterThanOrEqual(top3[1].mlConditionScore);
     expect(top3[1].mlConditionScore).toBeGreaterThanOrEqual(top3[2].mlConditionScore);
+  });
+
+  it('differentiates leeward eddy-tip rocky reef vs windward shadowed cell under identical global weather', () => {
+    const bundle = loadRealBundle();
+    const cellLeeward: CoastalEvaluatedCell = {
+      ...make100Cells()[50],
+      id: 'lee_tip_reef',
+      seaNormalDeg: 0, // North-facing: tailwind when wind FROM South (180°)
+      harborConstrictionIdx: 0.12,
+      waterExchangeIdx: 0.85,
+      effectiveLocalCurrentMs: 0.42,
+      currentShadowIdx: 0.05,
+      windExposure: 0.28,
+      waveExposure: 0.22,
+      localWindSpeedMs: 1.8,
+      localSwellH: 0.26,
+      localChopH: 0.03,
+      effectiveWaveH: 0.29,
+      surfaceTurbulenceIdx: 0.04,
+      shallowOrbitalIdx: 0.02,
+      eddySeamIdx: 0.8,
+      cornerConvexity: 0.8,
+      depthM: 7.5,
+      reefCue: 0.82,
+      substrate: { rock: 0.78, sand: 0.12, mud: 0.02, mixed: 0.08 },
+    };
+    const cellWindward: CoastalEvaluatedCell = {
+      ...make100Cells()[5],
+      id: 'windward_shadow',
+      seaNormalDeg: 180, // South-facing: headwind when wind FROM South (180°)
+      harborConstrictionIdx: 0.65,
+      waterExchangeIdx: 0.18,
+      effectiveLocalCurrentMs: 0.05,
+      currentShadowIdx: 0.85,
+      windExposure: 0.98,
+      waveExposure: 0.95,
+      localWindSpeedMs: 6.4,
+      localSwellH: 1.14,
+      localChopH: 0.38,
+      effectiveWaveH: 1.52,
+      surfaceTurbulenceIdx: 0.62,
+      shallowOrbitalIdx: 0.78,
+      eddySeamIdx: 0.05,
+      cornerConvexity: 0.05,
+      depthM: 2.5,
+      reefCue: 0.12,
+      substrate: { rock: 0.08, sand: 0.32, mud: 0.52, mixed: 0.08 },
+    };
+
+    const scored = scoreCoastalCellsAtTimestep({
+      bundle,
+      cells: [cellLeeward, cellWindward],
+      spot: { ...baseSpot, target_species: ['우럭', '볼락'] },
+      weather: { ...baseWeather, windSpeed: 6.5, windDirection: 180, windGust: 9.0 },
+      marine: { ...baseMarine, waveHeight: 1.2, waveDirection: 180, currentVelocity: 0.35, currentDirection: 180 },
+      tide: baseTide,
+      targetDate: new Date(2026, 9, 15, 19, 0, 0),
+    });
+
+    const a = scored[0];
+    const b = scored[1];
+    expect(a.mlConditionScore - b.mlConditionScore).toBeGreaterThanOrEqual(15);
+    expect(a.fishHydroScore - b.fishHydroScore).toBeGreaterThanOrEqual(15);
+    expect(a.viewportPercentile).toBeGreaterThan(b.viewportPercentile);
+  });
+
+  it('stretches narrow viewport score range [42..64] across blue->red ramp via relative normalization', () => {
+    const mockCells = [
+      { ...make100Cells()[0], detBiteScore: 42, mlBiteScore: 42, mlConditionScore: 42, fishHydroScore: 42, cellEnvScore: 60, windClass: 'CROSSWIND' as const, viewportPercentile: 0, hitProbPct: 30, topSpeciesName: '우럭', topSpeciesScore: 42, speciesBreakdown: [], topFactors: [], isFallback: false },
+      { ...make100Cells()[1], detBiteScore: 53, mlBiteScore: 53, mlConditionScore: 53, fishHydroScore: 53, cellEnvScore: 65, windClass: 'CROSSWIND' as const, viewportPercentile: 50, hitProbPct: 50, topSpeciesName: '우럭', topSpeciesScore: 53, speciesBreakdown: [], topFactors: [], isFallback: false },
+      { ...make100Cells()[2], detBiteScore: 64, mlBiteScore: 64, mlConditionScore: 64, fishHydroScore: 64, cellEnvScore: 70, windClass: 'TAILWIND' as const, viewportPercentile: 100, hitProbPct: 70, topSpeciesName: '우럭', topSpeciesScore: 64, speciesBreakdown: [], topFactors: [], isFallback: false },
+    ];
+
+    const range = computeViewportScoreRange(mockCells, 'shoreline_env');
+    expect(range.min).toBeLessThanOrEqual(45);
+    expect(range.max).toBeGreaterThanOrEqual(61);
+
+    const grid = rasterizeCoastalContourGrid(
+      [
+        { x: 20, y: 20, score: 42, radiusPx: 20 },
+        { x: 100, y: 20, score: 64, radiusPx: 20 },
+      ],
+      120,
+      40,
+      4,
+      range
+    );
+
+    // Left cell (42 -> low relative -> cool blue: B > R)
+    const leftOff = (5 * grid.gw + 5) * 4;
+    expect(grid.pixels[leftOff + 2]).toBeGreaterThan(grid.pixels[leftOff]);
+
+    // Right cell (64 -> high relative -> warm red/amber: R > B)
+    const rightOff = (5 * grid.gw + 25) * 4;
+    expect(grid.pixels[rightOff]).toBeGreaterThan(grid.pixels[rightOff + 2]);
+  });
+
+  it('extracts eddy seam segments connecting only adjacent high-eddy cells', () => {
+    const base = {
+      ...make100Cells()[0],
+      detBiteScore: 60, mlBiteScore: 60, mlConditionScore: 60, fishHydroScore: 60, cellEnvScore: 65,
+      windClass: 'CROSSWIND' as const, viewportPercentile: 50, hitProbPct: 50,
+      topSpeciesName: '우럭', topSpeciesScore: 60, speciesBreakdown: [], topFactors: [], isFallback: false,
+    };
+    const e1 = { ...base, id: 'e1', lat: 35.1000, lng: 129.0000, eddySeamIdx: 0.72 };
+    const e2 = { ...base, id: 'e2', lat: 35.1004, lng: 129.0000, eddySeamIdx: 0.68 }; // ~44m away
+    const eFar = { ...base, id: 'eFar', lat: 35.1050, lng: 129.0000, eddySeamIdx: 0.85 }; // ~556m away
+    const low = { ...base, id: 'low', lat: 35.1002, lng: 129.0000, eddySeamIdx: 0.15 };
+
+    const segs = extractEddySeamSegments([e1, e2, eFar, low], 90);
+    expect(segs).toHaveLength(1);
+    expect(segs[0].a.id).toBe('e1');
+    expect(segs[0].b.id).toBe('e2');
   });
 });

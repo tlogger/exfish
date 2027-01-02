@@ -5,6 +5,7 @@ import {
   buildNearshoreCoastalRibbon,
   computeDynamicHydroFeatures,
   computeHydroExchangeStatic,
+  computeNeighborhoodEddySeams,
   detectOsmRiverMouths,
   evaluateFreshwaterPlume,
 } from './coastlineHydroEngine';
@@ -241,5 +242,183 @@ describe('coastlineHydroEngine (200m ribbon, hydro-exchange, river mouths, plume
     }
     const elapsed = performance.now() - t0;
     expect(elapsed).toBeLessThan(25);
+  });
+
+  it('distributes <= maxCells ribbon cells uniformly across full viewport shoreline and stores seaNormalDeg + 24 rays', () => {
+    const ocean = boxPoly(baseLng - 0.02, baseLat - 0.02, baseLng + 0.02, baseLat);
+    const bounds = {
+      swLat: baseLat - 0.005,
+      swLng: baseLng - 0.015,
+      neLat: baseLat + 0.002,
+      neLng: baseLng + 0.015,
+    };
+
+    const ribbon = buildNearshoreCoastalRibbon([ocean], bounds, {
+      maxReachM: 120,
+      alongSpacingM: 30,
+      offshoreSteps: 3,
+      maxCells: 60,
+    });
+
+    expect(ribbon.length).toBeGreaterThan(20);
+    expect(ribbon.length).toBeLessThanOrEqual(60);
+
+    // Must cover both western and eastern halves of the visible shoreline (uniformly distributed, not truncated!)
+    const minCellLng = Math.min(...ribbon.map((c) => c.lng));
+    const maxCellLng = Math.max(...ribbon.map((c) => c.lng));
+    expect(minCellLng).toBeLessThan(baseLng - 0.008);
+    expect(maxCellLng).toBeGreaterThan(baseLng + 0.008);
+
+    for (const c of ribbon) {
+      // North shoreline of south ocean -> outward seaNormalDeg points South (~180°)
+      expect(c.seaNormalDeg).toBeDefined();
+      expect(Math.abs(((c.seaNormalDeg! - 180 + 540) % 360) - 180)).toBeLessThan(20);
+      expect(c.rayClearDistM).toHaveLength(24);
+      expect(c.alongSpacingUsedM).toBeGreaterThan(0);
+    }
+  });
+
+  it('captures directional upstream current shadow behind a breakwater and flips when current reverses', () => {
+    // Horizontal breakwater jutting out: ocean north of lat+30m AND south of lat-30m, blocked by wall at [lng-120m..lng+120m, lat-30m..lat+30m]
+    const w = offsetDeg(baseLat, 30, 120);
+    const o = offsetDeg(baseLat, 1200, 1200);
+    const northSea = boxPoly(baseLng - o.dLng, baseLat + w.dLat, baseLng + o.dLng, baseLat + o.dLat);
+    const southSea = boxPoly(baseLng - o.dLng, baseLat - o.dLat, baseLng + o.dLng, baseLat - w.dLat);
+    const eastSea = boxPoly(baseLng + w.dLng, baseLat - o.dLat, baseLng + o.dLng, baseLat + o.dLat);
+    const water = [northSea, southSea, eastSea];
+
+    const southOff = offsetDeg(baseLat, -60, 0);
+    const northOff = offsetDeg(baseLat, 60, 0);
+    const tipOff = offsetDeg(baseLat, 0, 150);
+
+    const southStatic = computeHydroExchangeStatic(baseLat + southOff.dLat, baseLng, water, 90);
+    const northStatic = computeHydroExchangeStatic(baseLat + northOff.dLat, baseLng, water, 90);
+    const tipStatic = computeHydroExchangeStatic(baseLat, baseLng + tipOff.dLng, water, 0);
+
+    const makeStatic = (id: string, lat: number, lng: number, seaNormalDeg: number, st: typeof southStatic) => ({
+      id,
+      lat,
+      lng,
+      distFromShoreM: 30,
+      coastTangentDeg: 90,
+      seaNormalDeg,
+      isProhibited: false,
+      ...st,
+    });
+
+    const southCell = makeStatic('south_lee', baseLat + southOff.dLat, baseLng, 180, southStatic);
+    const northCell = makeStatic('north_face', baseLat + northOff.dLat, baseLng, 0, northStatic);
+    const tipCell = makeStatic('tip', baseLat, baseLng + tipOff.dLng, 90, tipStatic);
+
+    // Current flowing N -> S (180°): upstream is North (0°). South side is blocked by breakwater!
+    const southNS = computeDynamicHydroFeatures(southCell, 0.5, 180);
+    const northNS = computeDynamicHydroFeatures(northCell, 0.5, 180);
+    const tipNS = computeDynamicHydroFeatures(tipCell, 0.5, 180);
+
+    expect(southNS.currentShadowIdx).toBeGreaterThan(0.55);
+    expect(northNS.currentShadowIdx).toBeLessThan(0.25);
+    expect(southNS.effectiveLocalCurrentMs).toBeLessThan(tipNS.effectiveLocalCurrentMs * 0.65);
+
+    // Reversing current to S -> N (0°): upstream is South (180°). Now North side is shadowed and South side opens up!
+    const southSN = computeDynamicHydroFeatures(southCell, 0.5, 0);
+    const northSN = computeDynamicHydroFeatures(northCell, 0.5, 0);
+    expect(northSN.currentShadowIdx).toBeGreaterThan(0.55);
+    expect(southSN.currentShadowIdx).toBeLessThan(0.25);
+  });
+
+  it('detects breakwater-tip eddy seams from neighborhood shear and corner convexity', () => {
+    const baseCell = {
+      id: 'dead',
+      lat: baseLat,
+      lng: baseLng,
+      distFromShoreM: 40,
+      coastTangentDeg: 90,
+      seaNormalDeg: 180,
+      harborConstrictionIdx: 0.75,
+      cornerConvexity: 0.1,
+      flowCoastAlignment: 0.2,
+      waterExchangeIdx: 0.15,
+      effectiveLocalCurrentMs: 0.04,
+      currentShadowIdx: 0.85,
+      windExposure: 0.3,
+      waveExposure: 0.2,
+      localWindSpeedMs: 1.5,
+      localSwellH: 0.2,
+      localChopH: 0.02,
+      effectiveWaveH: 0.22,
+      surfaceTurbulenceIdx: 0.02,
+      shallowOrbitalIdx: 0.0,
+      eddySeamIdx: 0,
+    };
+    const off35 = offsetDeg(baseLat, 0, 35);
+    const tipCell = {
+      ...baseCell,
+      id: 'tip_seam',
+      lng: baseLng + off35.dLng,
+      harborConstrictionIdx: 0.2,
+      cornerConvexity: 0.85,
+      waterExchangeIdx: 0.78,
+      effectiveLocalCurrentMs: 0.45,
+      currentShadowIdx: 0.1,
+    };
+    const deadFar = {
+      ...baseCell,
+      id: 'dead_far',
+      lng: baseLng - offsetDeg(baseLat, 0, 400).dLng,
+    };
+
+    const enriched = computeNeighborhoodEddySeams([baseCell, tipCell, deadFar], 40);
+    const tipOut = enriched.find((c) => c.id === 'tip_seam')!;
+    const deadFarOut = enriched.find((c) => c.id === 'dead_far')!;
+
+    expect(tipOut.eddySeamIdx).toBeGreaterThanOrEqual(0.5);
+    expect(deadFarOut.eddySeamIdx).toBeLessThan(0.25);
+  });
+
+  it('amplifies chop & surface turbulence under wind-against-current and flags shallow wave-orbital disruption', () => {
+    const exp = offsetDeg(baseLat, 2000, 2000);
+    const openSea = boxPoly(baseLng - exp.dLng, baseLat - exp.dLat, baseLng + exp.dLng, baseLat + exp.dLat);
+    const st = computeHydroExchangeStatic(baseLat, baseLng, [openSea], 0);
+    const cell = {
+      id: 'open1',
+      lat: baseLat,
+      lng: baseLng,
+      distFromShoreM: 60,
+      coastTangentDeg: 0,
+      seaNormalDeg: 90,
+      isProhibited: false,
+      ...st,
+    };
+
+    // Current flows North (0°). Opposing wind FROM North (0° -> blowing South 180°) vs Aligned wind FROM South (180° -> blowing North 0°)
+    const opposing = computeDynamicHydroFeatures(cell, 0.45, 0, {
+      windSpeedMs: 8.5,
+      windDirFromDeg: 0,
+      waveHeightM: 1.2,
+      waveDirFromDeg: 0,
+      wavePeriodS: 7,
+      depthM: 2.0,
+    });
+    const aligned = computeDynamicHydroFeatures(cell, 0.45, 0, {
+      windSpeedMs: 8.5,
+      windDirFromDeg: 180,
+      waveHeightM: 1.2,
+      waveDirFromDeg: 180,
+      wavePeriodS: 7,
+      depthM: 2.0,
+    });
+    const deepOpposing = computeDynamicHydroFeatures(cell, 0.45, 0, {
+      windSpeedMs: 8.5,
+      windDirFromDeg: 0,
+      waveHeightM: 1.2,
+      waveDirFromDeg: 0,
+      wavePeriodS: 7,
+      depthM: 14.0,
+    });
+
+    expect(opposing.localChopH).toBeGreaterThan(aligned.localChopH * 1.25);
+    expect(opposing.surfaceTurbulenceIdx).toBeGreaterThan(aligned.surfaceTurbulenceIdx + 0.25);
+    expect(opposing.shallowOrbitalIdx).toBeGreaterThan(0.55);
+    expect(deepOpposing.shallowOrbitalIdx).toBeLessThan(0.2);
   });
 });

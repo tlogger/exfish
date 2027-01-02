@@ -7,6 +7,7 @@ import type { ProhibitedZoneFeature } from '../types/prohibitedZone';
 import {
   buildNearshoreCoastalRibbon,
   computeDynamicHydroFeatures,
+  computeNeighborhoodEddySeams,
   detectOsmRiverMouths,
   evaluateFreshwaterPlume,
   type CoastalBounds,
@@ -21,6 +22,7 @@ import {
   registerTerrainChunk,
   resolveTerrainFeatures,
   type ResolvedTerrainFeatures,
+  type SubstrateProbs,
   type TerrainChunk,
 } from '../core/geometry/terrainFeatureStore';
 
@@ -55,6 +57,11 @@ export interface CoastalTimestepPayload {
   currentDirDeg: number;
   precip72hMm?: number;
   dischargeByEstuaryId?: EstuaryDischargeMap;
+  windSpeedMs?: number;
+  windDirFromDeg?: number;
+  waveHeightM?: number;
+  waveDirFromDeg?: number;
+  wavePeriodS?: number;
 }
 
 export interface CoastalEvaluatedCell extends DynamicHydroCell, FreshwaterPlumeResult {
@@ -63,6 +70,12 @@ export interface CoastalEvaluatedCell extends DynamicHydroCell, FreshwaterPlumeR
   distFromShoreM: number;
   harborConstrictionIdx: number;
   depthM: number;
+  seaNormalDeg?: number;
+  alongSpacingUsedM?: number;
+  cornerConvexity?: number;
+  slopeDeg?: number;
+  reefCue?: number;
+  substrate?: SubstrateProbs;
 }
 
 export interface CoastalTimestepResult {
@@ -142,8 +155,15 @@ export function runCoastalDynamicPass(
   const dischargeMap = payload.dischargeByEstuaryId ?? {};
   const precip72h = payload.precip72hMm ?? 0;
 
-  const cells: CoastalEvaluatedCell[] = cache.staticCells.map((sc) => {
-    const dyn = computeDynamicHydroFeatures(sc, payload.currentVelMs, payload.currentDirDeg);
+  const rawCells: CoastalEvaluatedCell[] = cache.staticCells.map((sc) => {
+    const dyn = computeDynamicHydroFeatures(sc, payload.currentVelMs, payload.currentDirDeg, {
+      windSpeedMs: payload.windSpeedMs,
+      windDirFromDeg: payload.windDirFromDeg,
+      waveHeightM: payload.waveHeightM,
+      waveDirFromDeg: payload.waveDirFromDeg,
+      wavePeriodS: payload.wavePeriodS,
+      depthM: sc.terrain.depthM,
+    });
     const plume = evaluateFreshwaterPlume(
       sc.lat,
       sc.lng,
@@ -160,8 +180,17 @@ export function runCoastalDynamicPass(
       distFromShoreM: sc.distFromShoreM,
       harborConstrictionIdx: sc.harborConstrictionIdx,
       depthM: sc.terrain.depthM,
+      seaNormalDeg: sc.seaNormalDeg,
+      alongSpacingUsedM: sc.alongSpacingUsedM,
+      cornerConvexity: sc.cornerConvexity,
+      slopeDeg: sc.terrain.slopeDeg,
+      reefCue: sc.terrain.reefCue,
+      substrate: sc.terrain.substrate,
     };
   });
+
+  const avgSpacingM = cache.staticCells[0]?.alongSpacingUsedM ?? 50;
+  const cells = computeNeighborhoodEddySeams(rawCells, avgSpacingM);
 
   return {
     offsetHours: payload.offsetHours,

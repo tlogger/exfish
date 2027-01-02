@@ -20,6 +20,8 @@ export interface StaticHydroMetrics {
   openness400m: number;
   openness1000m: number;
   harborConstrictionIdx: number; // 0(완전 외해) .. 1(폐쇄 내항)
+  rayClearDistM?: number[]; // 24방위(15° 간격) 연속 수역 직진 거리 (m)
+  cornerConvexity?: number; // 0(직선/오목) .. 1(방파제 끝단·돌출 곶)
 }
 
 export interface StaticRibbonCell extends StaticHydroMetrics {
@@ -28,7 +30,18 @@ export interface StaticRibbonCell extends StaticHydroMetrics {
   lng: number;
   distFromShoreM: number;
   coastTangentDeg: number;
+  seaNormalDeg?: number; // 해안선 접선 수직 외해 방위각 (0..360°)
+  alongSpacingUsedM?: number; // 자동 조정된 연안 샘플 간격 (m)
   isProhibited: boolean;
+}
+
+export interface DynamicHydroEnvOptions {
+  windSpeedMs?: number;
+  windDirFromDeg?: number;
+  waveHeightM?: number;
+  waveDirFromDeg?: number;
+  wavePeriodS?: number;
+  depthM?: number;
 }
 
 export interface DynamicHydroCell {
@@ -36,6 +49,16 @@ export interface DynamicHydroCell {
   flowCoastAlignment: number; // 0(직교 차단) .. 1(연안 평행 소통)
   waterExchangeIdx: number; // 0(정체) .. 1(강한 물길 소통)
   effectiveLocalCurrentMs: number;
+  currentShadowIdx: number; // 0(조류 직격/개방) .. 1(구조물 상류 차단 정체역)
+  windExposure: number; // 0.18(완전 풍하 차폐) .. 1(정면 노출)
+  waveExposure: number; // 0.15(완전 파도 차폐) .. 1(정면 노출)
+  localWindSpeedMs: number;
+  localSwellH: number;
+  localChopH: number;
+  effectiveWaveH: number;
+  surfaceTurbulenceIdx: number; // 0..1 역풍-역조 포말·표층 수직 와류
+  shallowOrbitalIdx: number; // 0..1 천수 너울 바닥 교란 (유영 곤란)
+  eddySeamIdx: number; // 0..1 모서리 와류·조목 경계 지수
 }
 
 export interface EstuaryMouth {
@@ -225,8 +248,37 @@ export function detectOsmRiverMouths(
   return mouths;
 }
 
+function round3(v: number): number {
+  return Math.round(v * 1000) / 1000;
+}
+
 /**
- * 24방위 다중반경(50/150/400/1000m) 개방도 및 2-hop 입구 협착도(내항 판별) 정적 연산
+ * 24방위 rayClearDistM에서 centerDeg ± halfConeDeg 콘 평균 직진 수역 거리(m) 추출
+ */
+export function sampleConeClearDistM(
+  rayClearDistM: number[] | undefined,
+  centerDeg: number,
+  halfConeDeg = 30,
+  fallbackM = 500
+): number {
+  if (!rayClearDistM || rayClearDistM.length !== NUM_RAYS) return fallbackM;
+  const normCenter = normalizeDeg(centerDeg);
+  let sum = 0;
+  let weightSum = 0;
+  for (let i = 0; i < NUM_RAYS; i++) {
+    const rayDeg = i * RAY_STEP_DEG;
+    const diff = Math.abs(((rayDeg - normCenter + 540) % 360) - 180);
+    if (diff <= halfConeDeg) {
+      const w = 1 - 0.5 * (diff / Math.max(1, halfConeDeg));
+      sum += rayClearDistM[i] * w;
+      weightSum += w;
+    }
+  }
+  return weightSum > 0 ? sum / weightSum : fallbackM;
+}
+
+/**
+ * 24방위 다중반경(25/50/150/400/1000m) 개방도, 직진 수역 거리, 모서리 곡률 및 2-hop 내항 협착도 정적 연산
  */
 export function computeHydroExchangeStatic(
   lat: number,
@@ -242,6 +294,8 @@ export function computeHydroExchangeStatic(
       openness400m: 0.5,
       openness1000m: 0.5,
       harborConstrictionIdx: 0.2,
+      rayClearDistM: new Array(NUM_RAYS).fill(500),
+      cornerConvexity: 0.2,
     };
   }
 
@@ -250,9 +304,11 @@ export function computeHydroExchangeStatic(
   let h400 = 0;
   let h1000 = 0;
   let directEscape = 0;
+  const rayClearDistM: number[] = new Array(NUM_RAYS);
 
   for (let i = 0; i < NUM_RAYS; i++) {
     const b = i * RAY_STEP_DEG;
+    const w25 = isPointInMarineWater(offsetLatLng(lat, lng, b, 25), marine);
     const w50 = isPointInMarineWater(offsetLatLng(lat, lng, b, 50), marine);
     const w150 = isPointInMarineWater(offsetLatLng(lat, lng, b, 150), marine);
     const w400 = isPointInMarineWater(offsetLatLng(lat, lng, b, 400), marine);
@@ -262,6 +318,23 @@ export function computeHydroExchangeStatic(
     if (w400) h400++;
     if (w1000) h1000++;
     if (w50 && w150 && w400) directEscape++;
+
+    // Contiguous clear marine distance along this ray (stops at first obstacle/land hit)
+    let clear = 0;
+    if (w25) {
+      clear = 25;
+      if (w50) {
+        clear = 50;
+        if (w150) {
+          clear = 150;
+          if (w400) {
+            clear = 400;
+            if (w1000) clear = 1000;
+          }
+        }
+      }
+    }
+    rayClearDistM[i] = clear;
   }
 
   const openness50m = h50 / NUM_RAYS;
@@ -274,50 +347,183 @@ export function computeHydroExchangeStatic(
   const minMidOuter = Math.min(openness150m, openness400m);
   const ratioConstriction = 1 - Math.min(1, minMidOuter / Math.max(0.05, openness50m));
   const escapeConstriction = 1 - Math.min(1, escapeRatio);
-  const harborConstrictionIdx = Math.round(clamp(0.5 * ratioConstriction + 0.5 * escapeConstriction, 0, 1) * 1000) / 1000;
+  const harborConstrictionIdx = round3(clamp(0.5 * ratioConstriction + 0.5 * escapeConstriction, 0, 1));
+
+  // 방파제 끝단·돌출 곶 판별: 150m 반경 해수 둘러싸임 > 50% (직선 해안선은 ~50%로 낮음)
+  const wrapConvexity = clamp((openness150m - 0.5) / 0.35, 0, 1);
+  let transitionCount = 0;
+  for (let i = 0; i < NUM_RAYS; i++) {
+    const a = rayClearDistM[i] >= 150;
+    const b = rayClearDistM[(i + 1) % NUM_RAYS] >= 150;
+    if (a !== b) transitionCount++;
+  }
+  const tipSharpness = transitionCount >= 2 && openness150m >= 0.55 ? 0.25 : 0;
+  const cornerConvexity = round3(clamp(wrapConvexity * 0.8 + tipSharpness, 0, 1));
 
   return {
-    openness50m: Math.round(openness50m * 1000) / 1000,
-    openness150m: Math.round(openness150m * 1000) / 1000,
-    openness400m: Math.round(openness400m * 1000) / 1000,
-    openness1000m: Math.round(openness1000m * 1000) / 1000,
+    openness50m: round3(openness50m),
+    openness150m: round3(openness150m),
+    openness400m: round3(openness400m),
+    openness1000m: round3(openness1000m),
     harborConstrictionIdx,
+    rayClearDistM,
+    cornerConvexity,
   };
 }
 
 /**
- * Pass 2 동적 물길 연산: 시간대별 조류 벡터를 정적 지형 지표에 결합 (< 0.01ms/cell)
+ * Pass 2 동적 물길·바람·너울 연산:
+ * - 조류 상류 차단(배후 정체역)
+ * - 풍상·파향 방향성 차폐
+ * - 역풍-역조 잔파도 증폭 & 표층 수직 와류
+ * - 천수 너울 바닥 교란 (유영 곤란)
  */
 export function computeDynamicHydroFeatures(
   staticCell: StaticRibbonCell,
   currentVelMs: number,
-  currentDirDeg: number
+  currentDirDeg: number,
+  envOpts?: DynamicHydroEnvOptions
 ): DynamicHydroCell {
   const diffRad = ((currentDirDeg - staticCell.coastTangentDeg) * Math.PI) / 180;
-  const flowCoastAlignment = Math.round(Math.abs(Math.cos(diffRad)) * 1000) / 1000;
-  // 직선 해안선 기준 open1000m >= 0.5 이면 외해 개방도 1.0으로 정규화
+  const flowCoastAlignment = round3(Math.abs(Math.cos(diffRad)));
   const outerNorm = Math.sqrt(clamp(staticCell.openness1000m / 0.5, 0, 1));
-  const waterExchangeIdx =
-    Math.round(
-      clamp(
-        (1 - 0.7 * staticCell.harborConstrictionIdx) * outerNorm * (0.5 + 0.5 * flowCoastAlignment),
-        0,
-        1
-      ) * 1000
-    ) / 1000;
+
+  const rays = staticCell.rayClearDistM;
+  const hasRays = Array.isArray(rays) && rays.length === NUM_RAYS;
+
+  // 1. Directional upstream current shadow (wake stagnation behind breakwater/headland)
+  const upstreamDeg = normalizeDeg(currentDirDeg + 180);
+  const upstreamClearM = hasRays
+    ? sampleConeClearDistM(rays, upstreamDeg, 30, staticCell.openness1000m * 1000)
+    : 500;
+  const currentShadowIdx = hasRays ? round3(clamp(1 - upstreamClearM / 180, 0, 1)) : 0;
+
+  const baseExchange =
+    (1 - 0.7 * staticCell.harborConstrictionIdx) * outerNorm * (0.5 + 0.5 * flowCoastAlignment);
+  const shadowAtten = hasRays ? 1 - 0.65 * currentShadowIdx : 1;
+  const waterExchangeIdx = round3(clamp(baseExchange * shadowAtten, 0, 1));
+
   const vel = Number.isFinite(currentVelMs) ? Math.max(0, currentVelMs) : 0;
-  const effectiveLocalCurrentMs = Math.round(vel * (0.15 + 0.85 * waterExchangeIdx) * 1000) / 1000;
+  const effectiveLocalCurrentMs = round3(vel * (0.15 + 0.85 * waterExchangeIdx));
+
+  // 2. Directional wind & wave fetch sheltering
+  const windSpeedMs = Number.isFinite(envOpts?.windSpeedMs) ? Math.max(0, envOpts!.windSpeedMs!) : 0;
+  const windDirFromDeg = Number.isFinite(envOpts?.windDirFromDeg) ? normalizeDeg(envOpts!.windDirFromDeg!) : 0;
+  const waveHeightM = Number.isFinite(envOpts?.waveHeightM) ? Math.max(0, envOpts!.waveHeightM!) : 0;
+  const waveDirFromDeg = Number.isFinite(envOpts?.waveDirFromDeg) ? normalizeDeg(envOpts!.waveDirFromDeg!) : windDirFromDeg;
+  const depthM = Number.isFinite(envOpts?.depthM) ? Math.max(0.5, envOpts!.depthM!) : 6.0;
+
+  const windFetchM = hasRays
+    ? sampleConeClearDistM(rays, windDirFromDeg, 30, 500)
+    : 500;
+  const windExposure = round3(clamp(0.18 + 0.82 * (windFetchM / 250), 0.18, 1));
+  const localWindSpeedMs = round3(windSpeedMs * windExposure);
+
+  const waveFetchM = hasRays
+    ? sampleConeClearDistM(rays, waveDirFromDeg, 35, 500)
+    : 500;
+  const waveExposure = round3(clamp(0.15 + 0.85 * (waveFetchM / 250), 0.15, 1));
+  const localSwellH = round3(waveHeightM * waveExposure);
+
+  // 3. Wind-against-current chop amplification & vertical surface turbulence
+  const windToDeg = normalizeDeg(windDirFromDeg + 180);
+  const opposingFactor = clamp(-Math.cos(((windToDeg - currentDirDeg) * Math.PI) / 180), 0, 1);
+  const curOppBoost = 1 + 0.65 * opposingFactor * clamp(effectiveLocalCurrentMs / 0.35, 0, 1);
+  const localChopH = round3(windExposure * 0.014 * Math.pow(localWindSpeedMs, 1.6) * curOppBoost);
+  const effectiveWaveH = round3(localSwellH + localChopH);
+
+  const surfaceTurbulenceIdx = round3(
+    clamp(
+      opposingFactor * clamp((localWindSpeedMs - 2.5) / 8, 0, 1) * 0.65 +
+        clamp((localChopH - 0.15) / 0.7, 0, 1) * 0.35,
+      0,
+      1
+    )
+  );
+
+  // 4. Shallow orbital bottom disruption (strong wave in shallow water disrupts benthic feeding/navigation)
+  const orbitalRatio = effectiveWaveH / Math.max(0.8, depthM);
+  const shallowOrbitalIdx = round3(clamp((orbitalRatio - 0.16) / 0.34, 0, 1));
 
   return {
     id: staticCell.id,
     flowCoastAlignment,
     waterExchangeIdx,
     effectiveLocalCurrentMs,
+    currentShadowIdx,
+    windExposure,
+    waveExposure,
+    localWindSpeedMs,
+    localSwellH,
+    localChopH,
+    effectiveWaveH,
+    surfaceTurbulenceIdx,
+    shallowOrbitalIdx,
+    eddySeamIdx: 0,
   };
 }
 
 /**
+ * 인접 셀 간 유속 구배(전단, shear)와 방파제 모서리 곡률을 결합해
+ * 조목/와류 경계 지수(eddySeamIdx) 및 끝단 가속 보정을 산출합니다.
+ */
+export function computeNeighborhoodEddySeams<
+  T extends DynamicHydroCell & {
+    lat: number;
+    lng: number;
+    cornerConvexity?: number;
+  },
+>(cells: T[], spacingM = 50): T[] {
+  if (cells.length === 0) return cells;
+  const maxR = Math.max(45, spacingM * 2.2);
+
+  return cells.map((c, i) => {
+    let maxDeltaVel = 0;
+    for (let j = 0; j < cells.length; j++) {
+      if (i === j) continue;
+      const o = cells[j];
+      if (Math.abs(c.lat - o.lat) > 0.004 || Math.abs(c.lng - o.lng) > 0.005) continue;
+      const d = haversineDistanceMeters(c.lat, c.lng, o.lat, o.lng);
+      if (d <= maxR) {
+        const dv = Math.abs(c.effectiveLocalCurrentMs - o.effectiveLocalCurrentMs);
+        if (dv > maxDeltaVel) maxDeltaVel = dv;
+      }
+    }
+    const shearIdx = clamp(maxDeltaVel / 0.35, 0, 1);
+    const convexity = clamp(c.cornerConvexity ?? 0, 0, 1);
+    const eddySeamIdx = round3(
+      clamp(
+        0.55 * shearIdx +
+          0.35 * convexity * clamp(c.waterExchangeIdx / 0.6, 0, 1) +
+          0.10 * clamp(c.effectiveLocalCurrentMs / 0.5, 0, 1) -
+          0.25 * c.surfaceTurbulenceIdx,
+        0,
+        1
+      )
+    );
+    const boostedCur = round3(c.effectiveLocalCurrentMs * (1 + 0.18 * eddySeamIdx));
+    return {
+      ...c,
+      eddySeamIdx,
+      effectiveLocalCurrentMs: boostedCur,
+    };
+  });
+}
+
+interface ShoreSegment {
+  lng1: number;
+  lat1: number;
+  lng2: number;
+  lat2: number;
+  segLenM: number;
+  tangentDeg: number;
+  normalA: number;
+  normalB: number;
+}
+
+/**
  * 해안선 밀착 리본 후보점 생성 (0 < distFromShoreM <= maxReachM, 기본 200m 가변)
+ * - 뷰포트 내 모든 외곽 링 & 내부 홀(방파제/섬) 세그먼트를 먼저 수집한 뒤 총 길이 기반으로 균등 배분
  * - 금지구역(zoneSpatial.ts) 마스킹만 수행하며 도보 접근성(walkAccessScore)은 포함하지 않음
  */
 export function buildNearshoreCoastalRibbon(
@@ -336,63 +542,94 @@ export function buildNearshoreCoastalRibbon(
   if (marine.length === 0) return [];
 
   const maxReachM = clamp(options?.maxReachM ?? 200, 30, 500);
-  const alongSpacingM = Math.max(40, options?.alongSpacingM ?? 80);
+  const requestedSpacingM = Math.max(15, options?.alongSpacingM ?? 80);
   const offshoreSteps = Math.max(1, Math.min(5, Math.round(options?.offshoreSteps ?? 3)));
   const maxCells = Math.max(10, options?.maxCells ?? 180);
   const zones = options?.prohibitedZones ?? [];
   const excludeProhibited = options?.excludeProhibited ?? true;
-
-  const cells: StaticRibbonCell[] = [];
-  let seq = 0;
 
   const stepFractions =
     offshoreSteps === 1
       ? [0.5]
       : Array.from({ length: offshoreSteps }, (_, i) => (i + 1) / (offshoreSteps + 0.25));
 
+  // Pass A: collect ALL shoreline segments inside bounds (including island/breakwater hole rings!)
+  const segments: ShoreSegment[] = [];
+  let totalShoreLenM = 0;
+
   for (const feat of marine) {
     for (const poly of extractPolygons(feat)) {
-      const ring = poly[0];
-      if (!ring || ring.length < 2) continue;
+      for (const ring of poly) {
+        if (!ring || ring.length < 2) continue;
+        for (let i = 0; i < ring.length - 1; i++) {
+          const [lng1, lat1] = ring[i];
+          const [lng2, lat2] = ring[i + 1];
+          const midLat = (lat1 + lat2) * 0.5;
+          const midLng = (lng1 + lng2) * 0.5;
+          const inBounds =
+            (midLat >= bounds.swLat && midLat <= bounds.neLat && midLng >= bounds.swLng && midLng <= bounds.neLng) ||
+            (lat1 >= bounds.swLat && lat1 <= bounds.neLat && lng1 >= bounds.swLng && lng1 <= bounds.neLng) ||
+            (lat2 >= bounds.swLat && lat2 <= bounds.neLat && lng2 >= bounds.swLng && lng2 <= bounds.neLng);
+          if (!inBounds) continue;
 
-      for (let i = 0; i < ring.length - 1; i++) {
-        if (cells.length >= maxCells) return cells;
-        const [lng1, lat1] = ring[i];
-        const [lng2, lat2] = ring[i + 1];
+          const segLenM = haversineDistanceMeters(lat1, lng1, lat2, lng2);
+          if (segLenM < 10) continue;
 
-        const segLenM = haversineDistanceMeters(lat1, lng1, lat2, lng2);
-        if (segLenM < 20) continue;
+          const tangentDeg = bearingDegBetween(lat1, lng1, lat2, lng2);
+          segments.push({
+            lng1,
+            lat1,
+            lng2,
+            lat2,
+            segLenM,
+            tangentDeg,
+            normalA: normalizeDeg(tangentDeg + 90),
+            normalB: normalizeDeg(tangentDeg - 90),
+          });
+          totalShoreLenM += segLenM;
+        }
+      }
+    }
+  }
 
-        const segCount = Math.max(1, Math.floor(segLenM / alongSpacingM));
-        const tangentDeg = bearingDegBetween(lat1, lng1, lat2, lng2);
-        const normalA = normalizeDeg(tangentDeg + 90);
-        const normalB = normalizeDeg(tangentDeg - 90);
+  if (segments.length === 0 || totalShoreLenM <= 0) return [];
 
-        for (let s = 0; s < segCount; s++) {
-          if (cells.length >= maxCells) return cells;
-          const t = (s + 0.5) / segCount;
-          const baseLat = lat1 + (lat2 - lat1) * t;
-          const baseLng = lng1 + (lng2 - lng1) * t;
+  // Auto-fit spacing so <= maxCells distributes uniformly across the ENTIRE visible shoreline
+  const targetAlongCount = Math.max(8, Math.floor(maxCells / offshoreSteps));
+  const autoSpacingM = totalShoreLenM / targetAlongCount;
+  const effectiveAlongSpacingM = clamp(Math.max(autoSpacingM, requestedSpacingM * 0.35), 10, 400);
 
-          if (
-            baseLat < bounds.swLat ||
-            baseLat > bounds.neLat ||
-            baseLng < bounds.swLng ||
-            baseLng > bounds.neLng
-          ) {
-            continue;
-          }
+  // Pass B: walk segments uniformly via continuous arc-length cursor
+  const cells: StaticRibbonCell[] = [];
+  let seq = 0;
+  let distCarry = effectiveAlongSpacingM * 0.5;
 
-          // Determine seaward normal pointing into marine polygon
-          const testA = offsetLatLng(baseLat, baseLng, normalA, 15);
-          const testB = offsetLatLng(baseLat, baseLng, normalB, 15);
-          const inA = isPointInMarineWater(testA, marine);
-          const inB = isPointInMarineWater(testB, marine);
-          if (inA === inB) continue; // Interior seam or ambiguous thin edge
-          const seaNormalDeg = inA ? normalA : normalB;
+  for (const seg of segments) {
+    if (cells.length >= maxCells) break;
+
+    let posM = distCarry;
+    while (posM <= seg.segLenM) {
+      if (cells.length >= maxCells) break;
+      const t = seg.segLenM > 0 ? posM / seg.segLenM : 0.5;
+      const baseLat = seg.lat1 + (seg.lat2 - seg.lat1) * t;
+      const baseLng = seg.lng1 + (seg.lng2 - seg.lng1) * t;
+
+      if (
+        baseLat >= bounds.swLat &&
+        baseLat <= bounds.neLat &&
+        baseLng >= bounds.swLng &&
+        baseLng <= bounds.neLng
+      ) {
+        // Determine seaward perpendicular normal pointing into marine polygon
+        const testA = offsetLatLng(baseLat, baseLng, seg.normalA, 12);
+        const testB = offsetLatLng(baseLat, baseLng, seg.normalB, 12);
+        const inA = isPointInMarineWater(testA, marine);
+        const inB = isPointInMarineWater(testB, marine);
+        if (inA !== inB) {
+          const seaNormalDeg = inA ? seg.normalA : seg.normalB;
 
           for (const frac of stepFractions) {
-            if (cells.length >= maxCells) return cells;
+            if (cells.length >= maxCells) break;
             const distM = Math.min(maxReachM, Math.round(maxReachM * frac * 10) / 10);
             const [candLng, candLat] = offsetLatLng(baseLat, baseLng, seaNormalDeg, distM);
             if (!isPointInMarineWater([candLng, candLat], marine)) continue;
@@ -401,20 +638,27 @@ export function buildNearshoreCoastalRibbon(
             const isProhibited = hits.length > 0;
             if (isProhibited && excludeProhibited) continue;
 
-            const hydro = computeHydroExchangeStatic(candLat, candLng, marine, tangentDeg);
+            const hydro = computeHydroExchangeStatic(candLat, candLng, marine, seg.tangentDeg);
             cells.push({
               id: `rib_${seq++}`,
               lat: candLat,
               lng: candLng,
               distFromShoreM: distM,
-              coastTangentDeg: Math.round(tangentDeg),
+              coastTangentDeg: Math.round(seg.tangentDeg),
+              seaNormalDeg: Math.round(seaNormalDeg),
+              alongSpacingUsedM: Math.round(effectiveAlongSpacingM * 10) / 10,
               isProhibited,
               ...hydro,
             });
           }
         }
       }
+
+      posM += effectiveAlongSpacingM;
     }
+
+    distCarry = posM - seg.segLenM;
+    if (distCarry < 0) distCarry = 0;
   }
 
   return cells;

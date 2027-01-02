@@ -16,16 +16,48 @@ import { resolveForecastAtOffset } from '../utils/forecastPreview';
 import { createCoastalHeatmapClient, type CoastalHeatmapClient } from '../workers/coastalHeatmapClient';
 import type { ProhibitedZoneFeature } from '../types/prohibitedZone';
 import type { FishingSpot, MarineData, TideDayInfo, WeatherData } from '../types';
+import type { WaterFeatureLike } from '../core/geometry/waterRaycaster';
 import {
+  computeViewportScoreRange,
   describeCellRelativeStrength,
+  extractEddySeamSegments,
   findNearestScoredCell,
+  getCellDisplayScore,
   getTopCoastalCells,
   localizeMlFactorLabel,
   rasterizeCoastalContourGrid,
   scoreCoastalCellsAtTimestep,
   type ContourSamplePoint,
+  type HeatmapScoreMode,
   type ScoredCoastalCell,
+  type ViewportScoreRange,
 } from './coastalHeatmapModel';
+
+const EXCLUDED_MARINE_CLASSES = new Set([
+  'pond',
+  'swimming_pool',
+  'river',
+  'stream',
+  'canal',
+  'ditch',
+  'drain',
+  'lake',
+]);
+
+function filterMarineFeatures(features: WaterFeatureLike[]): WaterFeatureLike[] {
+  return features.filter((f) => {
+    const cls = String(f.properties?.class ?? f.properties?.subclass ?? '').toLowerCase();
+    return !EXCLUDED_MARINE_CLASSES.has(cls);
+  });
+}
+
+function getPolygonsFromWaterFeature(f: WaterFeatureLike): number[][][][] {
+  const g = f.geometry;
+  if (!g) return [];
+  if (g.type === 'Polygon') return [g.coordinates];
+  if (g.type === 'MultiPolygon' && Array.isArray(g.coordinates)) return g.coordinates;
+  return [];
+}
 
 interface CoastalHeatmapCanvasOverlayProps {
   bridgeRef: React.MutableRefObject<MapCanvasBridge | null>;
@@ -125,6 +157,9 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const offscreenCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const compositeCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const marineMaskCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const marineFeaturesRef = React.useRef<WaterFeatureLike[]>([]);
   const rafDrawRef = React.useRef<number | null>(null);
   const subscribedBridgeRef = React.useRef<MapCanvasBridge | null>(null);
   const unsubViewportRef = React.useRef<(() => void) | null>(null);
@@ -141,9 +176,19 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
   const [lastEvalMs, setLastEvalMs] = React.useState<number | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
   const [isPlaying, setIsPlaying] = React.useState(false);
+  const [scoreMode, setScoreMode] = React.useState<HeatmapScoreMode>('shoreline_env');
   const [targetSpeciesFilter, setTargetSpeciesFilter] = React.useState<string>('AUTO');
   const [topCells, setTopCells] = React.useState<ScoredCoastalCell[]>([]);
+  const [viewportRange, setViewportRange] = React.useState<ViewportScoreRange>({
+    min: 0,
+    max: 100,
+    absMin: 0,
+    absMax: 0,
+  });
+  const [isHazardWeather, setIsHazardWeather] = React.useState(false);
   const [inspectedCell, setInspectedCell] = React.useState<ScoredCoastalCell | null>(null);
+  const scoreModeRef = React.useRef<HeatmapScoreMode>(scoreMode);
+  scoreModeRef.current = scoreMode;
 
   const drawCanvas = React.useCallback(() => {
     const canvas = canvasRef.current;
@@ -169,8 +214,11 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
     const cells = scoredCellsRef.current;
     if (cells.length === 0) return;
 
+    const activeMode = scoreModeRef.current;
+    const normRange = computeViewportScoreRange(cells, activeMode);
+
     // bridge.latLngToScreen() already returns coordinates relative to mapContainerRef (canvas origin)!
-    // Do NOT subtract rect.left/rect.top again (previously caused ~100px northward shift onto land).
+    // Dynamic kernel radius derived from actual along-shore spacing eliminates 30m oval gaps.
     const samplePoints: ContourSamplePoint[] = [];
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i];
@@ -178,36 +226,141 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
       if (!pt) continue;
       const sx = pt.x;
       const sy = pt.y;
-      if (sx < -90 || sx > w + 90 || sy < -90 || sy > h + 90) continue;
+      const spacingM = Math.max(12, c.alongSpacingUsedM ?? 45);
+      const radiusPx = Math.max(24, Math.min(220, bridge.metersToPixels(c.lat, c.lng, spacingM * 1.65)));
+      if (sx < -radiusPx || sx > w + radiusPx || sy < -radiusPx || sy > h + radiusPx) continue;
 
-      const radiusPx = Math.max(24, Math.min(76, bridge.metersToPixels(c.lat, c.lng, 85)));
-      samplePoints.push({ x: sx, y: sy, score: c.mlConditionScore, radiusPx });
+      samplePoints.push({
+        x: sx,
+        y: sy,
+        score: getCellDisplayScore(c, activeMode),
+        radiusPx,
+      });
     }
 
     if (samplePoints.length > 0) {
-      const gridStep = w > 720 ? 5 : 4;
-      const { gw, gh, pixels } = rasterizeCoastalContourGrid(samplePoints, w, h, gridStep);
-
-      let off = offscreenCanvasRef.current;
-      if (!off) {
-        off = document.createElement('canvas');
-        offscreenCanvasRef.current = off;
+      let comp = compositeCanvasRef.current;
+      if (!comp) {
+        comp = document.createElement('canvas');
+        compositeCanvasRef.current = comp;
       }
-      if (off.width !== gw || off.height !== gh) {
-        off.width = gw;
-        off.height = gh;
+      if (comp.width !== w || comp.height !== h) {
+        comp.width = w;
+        comp.height = h;
       }
-      const offCtx = off.getContext('2d');
-      if (offCtx) {
-        const imgData = offCtx.createImageData(gw, gh);
-        imgData.data.set(pixels);
-        offCtx.putImageData(imgData, 0, 0);
+      const compCtx = comp.getContext('2d');
+      if (compCtx) {
+        compCtx.globalCompositeOperation = 'source-over';
+        compCtx.clearRect(0, 0, w, h);
 
-        ctx.save();
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(off, 0, 0, w, h);
-        ctx.restore();
+        // 1. Render upscaled continuous contour gradient field (relative p5~p95 stretch)
+        const gridStep = w > 720 ? 5 : 4;
+        const { gw, gh, pixels } = rasterizeCoastalContourGrid(
+          samplePoints,
+          w,
+          h,
+          gridStep,
+          normRange
+        );
+
+        let off = offscreenCanvasRef.current;
+        if (!off) {
+          off = document.createElement('canvas');
+          offscreenCanvasRef.current = off;
+        }
+        if (off.width !== gw || off.height !== gh) {
+          off.width = gw;
+          off.height = gh;
+        }
+        const offCtx = off.getContext('2d');
+        if (offCtx) {
+          const imgData = offCtx.createImageData(gw, gh);
+          imgData.data.set(pixels);
+          offCtx.putImageData(imgData, 0, 0);
+
+          compCtx.imageSmoothingEnabled = true;
+          compCtx.imageSmoothingQuality = 'high';
+          compCtx.drawImage(off, 0, 0, w, h);
+        }
+
+        // 2. Render glowing dashed eddy-seam / current-boundary overlay directly in sea
+        const maxLinkM = Math.max(70, (cells[0]?.alongSpacingUsedM ?? 45) * 2.1);
+        const eddySegs = extractEddySeamSegments(cells, maxLinkM, 0.52);
+        if (eddySegs.length > 0) {
+          compCtx.save();
+          compCtx.lineCap = 'round';
+          compCtx.setLineDash([6, 5]);
+          // Subtle dark backing for legibility across bright amber/red contours
+          compCtx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+          compCtx.lineWidth = 3.2;
+          compCtx.beginPath();
+          for (const seg of eddySegs) {
+            const pA = bridge.latLngToScreen(seg.a.lat, seg.a.lng);
+            const pB = bridge.latLngToScreen(seg.b.lat, seg.b.lng);
+            if (!pA || !pB) continue;
+            compCtx.moveTo(pA.x, pA.y);
+            compCtx.lineTo(pB.x, pB.y);
+          }
+          compCtx.stroke();
+
+          compCtx.strokeStyle = 'rgba(224, 242, 254, 0.88)';
+          compCtx.lineWidth = 1.6;
+          compCtx.stroke();
+          compCtx.restore();
+        }
+
+        // 3. Hard marine polygon clip (destination-in): GUARANTEES 0px land/breakwater bleed
+        const marinePolys = marineFeaturesRef.current;
+        if (marinePolys.length > 0) {
+          let mask = marineMaskCanvasRef.current;
+          if (!mask) {
+            mask = document.createElement('canvas');
+            marineMaskCanvasRef.current = mask;
+          }
+          if (mask.width !== w || mask.height !== h) {
+            mask.width = w;
+            mask.height = h;
+          }
+          const maskCtx = mask.getContext('2d');
+          if (maskCtx) {
+            maskCtx.globalCompositeOperation = 'source-over';
+            maskCtx.clearRect(0, 0, w, h);
+            maskCtx.fillStyle = '#ffffff';
+
+            for (let fIdx = 0; fIdx < marinePolys.length; fIdx++) {
+              const polys = getPolygonsFromWaterFeature(marinePolys[fIdx]);
+              for (let pIdx = 0; pIdx < polys.length; pIdx++) {
+                const poly = polys[pIdx];
+                if (!poly || poly.length === 0) continue;
+                maskCtx.beginPath();
+                for (let rIdx = 0; rIdx < poly.length; rIdx++) {
+                  const ring = poly[rIdx];
+                  if (!ring || ring.length < 3) continue;
+                  let started = false;
+                  for (let vIdx = 0; vIdx < ring.length; vIdx++) {
+                    const pt = bridge.latLngToScreen(ring[vIdx][1], ring[vIdx][0]);
+                    if (!pt) continue;
+                    if (!started) {
+                      maskCtx.moveTo(pt.x, pt.y);
+                      started = true;
+                    } else {
+                      maskCtx.lineTo(pt.x, pt.y);
+                    }
+                  }
+                  if (started) maskCtx.closePath();
+                }
+                maskCtx.fill('evenodd');
+              }
+            }
+
+            compCtx.save();
+            compCtx.globalCompositeOperation = 'destination-in';
+            compCtx.drawImage(mask, 0, 0);
+            compCtx.restore();
+          }
+        }
+
+        ctx.drawImage(comp, 0, 0, w, h);
       }
     }
 
@@ -261,6 +414,7 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
         if (cancelled || mySeq !== initSeqRef.current) return;
 
         if (waterFeatures.length === 0) {
+          marineFeaturesRef.current = [];
           scoredCellsRef.current = [];
           setCellCount(0);
           setTopCells([]);
@@ -269,6 +423,7 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
           return;
         }
 
+        marineFeaturesRef.current = filterMarineFeatures(waterFeatures);
         const terrainChunks = getRegisteredTerrainChunksForBounds(bounds);
         const res = await client.initViewport({
           waterFeatures,
@@ -326,6 +481,11 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
           currentDirDeg: m.currentDirection ?? 0,
           precip72hMm: w.precip72hMm ?? 0,
           dischargeByEstuaryId,
+          windSpeedMs: w.windSpeed ?? 0,
+          windDirFromDeg: w.windDirection ?? 0,
+          waveHeightM: m.waveHeight ?? 0,
+          waveDirFromDeg: m.waveDirection ?? w.windDirection ?? 0,
+          wavePeriodS: m.wavePeriod ?? 5,
         });
         if (cancelled || mySeq !== evalSeqRef.current) return;
 
@@ -346,8 +506,20 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
         const elapsed = Math.round((performance.now() - t0) * 10) / 10;
 
         scoredCellsRef.current = scored;
+        const activeMode = scoreModeRef.current;
+        const nextRange = computeViewportScoreRange(scored, activeMode);
+        const apparentT = typeof w.apparentTemp === 'number' ? w.apparentTemp : w.temp;
+        const hazard =
+          (w.windSpeed ?? 0) >= 10 ||
+          (w.windGust ?? 0) >= 14 ||
+          (m.waveHeight ?? 0) >= 1.5 ||
+          (typeof apparentT === 'number' && apparentT < 0) ||
+          nextRange.absMax < 50;
+
         setLastEvalMs(elapsed);
-        setTopCells(getTopCoastalCells(scored, 3, 100));
+        setViewportRange(nextRange);
+        setIsHazardWeather(hazard);
+        setTopCells(getTopCoastalCells(scored, 3, 100, activeMode));
         drawCanvas();
       } catch {
         // graceful no-op on aborted worker eval
@@ -374,6 +546,15 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
     uiLocale,
     drawCanvas,
   ]);
+
+  // Instant re-render when user toggles between '법선 바람 포함' and '순수 수중 물리'
+  React.useEffect(() => {
+    const scored = scoredCellsRef.current;
+    if (scored.length === 0) return;
+    setViewportRange(computeViewportScoreRange(scored, scoreMode));
+    setTopCells(getTopCoastalCells(scored, 3, 100, scoreMode));
+    drawCanvas();
+  }, [scoreMode, drawCanvas]);
 
   // Auto-play (+0h -> +24h loop)
   React.useEffect(() => {
@@ -482,23 +663,34 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
         <div className="pointer-events-auto absolute top-24 left-3 z-[46] w-64 max-w-[85vw] rounded-2xl border border-amber-500/50 bg-slate-950/92 p-3 text-slate-100 shadow-2xl backdrop-blur-md">
           <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-slate-800">
             <div>
-              <div className="text-xs font-bold text-amber-300 flex items-center gap-1">
+              <div className="text-xs font-bold text-amber-300 flex items-center gap-1 flex-wrap">
                 <Flame size={13} />
                 <span>
-                  {uiLocale === 'ja' ? '沿岸釣り指数' : uiLocale === 'en' ? 'Nearshore Index' : '연안 낚시 여건'}{' '}
-                  <strong className="font-mono text-sm text-white">{inspectedCell.mlConditionScore}</strong>
+                  {scoreMode === 'fish_hydro'
+                    ? uiLocale === 'ja' ? '水中活性指数' : uiLocale === 'en' ? 'Hydro Activity' : '순수 수중 활성'
+                    : uiLocale === 'ja' ? '沿岸釣り指数' : uiLocale === 'en' ? 'Nearshore Index' : '연안 낚시 여건'}{' '}
+                  <strong className="font-mono text-sm text-white">
+                    {getCellDisplayScore(inspectedCell, scoreMode)}
+                  </strong>
+                </span>
+                <span className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[9px] text-sky-300">
+                  {uiLocale === 'ja'
+                    ? `上位${Math.max(1, 100 - inspectedCell.viewportPercentile)}%`
+                    : uiLocale === 'en'
+                      ? `Top ${Math.max(1, 100 - inspectedCell.viewportPercentile)}%`
+                      : `상위 ${Math.max(1, 100 - inspectedCell.viewportPercentile)}%`}
                 </span>
               </div>
               <div className="text-[10px] text-slate-400">
                 {uiLocale === 'ja'
-                  ? `活性 ${inspectedCell.mlBiteScore} · 成功率 ${inspectedCell.hitProbPct}% · 潮通し ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`
+                  ? `総合 ${inspectedCell.mlConditionScore} · 水中 ${inspectedCell.fishHydroScore} · 潮通し ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`
                   : uiLocale === 'en'
-                    ? `Bite ${inspectedCell.mlBiteScore} · Hit ${inspectedCell.hitProbPct}% · Flow ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`
-                    : `입질 ${inspectedCell.mlBiteScore} · 성공률 ${inspectedCell.hitProbPct}% · 소통도 ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`}
+                    ? `Cond ${inspectedCell.mlConditionScore} · Hydro ${inspectedCell.fishHydroScore} · Flow ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`
+                    : `여건 ${inspectedCell.mlConditionScore} · 수중 ${inspectedCell.fishHydroScore} · 소통도 ${Math.round(inspectedCell.waterExchangeIdx * 100)}% · ${inspectedCell.depthM.toFixed(1)}m`}
               </div>
               {scoredCellsRef.current.length > 0 && (
                 <div className="mt-0.5 text-[10px] font-semibold text-sky-300">
-                  {describeCellRelativeStrength(inspectedCell, scoredCellsRef.current, uiLocale)}
+                  {describeCellRelativeStrength(inspectedCell, scoredCellsRef.current, uiLocale, scoreMode)}
                 </div>
               )}
               {uiMode === 'expert' && (() => {
@@ -621,6 +813,60 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
               </div>
             </div>
 
+            {/* Dual mode toggle (Alternative C: Shoreline-normal wind vs Pure hydro physics) */}
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-900/90 p-0.5 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => setScoreMode('shoreline_env')}
+                className={`rounded-lg py-1 text-[10px] font-bold transition ${
+                  scoreMode === 'shoreline_env'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {uiLocale === 'ja' ? '法線風・遮蔽込み' : uiLocale === 'en' ? 'Normal Wind + Env' : '법선 바람 포함'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setScoreMode('fish_hydro')}
+                className={`rounded-lg py-1 text-[10px] font-bold transition ${
+                  scoreMode === 'fish_hydro'
+                    ? 'bg-cyan-400 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {uiLocale === 'ja' ? '純粋水中物理' : uiLocale === 'en' ? 'Pure Hydro' : '순수 수중 물리'}
+              </button>
+            </div>
+
+            {/* Relative normalization status & hazard warning */}
+            {cellCount > 0 && (
+              <div
+                className={`flex items-center justify-between rounded-lg px-2 py-1 text-[9.5px] font-semibold border ${
+                  isHazardWeather
+                    ? 'border-amber-500/50 bg-amber-950/50 text-amber-200'
+                    : 'border-sky-500/35 bg-sky-950/40 text-sky-200'
+                }`}
+              >
+                <span>
+                  {isHazardWeather
+                    ? uiLocale === 'ja'
+                      ? `⚠️ 相対表示 · 最高 ${viewportRange.absMax}点 (気象注意)`
+                      : uiLocale === 'en'
+                        ? `⚠️ Relative · Max ${viewportRange.absMax} (Caution)`
+                        : `⚠️ 상대 표시 · 최고 ${viewportRange.absMax}점 (기상 주의)`
+                    : uiLocale === 'ja'
+                      ? `相対対比 · 最高 ${viewportRange.absMax}点`
+                      : uiLocale === 'en'
+                        ? `Relative · Max ${viewportRange.absMax}pt`
+                        : `상대 대비 · 최고 ${viewportRange.absMax}점`}
+                </span>
+                <span className="font-mono opacity-80">
+                  {viewportRange.absMin}–{viewportRange.absMax}
+                </span>
+              </div>
+            )}
+
             {/* Expert-only controls: variable reach selector & target species filter */}
             {uiMode === 'expert' && (
               <>
@@ -687,7 +933,9 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
                       onClick={() => setInspectedCell(tc)}
                       className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-[10px] hover:border-amber-400"
                     >
-                      <div className="font-mono font-bold text-amber-300">#{i + 1} · {tc.mlConditionScore}</div>
+                      <div className="font-mono font-bold text-amber-300">
+                        #{i + 1} · {getCellDisplayScore(tc, scoreMode)}
+                      </div>
                       <div className="truncate text-[9px] text-slate-400">{tc.topSpeciesName}</div>
                     </button>
                   ))}
@@ -712,11 +960,17 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
           </span>
 
           <div
-            className="h-1.5 w-16 rounded-full"
+            className="h-1.5 w-14 rounded-full"
             style={{
-              background: 'linear-gradient(90deg, #38729e 0%, #10b981 40%, #f59e0b 75%, #ef4444 100%)',
+              background: 'linear-gradient(90deg, #2563d7 0%, #0ea5c8 28%, #10b981 52%, #f59e0b 76%, #ef4444 100%)',
             }}
           />
+
+          {cellCount > 0 && isHazardWeather && (
+            <span className="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-bold text-amber-200">
+              ⚠️{viewportRange.absMax}
+            </span>
+          )}
 
           <button
             type="button"

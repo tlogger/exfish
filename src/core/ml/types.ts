@@ -137,7 +137,14 @@ export interface MlFactorContribution {
     | 'REEF_STRUCTURE'
     | 'TEMP_STRESS_LOCK'
     | 'TIME_INACTIVE_LOCK'
-    | 'SAFETY_CAP';
+    | 'SAFETY_CAP'
+    | 'CURRENT_SHADOW_WAKE'
+    | 'EDDY_SEAM_BONUS'
+    | 'WIND_CURRENT_CHOP'
+    | 'SHALLOW_WAVE_DISRUPTION'
+    | 'LEEWARD_SHELTER'
+    | 'HEADWIND_EXPOSURE'
+    | 'SUBSTRATE_MATCH';
   direction: 'up' | 'down';
   impact: number;
   label: string;
