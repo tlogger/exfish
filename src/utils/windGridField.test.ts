@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import {
+  buildScreenVectorField,
   buildSnappedWindGrid,
+  buildUniformWindGridField,
   clearWindGridCache,
   fetchWindGridField,
   meteorologicalToUV,
@@ -168,5 +170,28 @@ describe('windGridField — Windy-style Vector Field & Batch Proxy', () => {
       badRes
     );
     expect(badRes.getStatus()).toBe(400);
+  });
+
+  it('tracks validCount in buildScreenVectorField and builds uniform anchor fallback grid', () => {
+    const spec = buildSnappedWindGrid({ minLat: 33.2, maxLat: 33.6, minLng: 126.4, maxLng: 126.8 }, 4);
+    const uniform = buildUniformWindGridField(spec, {
+      lat: 33.24,
+      lng: 126.56,
+      speedMs: 6.0,
+      directionDeg: 270,
+    });
+    expect(uniform.hours).toBe(25);
+    const s = sampleWindAtLatLng(uniform, 33.24, 126.56, 5);
+    expect(s.u).toBeCloseTo(6.0, 3);
+    expect(s.v).toBeCloseTo(0, 3);
+
+    const unreadyBridge: any = { screenToLatLng: () => null };
+    const zeroField = buildScreenVectorField(uniform, unreadyBridge, 800, 600, 0);
+    expect(zeroField.validCount).toBe(0);
+
+    const readyBridge: any = { screenToLatLng: () => ({ lat: 33.24, lng: 126.56 }) };
+    const okField = buildScreenVectorField(uniform, readyBridge, 800, 600, 0);
+    expect(okField.validCount).toBe(48 * 48);
+    expect(okField.data[2]).toBeCloseTo(6.0, 2);
   });
 });

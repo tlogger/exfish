@@ -170,7 +170,11 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
 
   const { bundle } = useMlBundle(true);
 
-  const [isStaticReady, setIsStaticReady] = React.useState(false);
+  const [staticVersion, setStaticVersion] = React.useState(0);
+  const staticVersionRef = React.useRef(0);
+  staticVersionRef.current = staticVersion;
+  const centerRef = React.useRef(center);
+  centerRef.current = center;
   const [isScanning, setIsScanning] = React.useState(false);
   const [cellCount, setCellCount] = React.useState(0);
   const [lastEvalMs, setLastEvalMs] = React.useState<number | null>(null);
@@ -187,6 +191,8 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
   });
   const [isHazardWeather, setIsHazardWeather] = React.useState(false);
   const [inspectedCell, setInspectedCell] = React.useState<ScoredCoastalCell | null>(null);
+  const inspectedCellRef = React.useRef<ScoredCoastalCell | null>(inspectedCell);
+  inspectedCellRef.current = inspectedCell;
   const scoreModeRef = React.useRef<HeatmapScoreMode>(scoreMode);
   scoreModeRef.current = scoreMode;
 
@@ -327,12 +333,14 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
             maskCtx.clearRect(0, 0, w, h);
             maskCtx.fillStyle = '#ffffff';
 
+            let drewAnyMaskPoly = false;
             for (let fIdx = 0; fIdx < marinePolys.length; fIdx++) {
               const polys = getPolygonsFromWaterFeature(marinePolys[fIdx]);
               for (let pIdx = 0; pIdx < polys.length; pIdx++) {
                 const poly = polys[pIdx];
                 if (!poly || poly.length === 0) continue;
                 maskCtx.beginPath();
+                let polyHasRing = false;
                 for (let rIdx = 0; rIdx < poly.length; rIdx++) {
                   const ring = poly[rIdx];
                   if (!ring || ring.length < 3) continue;
@@ -347,16 +355,24 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
                       maskCtx.lineTo(pt.x, pt.y);
                     }
                   }
-                  if (started) maskCtx.closePath();
+                  if (started) {
+                    maskCtx.closePath();
+                    polyHasRing = true;
+                  }
                 }
-                maskCtx.fill('evenodd');
+                if (polyHasRing) {
+                  maskCtx.fill('evenodd');
+                  drewAnyMaskPoly = true;
+                }
               }
             }
 
-            compCtx.save();
-            compCtx.globalCompositeOperation = 'destination-in';
-            compCtx.drawImage(mask, 0, 0);
-            compCtx.restore();
+            if (drewAnyMaskPoly) {
+              compCtx.save();
+              compCtx.globalCompositeOperation = 'destination-in';
+              compCtx.drawImage(mask, 0, 0);
+              compCtx.restore();
+            }
           }
         }
 
@@ -365,8 +381,9 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
     }
 
     // Highlight inspected cell with crisp ring
-    if (inspectedCell) {
-      const pt = bridge.latLngToScreen(inspectedCell.lat, inspectedCell.lng);
+    const activeInspected = inspectedCellRef.current;
+    if (activeInspected) {
+      const pt = bridge.latLngToScreen(activeInspected.lat, activeInspected.lng);
       if (pt) {
         ctx.save();
         ctx.strokeStyle = '#ffffff';
@@ -377,7 +394,7 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
         ctx.restore();
       }
     }
-  }, [bridgeRef, inspectedCell]);
+  }, [bridgeRef]);
 
   // Create Web Worker client once on mount
   React.useEffect(() => {
@@ -389,10 +406,11 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
     };
   }, []);
 
-  // Pass 1: Static nearshore coastal ribbon scan (debounced 320ms on viewport / reach change)
+  // Pass 1: Static nearshore coastal ribbon scan (60ms on initial mount, 320ms debounced on pan/zoom/reach change)
   React.useEffect(() => {
     let cancelled = false;
     const mySeq = ++initSeqRef.current;
+    const debounceMs = staticVersionRef.current === 0 ? 60 : 320;
 
     const timer = setTimeout(async () => {
       const client = clientRef.current;
@@ -418,15 +436,17 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
           scoredCellsRef.current = [];
           setCellCount(0);
           setTopCells([]);
-          setIsStaticReady(false);
+          setStaticVersion(0);
           drawCanvas();
           return;
         }
 
-        marineFeaturesRef.current = filterMarineFeatures(waterFeatures);
+        const filteredMarine = filterMarineFeatures(waterFeatures);
+        const activeWaterFeatures = filteredMarine.length > 0 ? filteredMarine : waterFeatures;
+        marineFeaturesRef.current = activeWaterFeatures;
         const terrainChunks = getRegisteredTerrainChunksForBounds(bounds);
         const res = await client.initViewport({
-          waterFeatures,
+          waterFeatures: activeWaterFeatures,
           bounds,
           maxReachM: resolvedReachM,
           alongSpacingM: level <= 4 ? 50 : 75,
@@ -440,18 +460,30 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
         if (cancelled || mySeq !== initSeqRef.current) return;
 
         setCellCount(res.cellCount);
-        setIsStaticReady(res.cellCount > 0);
-      } catch {
+        if (res.cellCount > 0) {
+          // Monotonic revision guarantees Pass 2 re-evaluates after EVERY pan/zoom/reach scan
+          setStaticVersion((v) => v + 1);
+        } else {
+          scoredCellsRef.current = [];
+          setTopCells([]);
+          setStaticVersion(0);
+          drawCanvas();
+        }
+      } catch (err) {
+        console.warn('[CoastalHeatmap] Pass 1 viewport scan failed:', err);
         if (!cancelled && mySeq === initSeqRef.current) {
-          setIsStaticReady(false);
+          scoredCellsRef.current = [];
+          setTopCells([]);
+          setStaticVersion(0);
           setCellCount(0);
+          drawCanvas();
         }
       } finally {
         if (!cancelled && mySeq === initSeqRef.current) {
           setIsScanning(false);
         }
       }
-    }, 320);
+    }, debounceMs);
 
     return () => {
       cancelled = true;
@@ -459,9 +491,9 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
     };
   }, [center.lat, center.lng, level, resolvedReachM, prohibitedZones, drawCanvas]);
 
-  // Pass 2: Dynamic timestep re-inference (< 20ms on slider drag / Play / species change)
+  // Pass 2: Dynamic timestep re-inference (< 20ms on Pass 1 completion / slider drag / Play / species change)
   React.useEffect(() => {
-    if (!isStaticReady || !clientRef.current) return;
+    if (staticVersion <= 0 || !clientRef.current) return;
     if (!weather || !marine || !tide) return;
 
     let cancelled = false;
@@ -469,7 +501,7 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
 
     (async () => {
       try {
-        const spotForEval = selectedSpot ?? makeFallbackSpot(center);
+        const spotForEval = selectedSpot ?? makeFallbackSpot(centerRef.current);
         const resolved = resolveForecastAtOffset(weather, marine, tide, selectedSpot, hourOffset, uiLocale);
         const w = resolved.weather ?? weather;
         const m = resolved.marine ?? marine;
@@ -530,14 +562,12 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
       cancelled = true;
     };
   }, [
-    isStaticReady,
+    staticVersion,
     bundle,
     weather,
     marine,
     tide,
     selectedSpot,
-    center.lat,
-    center.lng,
     hourOffset,
     targetSpeciesFilter,
     favoriteSpecies,
@@ -546,6 +576,11 @@ export const CoastalHeatmapCanvasOverlay: React.FC<CoastalHeatmapCanvasOverlayPr
     uiLocale,
     drawCanvas,
   ]);
+
+  // Redraw highlight ring when user taps/dismisses a cell without re-running Pass 1/Pass 2
+  React.useEffect(() => {
+    drawCanvas();
+  }, [inspectedCell, drawCanvas]);
 
   // Instant re-render when user toggles between '법선 바람 포함' and '순수 수중 물리'
   React.useEffect(() => {

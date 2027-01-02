@@ -7,6 +7,7 @@ import { computeApproxViewportBounds } from '../utils/mapCoordSync';
 import {
   buildScreenVectorField,
   buildSnappedWindGrid,
+  buildUniformWindGridField,
   fetchWindGridField,
   type LocalWindAnchor,
   type ScreenVectorField,
@@ -15,6 +16,7 @@ import {
 
 interface WindFlowCanvasOverlayProps {
   bridgeRef: React.MutableRefObject<MapCanvasBridge | null>;
+  mapProvider?: string;
   center: { lat: number; lng: number };
   level: number;
   windUnit: WindUnit;
@@ -66,6 +68,7 @@ function formatOffsetTimeLabel(hourOffset: number, locale: UiLocale): string {
  */
 export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
   bridgeRef,
+  mapProvider,
   center,
   level,
   windUnit,
@@ -80,6 +83,11 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
   const fieldRef = React.useRef<WindGridField | null>(null);
   const screenFieldRef = React.useRef<ScreenVectorField | null>(null);
   const pausedUntilRef = React.useRef<number>(0);
+  const subscribedBridgeRef = React.useRef<MapCanvasBridge | null>(null);
+  const unsubViewportRef = React.useRef<(() => void) | null>(null);
+  const settleTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryCountRef = React.useRef<number>(0);
 
   const [isLoading, setIsLoading] = React.useState(true);
   const [internalHourOffset, setInternalHourOffset] = React.useState(0);
@@ -103,11 +111,11 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
   localAnchorRef.current = localAnchor;
 
   // 화면 벡터 필드(48×48 Float32Array) 재샘플링 함수
-  const rebuildScreenField = React.useCallback(() => {
+  const rebuildScreenField = React.useCallback((): boolean => {
     const canvas = canvasRef.current;
     const bridge = bridgeRef.current;
     const field = fieldRef.current;
-    if (!canvas || !bridge || !field) return;
+    if (!canvas || !bridge || !field) return false;
 
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(1, Math.round(rect.width));
@@ -121,7 +129,7 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
 
     // 근접 줌(level <= 6) + 현재 시각(+0h)일 때 선택 포인트 ECMWF 9km 실측/예보와 자연스럽게 블렌딩
     const blendWeight = levelRef.current <= 6 && hourOffsetRef.current === 0 ? 0.45 : 0;
-    screenFieldRef.current = buildScreenVectorField(
+    const nextField = buildScreenVectorField(
       field,
       bridge,
       w,
@@ -132,6 +140,26 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
       rect.left,
       rect.top
     );
+
+    if (nextField.validCount === 0) {
+      // 지도 엔진(특히 Kakao SDK 비동기 초기화 직후)이 아직 투영 준비 전이면 빈 필드로 고착하지 않고 짧은 재시도
+      if (retryCountRef.current < 20) {
+        retryCountRef.current += 1;
+        if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = setTimeout(() => {
+          rebuildScreenField();
+        }, 150);
+      }
+      return false;
+    }
+
+    retryCountRef.current = 0;
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    screenFieldRef.current = nextField;
+    return true;
   }, [bridgeRef]);
 
   // 1. 뷰포트 이동/줌 시 600ms 디바운스 후 고정 양자화 매크로 격자(36점 × 25h) 1회 배치 조회
@@ -141,11 +169,17 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
       const bounds = computeApproxViewportBounds(center, level);
       const spec = buildSnappedWindGrid(bounds, level);
 
-      // 이미 동일 스냅 격자를 보유 중이면 재요청 생략
+      // 이미 동일 스냅 격자(실측 배치)를 보유 중이면 재요청 생략
       if (fieldRef.current?.spec.cacheKey === spec.cacheKey) {
         setIsLoading(false);
         rebuildScreenField();
         return;
+      }
+
+      // 최초 로드 시 localAnchor가 이미 있으면 즉시 균일 바람장으로 선표출하여 빈 화면 방지
+      if (!fieldRef.current && localAnchorRef.current && localAnchorRef.current.speedMs > 0) {
+        fieldRef.current = buildUniformWindGridField(spec, localAnchorRef.current);
+        rebuildScreenField();
       }
 
       setIsLoading(true);
@@ -153,6 +187,10 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
       if (cancelled) return;
       if (fetched) {
         fieldRef.current = fetched;
+        rebuildScreenField();
+      } else if (!fieldRef.current && localAnchorRef.current && localAnchorRef.current.speedMs > 0) {
+        // Open-Meteo 일시 실패(429/타임아웃 등) 시 포인트 풍속·풍향 기반 폴백 유지
+        fieldRef.current = buildUniformWindGridField(spec, localAnchorRef.current);
         rebuildScreenField();
       }
       setIsLoading(false);
@@ -163,6 +201,17 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
       clearTimeout(timer);
     };
   }, [center.lat, center.lng, level, rebuildScreenField]);
+
+  // localAnchor가 나중에 도착했을 때 아직 격자가 비어 있으면 폴백 격자 생성
+  React.useEffect(() => {
+    if (!localAnchor || localAnchor.speedMs <= 0) return;
+    if (!fieldRef.current) {
+      const bounds = computeApproxViewportBounds(center, level);
+      const spec = buildSnappedWindGrid(bounds, level);
+      fieldRef.current = buildUniformWindGridField(spec, localAnchor);
+    }
+    rebuildScreenField();
+  }, [localAnchor?.lat, localAnchor?.lng, localAnchor?.speedMs, localAnchor?.directionDeg, center.lat, center.lng, level, rebuildScreenField]);
 
   // 2. 시간 슬라이더(+0h ~ +24h) 변경 시 추가 API 없이 즉시 화면 벡터 필드 갱신
   React.useEffect(() => {
@@ -178,39 +227,73 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
   React.useEffect(() => {
     if (!isPlaying) return;
     const id = setInterval(() => {
-      setHourOffset((prev) => (prev >= 24 ? 0 : prev + 1));
+      const next = hourOffsetRef.current >= 24 ? 0 : hourOffsetRef.current + 1;
+      setInternalHourOffset(next);
+      onHourOffsetChange?.(next);
     }, 700);
     return () => clearInterval(id);
-  }, [isPlaying]);
+  }, [isPlaying, onHourOffsetChange]);
 
-  // 4. 뷰포트 드래그/줌 구독 -> 이동 중 일시정지 & 캔버스 클리어 -> 150ms 정지 후 재개
+  // 4. 뷰포트 드래그/줌 구독 + 지도 엔진 전환/지연 마운트 시 bridgeRef 교체 감지
   React.useEffect(() => {
-    const bridge = bridgeRef.current;
-    if (!bridge) return;
-    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+    let pollTimer: number | null = null;
 
-    const unsub = bridge.subscribeViewport(() => {
+    const handleViewportChange = () => {
       pausedUntilRef.current = performance.now() + 180;
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext('2d');
         ctx?.clearRect(0, 0, canvas.width, canvas.height);
       }
-      if (settleTimer) clearTimeout(settleTimer);
-      settleTimer = setTimeout(() => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = setTimeout(() => {
         rebuildScreenField();
       }, 150);
-    });
+    };
 
+    const syncSubscription = () => {
+      const currentBridge = bridgeRef.current;
+      if (currentBridge && currentBridge !== subscribedBridgeRef.current) {
+        unsubViewportRef.current?.();
+        subscribedBridgeRef.current = currentBridge;
+        unsubViewportRef.current = currentBridge.subscribeViewport(handleViewportChange);
+        retryCountRef.current = 0;
+        rebuildScreenField();
+      } else if (!currentBridge && subscribedBridgeRef.current) {
+        unsubViewportRef.current?.();
+        unsubViewportRef.current = null;
+        subscribedBridgeRef.current = null;
+      }
+      if (!bridgeRef.current) {
+        pollTimer = window.setTimeout(syncSubscription, 40);
+      }
+    };
+
+    syncSubscription();
     const onResize = () => rebuildScreenField();
     window.addEventListener('resize', onResize);
 
     return () => {
-      unsub();
+      if (pollTimer !== null) window.clearTimeout(pollTimer);
       window.removeEventListener('resize', onResize);
-      if (settleTimer) clearTimeout(settleTimer);
     };
-  }, [bridgeRef, rebuildScreenField]);
+  }, [bridgeRef, mapProvider, center.lat, center.lng, level, rebuildScreenField]);
+
+  React.useEffect(() => {
+    return () => {
+      unsubViewportRef.current?.();
+      unsubViewportRef.current = null;
+      subscribedBridgeRef.current = null;
+      if (settleTimerRef.current) {
+        clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
+      }
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // 5. 30fps Zero-GC 파티클 애니메이션 루프 (모바일 280개 / 데스크톱 600개)
   React.useEffect(() => {
@@ -264,6 +347,7 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
 
       // 1) 부드러운 잔상 페이드 (destination-in으로 기존 선분 알파만 감쇠 -> 지도 배경 투명도 100% 보존)
       ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = 'destination-in';
       ctx.fillStyle = 'rgba(0, 0, 0, 0.87)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -271,7 +355,8 @@ export const WindFlowCanvasOverlay: React.FC<WindFlowCanvasOverlayProps> = ({
 
       // 2) 파티클 이동 및 풍속 컬러별 유선 렌더링
       ctx.save();
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
       ctx.lineWidth = isMobile ? 1.35 : 1.5;
       ctx.lineCap = 'round';
 

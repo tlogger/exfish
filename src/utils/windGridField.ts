@@ -35,6 +35,8 @@ export interface ScreenVectorField {
   rows: number;
   width: number;
   height: number;
+  /** Number of screen grid cells successfully projected via bridge.screenToLatLng */
+  validCount: number;
   /** packed [uPxPerSec, vPxPerSec, speedMs] * (cols * rows) */
   data: Float32Array;
 }
@@ -144,17 +146,26 @@ export async function fetchWindGridField(spec: WindGridSpec): Promise<WindGridFi
     const primaryUrl = `${getOpenMeteoEndpointUrl('forecast')}?${query}`;
     const directUrl = `https://api.open-meteo.com/v1/forecast?${query}`;
 
-    try {
-      let res = await fetch(primaryUrl, { signal: AbortSignal.timeout(8000) });
-      if (!res.ok && primaryUrl !== directUrl) {
-        res = await fetch(directUrl, { signal: AbortSignal.timeout(8000) });
+    const fetchJson = async (url: string): Promise<any[] | null> => {
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+        if (!res.ok) return null;
+        const raw = await res.json();
+        const items: any[] = Array.isArray(raw) ? raw : [raw];
+        return items.length >= spec.rows * spec.cols ? items : null;
+      } catch {
+        return null;
       }
-      if (!res.ok) return null;
+    };
 
-      const raw = await res.json();
-      const items: any[] = Array.isArray(raw) ? raw : [raw];
+    try {
+      let items = await fetchJson(primaryUrl);
+      if (!items && primaryUrl !== directUrl) {
+        items = await fetchJson(directUrl);
+      }
+      if (!items) return null;
+
       const totalNodes = spec.rows * spec.cols;
-      if (items.length < totalNodes) return null;
 
       const HOURS = 25; // +0h .. +24h
       const uByHour: Float32Array[] = Array.from({ length: HOURS }, () => new Float32Array(totalNodes));
@@ -276,6 +287,7 @@ export function buildScreenVectorField(
 
   // 화면 픽셀 속도 스케일 (m/s -> px/sec, 약풍도 흐름이 보이고 강풍은 역동적으로)
   const pxScale = 7.5;
+  let validCount = 0;
 
   for (let r = 0; r < rows; r++) {
     const sy = ((r + 0.5) / rows) * height;
@@ -290,6 +302,7 @@ export function buildScreenVectorField(
         continue;
       }
 
+      validCount++;
       const sampled = sampleWindAtLatLng(field, geo.lat, geo.lng, hourOffset);
       const u = anchorUV ? sampled.u * (1 - wLocal) + anchorUV.u * wLocal : sampled.u;
       const v = anchorUV ? sampled.v * (1 - wLocal) + anchorUV.v * wLocal : sampled.v;
@@ -302,7 +315,37 @@ export function buildScreenVectorField(
     }
   }
 
-  return { cols, rows, width, height, data };
+  return { cols, rows, width, height, validCount, data };
+}
+
+/**
+ * Open-Meteo 배치 격자 조회가 일시 실패(429/타임아웃 등)할 때
+ * 이미 확보된 포인트 풍속·풍향(localAnchor)으로 즉시 렌더링 가능한 균일 바람 격자를 생성합니다.
+ */
+export function buildUniformWindGridField(
+  spec: WindGridSpec,
+  anchor: LocalWindAnchor
+): WindGridField {
+  const HOURS = 25;
+  const totalNodes = spec.rows * spec.cols;
+  const uv = meteorologicalToUV(anchor.speedMs, anchor.directionDeg);
+  const uByHour: Float32Array[] = Array.from({ length: HOURS }, () => {
+    const arr = new Float32Array(totalNodes);
+    arr.fill(uv.u);
+    return arr;
+  });
+  const vByHour: Float32Array[] = Array.from({ length: HOURS }, () => {
+    const arr = new Float32Array(totalNodes);
+    arr.fill(uv.v);
+    return arr;
+  });
+  return {
+    spec: { ...spec, cacheKey: `${spec.cacheKey}_anchor_fallback` },
+    hours: HOURS,
+    uByHour,
+    vByHour,
+    fetchedAt: Date.now(),
+  };
 }
 
 /** 테스트 격리용 캐시 초기화 */

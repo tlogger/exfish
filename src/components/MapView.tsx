@@ -1213,6 +1213,7 @@ export const MapView: React.FC<MapViewProps> = ({
       {showWindFlow && (
         <WindFlowCanvasOverlay
           bridgeRef={bridgeRef}
+          mapProvider={mapProvider}
           center={center}
           level={level}
           windUnit={windUnit}
